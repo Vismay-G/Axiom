@@ -1,0 +1,561 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AssumptionsWaccCard } from './components/AssumptionsWaccCard';
+import { CopilotDrawer } from './components/CopilotDrawer';
+import { DiagnosticsStrip } from './components/DiagnosticsStrip';
+import { EvEquityBridgeCard } from './components/EvEquityBridgeCard';
+import { FormulaPreviewModal } from './components/FormulaPreviewModal';
+import { HeroTrajectoryChart } from './components/HeroTrajectoryChart';
+import { LeftIconRail } from './components/LeftIconRail';
+import { PeerMultiplesCard } from './components/PeerMultiplesCard';
+import { ScheduleTableCard } from './components/ScheduleTableCard';
+import { SearchModal } from './components/SearchModal';
+import { SensitivityMatrixCard } from './components/SensitivityMatrixCard';
+import { SettingsResetModal } from './components/SettingsResetModal';
+import { SovereignYieldsCard } from './components/SovereignYieldsCard';
+import { TopCommandBar } from './components/TopCommandBar';
+import { TrackedEquitiesCard } from './components/TrackedEquitiesCard';
+import { ValuationSnapshotCard } from './components/ValuationSnapshotCard';
+import { SEED_TICKERS } from './data/seedTickers';
+import { buildOverrideKey } from './engine/dcf';
+import { evaluateTicker } from './engine/valuation';
+import {
+  checkBackendHealth,
+  exportWorkbookXlsx,
+  fetchLiveTicker,
+} from './services/api';
+import { buildShareUrl, parseShareUrl } from './services/shareUrl';
+import {
+  clearPersistedState,
+  loadPersistedState,
+  savePersistedState,
+} from './services/storage';
+import type {
+  AppTab,
+  DcfAssumptions,
+  OverrideField,
+  ScheduleOverrides,
+  ThemeMode,
+  TickerProfile,
+  WaccInputs,
+} from './types/valuation';
+
+export function App() {
+  const initialPersisted = useMemo(() => loadPersistedState(), []);
+  const initialShared = useMemo(() => parseShareUrl(window.location.search), []);
+
+  const [theme, setTheme] = useState<ThemeMode>(initialPersisted.theme);
+  const [activeTab, setActiveTab] = useState<AppTab>('dcf');
+  const [customTickers, setCustomTickers] = useState<TickerProfile[]>(
+    initialPersisted.customTickers,
+  );
+
+  const allTickers = useMemo(() => {
+    const map = new Map<string, TickerProfile>();
+    SEED_TICKERS.forEach((t) => map.set(t.symbol.toUpperCase(), t));
+    customTickers.forEach((t) => map.set(t.symbol.toUpperCase(), t));
+    return Array.from(map.values());
+  }, [customTickers]);
+
+  const resolvedInitialSymbol = useMemo(() => {
+    const candidate = initialShared?.symbol || initialPersisted.activeSymbol;
+    const exists = allTickers.some(
+      (t) => t.symbol.toUpperCase() === candidate.toUpperCase(),
+    );
+    return exists ? candidate.toUpperCase() : SEED_TICKERS[0].symbol;
+  }, [allTickers, initialPersisted.activeSymbol, initialShared?.symbol]);
+
+  const [activeSymbol, setActiveSymbol] = useState<string>(resolvedInitialSymbol);
+
+  const [assumptionsBySymbol, setAssumptionsBySymbol] = useState<
+    Record<string, DcfAssumptions>
+  >(() => {
+    const base = { ...initialPersisted.assumptionsBySymbol };
+    if (initialShared?.assumptionsPatch) {
+      const targetSym = resolvedInitialSymbol;
+      const tickerObj =
+        SEED_TICKERS.find((t) => t.symbol === targetSym) || SEED_TICKERS[0];
+      base[targetSym] = {
+        ...tickerObj.defaultAssumptions,
+        ...(base[targetSym] || {}),
+        ...initialShared.assumptionsPatch,
+      };
+    }
+    return base;
+  });
+
+  const [waccBySymbol, setWaccBySymbol] = useState<Record<string, WaccInputs>>(
+    () => {
+      const base = { ...initialPersisted.waccBySymbol };
+      if (initialShared?.waccPatch) {
+        const targetSym = resolvedInitialSymbol;
+        const tickerObj =
+          SEED_TICKERS.find((t) => t.symbol === targetSym) || SEED_TICKERS[0];
+        base[targetSym] = {
+          ...tickerObj.defaultWacc,
+          ...(base[targetSym] || {}),
+          ...initialShared.waccPatch,
+        };
+      }
+      return base;
+    },
+  );
+
+  const [overridesBySymbol, setOverridesBySymbol] = useState<
+    Record<string, ScheduleOverrides>
+  >(initialPersisted.overridesBySymbol);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Default collapsed below 2xl (1536px) so 1280px & 1440px screens keep all 3 columns unobstructed
+  const [copilotOpen, setCopilotOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1536 : false,
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [formulaModalOpen, setFormulaModalOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isWakingEngine, setIsWakingEngine] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<{
+    online: boolean;
+    latencyMs: number | null;
+  }>({ online: false, latencyMs: null });
+
+  const activeTicker = useMemo(
+    () =>
+      allTickers.find((t) => t.symbol.toUpperCase() === activeSymbol.toUpperCase()) ||
+      SEED_TICKERS[0],
+    [allTickers, activeSymbol],
+  );
+
+  const activeAssumptions = useMemo<DcfAssumptions>(
+    () => ({
+      ...activeTicker.defaultAssumptions,
+      ...(assumptionsBySymbol[activeTicker.symbol] || {}),
+    }),
+    [activeTicker, assumptionsBySymbol],
+  );
+
+  const activeWacc = useMemo<WaccInputs>(
+    () => ({
+      ...activeTicker.defaultWacc,
+      ...(waccBySymbol[activeTicker.symbol] || {}),
+    }),
+    [activeTicker, waccBySymbol],
+  );
+
+  const activeOverrides = useMemo<ScheduleOverrides>(
+    () => overridesBySymbol[activeTicker.symbol] || {},
+    [activeTicker.symbol, overridesBySymbol],
+  );
+
+  const valuation = useMemo(
+    () =>
+      evaluateTicker(
+        activeTicker,
+        activeAssumptions,
+        activeWacc,
+        activeOverrides,
+      ),
+    [activeTicker, activeAssumptions, activeWacc, activeOverrides],
+  );
+
+  // Sync theme attribute to <html>
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  // Persist zero-friction state to localStorage
+  useEffect(() => {
+    savePersistedState({
+      theme,
+      activeSymbol,
+      customTickers,
+      assumptionsBySymbol,
+      waccBySymbol,
+      overridesBySymbol,
+    });
+  }, [
+    theme,
+    activeSymbol,
+    customTickers,
+    assumptionsBySymbol,
+    waccBySymbol,
+    overridesBySymbol,
+  ]);
+
+  // If URL requested a non-seed ticker not yet loaded, fetch it live on mount
+  useEffect(() => {
+    if (
+      initialShared?.symbol &&
+      !allTickers.some(
+        (t) => t.symbol.toUpperCase() === initialShared.symbol!.toUpperCase(),
+      )
+    ) {
+      void fetchLiveTicker(initialShared.symbol, {
+        onColdStart: setIsWakingEngine,
+      })
+        .then(({ ticker }) => {
+          setCustomTickers((prev) => [ticker, ...prev]);
+          setActiveSymbol(ticker.symbol);
+          if (initialShared.assumptionsPatch) {
+            setAssumptionsBySymbol((prev) => ({
+              ...prev,
+              [ticker.symbol]: {
+                ...ticker.defaultAssumptions,
+                ...initialShared.assumptionsPatch,
+              },
+            }));
+          }
+          if (initialShared.waccPatch) {
+            setWaccBySymbol((prev) => ({
+              ...prev,
+              [ticker.symbol]: {
+                ...ticker.defaultWacc,
+                ...initialShared.waccPatch,
+              },
+            }));
+          }
+        })
+        .catch(() => {
+          // Ignore if offline
+        });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Background health ping (non-blocking)
+  useEffect(() => {
+    void checkBackendHealth().then(setBackendStatus);
+  }, []);
+
+  // Global keyboard shortcuts: '/' or 'Cmd/Ctrl + K' opens search modal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (e.key === '/' && !isTyping && !searchOpen) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [searchOpen]);
+
+  const updateAssumptions = useCallback(
+    (patch: Partial<DcfAssumptions>) => {
+      setAssumptionsBySymbol((prev) => ({
+        ...prev,
+        [activeTicker.symbol]: {
+          ...activeTicker.defaultAssumptions,
+          ...(prev[activeTicker.symbol] || {}),
+          ...patch,
+        },
+      }));
+    },
+    [activeTicker],
+  );
+
+  const updateWacc = useCallback(
+    (patch: Partial<WaccInputs>) => {
+      setWaccBySymbol((prev) => ({
+        ...prev,
+        [activeTicker.symbol]: {
+          ...activeTicker.defaultWacc,
+          ...(prev[activeTicker.symbol] || {}),
+          ...patch,
+        },
+      }));
+    },
+    [activeTicker],
+  );
+
+  const handleSetOverride = useCallback(
+    (yearIndex: number, field: OverrideField, value: number) => {
+      const key = buildOverrideKey(yearIndex, field);
+      setOverridesBySymbol((prev) => ({
+        ...prev,
+        [activeTicker.symbol]: {
+          ...(prev[activeTicker.symbol] || {}),
+          [key]: value,
+        },
+      }));
+    },
+    [activeTicker.symbol],
+  );
+
+  const handleResetOverrides = useCallback(() => {
+    setOverridesBySymbol((prev) => {
+      const next = { ...prev };
+      delete next[activeTicker.symbol];
+      return next;
+    });
+  }, [activeTicker.symbol]);
+
+  const handleResetTickerDefaults = useCallback(() => {
+    setAssumptionsBySymbol((prev) => {
+      const next = { ...prev };
+      delete next[activeTicker.symbol];
+      return next;
+    });
+    setWaccBySymbol((prev) => {
+      const next = { ...prev };
+      delete next[activeTicker.symbol];
+      return next;
+    });
+    handleResetOverrides();
+  }, [activeTicker.symbol, handleResetOverrides]);
+
+  const handleResetAll = useCallback(() => {
+    clearPersistedState();
+    setCustomTickers([]);
+    setAssumptionsBySymbol({});
+    setWaccBySymbol({});
+    setOverridesBySymbol({});
+    setActiveSymbol(SEED_TICKERS[0].symbol);
+    if (window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
+  const handleLookupLiveTicker = useCallback(async (symbol: string) => {
+    const { ticker } = await fetchLiveTicker(symbol, {
+      onColdStart: setIsWakingEngine,
+    });
+    setCustomTickers((prev) => {
+      const filtered = prev.filter(
+        (t) => t.symbol.toUpperCase() !== ticker.symbol.toUpperCase(),
+      );
+      return [ticker, ...filtered];
+    });
+    setActiveSymbol(ticker.symbol);
+  }, []);
+
+  const handleShareModel = useCallback(async () => {
+    const url = buildShareUrl(
+      activeTicker.symbol,
+      activeAssumptions,
+      valuation.effectiveDiscountRate,
+      activeWacc,
+      valuation.methodology === 'residual_income',
+    );
+    window.history.replaceState({}, '', url);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard API fallback ignored if denied
+    }
+    setShareCopied(true);
+    window.setTimeout(() => setShareCopied(false), 2000);
+  }, [
+    activeTicker.symbol,
+    activeAssumptions,
+    valuation.effectiveDiscountRate,
+    valuation.methodology,
+    activeWacc,
+  ]);
+
+  const handleExportXlsx = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const { downloaded } = await exportWorkbookXlsx(
+        {
+          ticker: activeTicker,
+          assumptions: activeAssumptions,
+          waccInputs: activeWacc,
+          overrides: activeOverrides,
+          valuation,
+        },
+        { onColdStart: setIsWakingEngine },
+      );
+      if (!downloaded) {
+        setFormulaModalOpen(true);
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  }, [activeTicker, activeAssumptions, activeWacc, activeOverrides, valuation]);
+
+  const totalOverridesCount = useMemo(
+    () =>
+      Object.values(overridesBySymbol).reduce(
+        (sum, map) => sum + Object.keys(map).length,
+        0,
+      ),
+    [overridesBySymbol],
+  );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200">
+      <TopCommandBar
+        activeTicker={activeTicker}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onOpenSearch={() => setSearchOpen(true)}
+        onShareModel={handleShareModel}
+        shareCopied={shareCopied}
+        onExportXlsx={handleExportXlsx}
+        isExporting={isExporting}
+        copilotOpen={copilotOpen}
+        onToggleCopilot={() => setCopilotOpen((prev) => !prev)}
+        isWakingEngine={isWakingEngine}
+      />
+
+      <div className="flex flex-1 overflow-x-hidden">
+        <LeftIconRail
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          onOpenSettings={() => setSettingsOpen(true)}
+          backendOnline={backendStatus.online}
+          latencyMs={backendStatus.latencyMs}
+          isWakingEngine={isWakingEngine}
+        />
+
+        {/* Modular Tab Router (v1: DCF Engine; v2 slots reserved for Portfolio & News) */}
+        <main className="min-w-0 flex-1 overflow-y-auto p-3">
+          {activeTab === 'dcf' ? (
+            <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(250px,22fr)_minmax(0,46fr)_minmax(0,32fr)]">
+              {/* Column 1 (~22%) */}
+              <div className="flex min-w-0 flex-col gap-3 lg:col-span-4 xl:col-span-1">
+                <TrackedEquitiesCard
+                  tickers={allTickers}
+                  activeSymbol={activeTicker.symbol}
+                  onSelectTicker={(sym) => setActiveSymbol(sym)}
+                  onOpenSearch={() => setSearchOpen(true)}
+                />
+
+                <AssumptionsWaccCard
+                  assumptions={activeAssumptions}
+                  waccInputs={activeWacc}
+                  methodology={valuation.methodology}
+                  onChangeAssumptions={updateAssumptions}
+                  onChangeWacc={updateWacc}
+                  onResetTickerDefaults={handleResetTickerDefaults}
+                />
+
+                <EvEquityBridgeCard
+                  ticker={activeTicker}
+                  bridge={valuation.bridge}
+                  methodology={valuation.methodology}
+                />
+              </div>
+
+              {/* Column 2 (~46%) */}
+              <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-1">
+                <DiagnosticsStrip
+                  diagnostics={valuation.diagnostics}
+                  assumptions={activeAssumptions}
+                  effectiveDiscountRate={valuation.effectiveDiscountRate}
+                />
+
+                <HeroTrajectoryChart
+                  ticker={activeTicker}
+                  rows={valuation.rows}
+                  horizonYears={activeAssumptions.horizonYears}
+                  methodology={valuation.methodology}
+                  onChangeHorizon={(horizonYears) =>
+                    updateAssumptions({ horizonYears })
+                  }
+                />
+
+                {/* Full-width 5x5 Sensitivity Matrix */}
+                <SensitivityMatrixCard
+                  ticker={activeTicker}
+                  matrix={valuation.sensitivity}
+                  methodology={valuation.methodology}
+                  onSnapCoordinates={(wacc, terminalGrowth) =>
+                    updateAssumptions({
+                      terminalMethod: 'gordon',
+                      terminalGrowth,
+                      useCustomWacc: true,
+                      waccOverride: wacc,
+                    })
+                  }
+                />
+
+                {/* Stacked full-width Global Benchmark Yields */}
+                <SovereignYieldsCard
+                  currentRiskFreeRate={activeWacc.riskFreeRate}
+                  onSelectRiskFreeRate={(yield10Y) => {
+                    updateAssumptions({ useCustomWacc: false });
+                    updateWacc({ riskFreeRate: yield10Y });
+                  }}
+                />
+              </div>
+
+              {/* Column 3 (~32%) */}
+              <div className="flex min-w-0 flex-col gap-3 lg:col-span-12 xl:col-span-1">
+                <ValuationSnapshotCard
+                  ticker={activeTicker}
+                  valuation={valuation}
+                />
+
+                <ScheduleTableCard
+                  ticker={activeTicker}
+                  rows={valuation.rows}
+                  methodology={valuation.methodology}
+                  overrides={activeOverrides}
+                  onSetOverride={handleSetOverride}
+                  onResetOverrides={handleResetOverrides}
+                />
+
+                <PeerMultiplesCard
+                  ticker={activeTicker}
+                  methodology={valuation.methodology}
+                />
+              </div>
+            </div>
+          ) : null}
+        </main>
+
+        {/* Far-Right Collapsible Axiom Copilot Drawer */}
+        <CopilotDrawer
+          open={copilotOpen}
+          onClose={() => setCopilotOpen(false)}
+          ticker={activeTicker}
+          assumptions={activeAssumptions}
+          waccInputs={activeWacc}
+          overrides={activeOverrides}
+          valuation={valuation}
+          onApplyPatch={updateAssumptions}
+        />
+      </div>
+
+      {/* Modals */}
+      <SearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        tickers={allTickers}
+        activeSymbol={activeTicker.symbol}
+        onSelectExisting={(sym) => setActiveSymbol(sym)}
+        onLookupLiveTicker={handleLookupLiveTicker}
+      />
+
+      <FormulaPreviewModal
+        open={formulaModalOpen}
+        onClose={() => setFormulaModalOpen(false)}
+        ticker={activeTicker}
+        assumptions={activeAssumptions}
+        waccInputs={activeWacc}
+        valuation={valuation}
+      />
+
+      <SettingsResetModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onResetAll={handleResetAll}
+        customTickerCount={customTickers.length}
+        overrideCount={totalOverridesCount}
+      />
+    </div>
+  );
+}
+
+export default App;

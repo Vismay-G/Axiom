@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { getSeedTicker } from '../../data/seedTickers';
+import { runCorporateDcf } from '../dcf';
+import { isFinancialInstitution, runResidualIncomeModel } from '../residualIncome';
+import { evaluateTicker, formatCompactScale } from '../valuation';
+import { computeBottomUpWacc } from '../wacc';
+
+describe('AETHER // DCF Valuation Engine', () => {
+  it('computes bottom-up WACC accurately', () => {
+    const res = computeBottomUpWacc(
+      {
+        riskFreeRate: 6.85,
+        beta: 1.0,
+        equityRiskPremium: 5.5,
+        preTaxCostOfDebt: 8.0,
+        debtToCapitalWeight: 20,
+      },
+      25,
+    );
+    // Ke = 6.85 + 5.5 = 12.35; Kd after tax = 8 * 0.75 = 6.0; WACC = 0.8*12.35 + 0.2*6.0 = 11.08
+    expect(res.costOfEquity).toBeCloseTo(12.35, 4);
+    expect(res.afterTaxCostOfDebt).toBeCloseTo(6.0, 4);
+    expect(res.wacc).toBeCloseTo(11.08, 4);
+  });
+
+  it('evaluates RELIANCE.NS using standard FCFF and respects manual overrides', () => {
+    const reliance = getSeedTicker('RELIANCE.NS')!;
+    const base = evaluateTicker(
+      reliance,
+      reliance.defaultAssumptions,
+      reliance.defaultWacc,
+      {},
+    );
+    expect(base.methodology).toBe('fcff');
+    expect(base.rows).toHaveLength(10);
+    expect(base.bridge.intrinsicPerShare).toBeGreaterThan(1000);
+    expect(base.sensitivity.cells).toHaveLength(5);
+    expect(base.sensitivity.cells[0]).toHaveLength(5);
+
+    const overridden = runCorporateDcf(
+      reliance,
+      reliance.defaultAssumptions,
+      reliance.defaultWacc,
+      { '0:ebit': 200000 },
+    );
+    expect(overridden.rows[0].ebit).toBe(200000);
+    expect(overridden.bridge.intrinsicPerShare).toBeGreaterThan(base.bridge.intrinsicPerShare);
+  });
+
+  it('detects HDFCBANK.NS as Financial Services and switches to Residual Income Mode', () => {
+    const hdfc = getSeedTicker('HDFCBANK.NS')!;
+    expect(isFinancialInstitution(hdfc)).toBe(true);
+
+    const res = evaluateTicker(hdfc, hdfc.defaultAssumptions, hdfc.defaultWacc, {});
+    expect(res.methodology).toBe('residual_income');
+    expect(res.diagnostics.isFinancialSector).toBe(true);
+    expect(res.bridge.currentBookValue).toBe(hdfc.currentBookValue);
+    expect(res.bridge.intrinsicPerShare).toBeGreaterThan(hdfc.currentBookValue / hdfc.dilutedShares);
+
+    const customRi = runResidualIncomeModel(
+      hdfc,
+      { ...hdfc.defaultAssumptions, roe: 20.0 },
+      hdfc.defaultWacc,
+      {},
+    );
+    expect(customRi.bridge.intrinsicPerShare).toBeGreaterThan(res.bridge.intrinsicPerShare);
+  });
+
+  it('flags non-convergent terminal growth >= WACC in diagnostics', () => {
+    const aapl = getSeedTicker('AAPL')!;
+    const res = evaluateTicker(
+      aapl,
+      { ...aapl.defaultAssumptions, useCustomWacc: true, waccOverride: 6.0, terminalGrowth: 6.5 },
+      aapl.defaultWacc,
+      {},
+    );
+    expect(res.diagnostics.isConvergent).toBe(false);
+  });
+
+  it('formats INR Cr and USD M cleanly without double unit stacking', () => {
+    expect(formatCompactScale(2_460_000, '₹', 'Cr')).toBe('₹24.60 L Cr');
+    expect(formatCompactScale(85_400, '₹', 'Cr')).toBe('₹85,400 Cr');
+    expect(formatCompactScale(3_190_000, '$', 'M')).toBe('$3.19T');
+    expect(formatCompactScale(980_420, '$', 'M')).toBe('$980.42B');
+  });
+});
