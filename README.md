@@ -1,14 +1,17 @@
 # AXIOM — Institutional DCF & Residual Income Valuation Terminal
 
-**AXIOM** is a full-stack institutional equity valuation terminal supporting global equities (NASDAQ, NYSE, LSE, TSE) and Indian equities (NSE `.NS`, BSE `.BO`) with zero-lag client-side DCF/WACC calculations, automated Bank/NBFC Residual Income modeling, and live formula-driven `.xlsx` exports.
+**AXIOM** is a full-stack institutional equity valuation terminal supporting global equities (NASDAQ, NYSE, LSE, TSE) and Indian equities (NSE `.NS`, BSE `.BO`) with zero-lag client-side DCF/WACC calculations, automated Bank/NBFC Residual Income modeling, and live formula-driven `.xlsx` exports — hosted 100% on **Vercel** with zero external backends.
 
 ---
 
 ## Architecture
 
 - **Frontend (`src/`):** React 19 + TypeScript + Vite + Tailwind CSS v4 + Motion + NumberFlow. Zero-friction `localStorage` persistence, URL query-param model sharing (`?t=RELIANCE.NS&g=...`), Dark/Light Apple-grade themes, and 5 bundled offline seed equities.
-- **Vercel Serverless Proxy (`api/`, `vercel.json`):** Web Request/Response edge-safe proxy routes (`/api/search`, `/api/ticker/[symbol]`, `/api/export-xlsx`, `/api/health`) that attach `X-Internal-Proxy-Secret` server-side so the Render backend URL and secret are never exposed to the browser.
-- **Render Python Backend (`backend/`, `render.yaml`):** FastAPI + `yfinance` + `openpyxl` + `slowapi` with SQLite/in-memory TTL caching (24h fundamentals, 15m spot price), strict Pydantic validation, and live Excel formula generation (`Assumptions`, `DCF_Model`, `Sensitivity_Matrix`).
+- **Vercel Serverless Functions (`api/`, `vercel.json`):**
+  - `GET /api/health` — Returns `{ status: "ok", runtime: "vercel" }`.
+  - `GET /api/search?q=...` — Live global + NSE/BSE equity autocomplete via `yahoo-finance2` `.search()`.
+  - `GET /api/ticker/[symbol]` — Live quote, sector/industry, diluted shares, cash, debt, beta, and 4–5 years of historical statements via `yahoo-finance2` (`quote`, `quoteSummary`, `fundamentalsTimeSeries`) with automatic `financialCurrency` FX conversion, patchy NSE/BSE estimation tags (`Est.`), and in-memory + HTTP `Cache-Control` caching.
+  - `POST /api/export-xlsx` — Generates and streams a styled `.xlsx` workbook (`Assumptions`, `DCF_Model`, `Sensitivity_Matrix`) via `exceljs` using 100% live Excel formulas (`=NPV(...)`, `=SUM(...)`, cross-sheet cell references).
 
 ---
 
@@ -28,24 +31,19 @@
 
 ---
 
-## Local Development
+## Local Development & Deployment
 
 ```bash
-# 1. Frontend
+# Install dependencies
 npm install
-npm run dev
 
-# 2. Backend (in a separate terminal)
-cd backend
-pip install -r requirements.txt
-set INTERNAL_PROXY_SECRET=local-dev-secret
-uvicorn main:app --reload --port 8000
+# Run frontend + serverless API locally via Vercel CLI
+vercel dev
+
+# Run unit tests & production build
+npm test
+npm run build
+
+# Deploy to production on Vercel Hobby
+vercel --prod
 ```
-
----
-
-## Deployment (GitHub → Render → Vercel)
-
-1. **GitHub:** Push repository to GitHub (never commit `.env*` or `*.db`).
-2. **Render (`render.yaml`):** Deploy Blueprint on Render (`backend/`), set `INTERNAL_PROXY_SECRET` to a random 64-char secret, and copy the live `https://*.onrender.com` URL.
-3. **Vercel (`api/`, `vercel.json`):** Import repository in Vercel (root directory), set `RENDER_BACKEND_URL` and `INTERNAL_PROXY_SECRET` in Vercel Environment Variables, and deploy to production.
