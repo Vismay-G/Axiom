@@ -4,6 +4,18 @@ All notable changes to **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH
 
 ---
 
+## [1.0.3] — 2026-12-17
+
+Patch release adding custom AXIOM browser favicons, Apple Touch icon, and matching in-app header brand logo.
+
+### Added
+- **Custom AXIOM Brand & Favicon Assets (`public/`):** Added centered `public/logo.png` (`512×512`), `public/apple-touch-icon.png` (`180×180` rounded on `#111113`), `public/favicon-32x32.png` (`32×32`), and razor-sharp vector `public/favicon.svg` (curvy white `A` monogram with emerald `#10B981` growth trend line on a `#111113` rounded-square badge).
+
+### Changed
+- **HTML Favicon & Header Brand Mark (`index.html`, `src/components/TopCommandBar.tsx`):** Wired `<link rel="icon">`, `<link rel="apple-touch-icon">`, and `<meta name="theme-color" content="#111113" />` into `index.html`, and replaced the placeholder dot in the top-left `AXIOM` header badge with the matching `#111113` `rounded-xl` AXIOM logo mark.
+
+---
+
 ## [1.0.2] — 2026-12-17
 
 Patch release making Light Mode the default theme for new sessions and fixing Watchlist rapid multi-item removal collisions.

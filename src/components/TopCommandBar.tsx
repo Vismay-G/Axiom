@@ -46,8 +46,14 @@ export function TopCommandBar({
     <header className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center justify-between gap-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] px-4">
       {/* Left: Brand Badge + Breadcrumb */}
       <div className="flex shrink-0 items-center gap-2.5">
-        <div className="flex shrink-0 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1">
-          <span className="h-2 w-2 rounded-full bg-[var(--ink-primary)]" />
+        <div className="flex shrink-0 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 pl-1.5 pr-3">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#111113]">
+            <img
+              src="/favicon.svg"
+              alt="AXIOM logo"
+              className="h-6 w-6"
+            />
+          </span>
           <span className="font-mono text-[13px] font-bold tracking-widest text-[var(--ink-primary)]">
             AXIOM
           </span>
