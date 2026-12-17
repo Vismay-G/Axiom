@@ -58,13 +58,13 @@ export function TermLabel({ term, children, className = '' }: TermLabelProps) {
   const impactStyle =
     entry.impact === 'raises'
       ? {
-          color: 'var(--pos-color)',
+          color: 'var(--pos-ink)',
           backgroundColor: 'var(--pos-bg)',
           borderColor: 'var(--pos-border)',
         }
       : entry.impact === 'lowers'
         ? {
-            color: 'var(--neg-color)',
+            color: 'var(--neg-ink)',
             backgroundColor: 'var(--neg-bg)',
             borderColor: 'var(--neg-border)',
           }
@@ -97,39 +97,39 @@ export function TermLabel({ term, children, className = '' }: TermLabelProps) {
               ref={refs.setFloating}
               style={floatingStyles}
               {...getFloatingProps()}
-              className="z-[90] w-72 max-w-[calc(100vw-24px)]"
+              className="z-[90] w-80 max-w-[calc(100vw-24px)]"
             >
               <motion.div
                 initial={{ opacity: 0, y: 4, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 3, scale: 0.97 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-3.5 text-left shadow-2xl"
+                className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-4 text-left shadow-2xl"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-bold text-[var(--ink-primary)]">
+                  <span className="text-[14px] font-bold text-[var(--ink-primary)]">
                     {entry.title}
                   </span>
                 </div>
 
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
+                <p className="mt-1.5 text-[14px] leading-[1.45] text-[var(--ink-secondary)]">
                   {entry.definition}
                 </p>
 
                 {liveContext ? (
-                  <div className="mt-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[10.5px] text-[var(--ink-primary)]">
+                  <div className="mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--ink-primary)]">
                     {liveContext}
                   </div>
                 ) : null}
 
-                <div className="mt-2.5 flex items-center justify-between gap-2">
+                <div className="mt-3 flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold"
+                    className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold"
                     style={impactStyle}
                   >
                     {entry.impactText}
                   </span>
-                  <span className="font-mono text-[9px] text-[var(--ink-muted)]">
+                  <span className="font-mono text-[10px] text-[var(--ink-muted)]">
                     ESC to close
                   </span>
                 </div>
@@ -147,7 +147,7 @@ export function LearnSubtitle({ text }: { text: string }) {
   if (!ctx?.learnMode) return null;
 
   return (
-    <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
+    <p className="mt-1 text-xs leading-snug text-[var(--ink-muted)]">
       {text}
     </p>
   );

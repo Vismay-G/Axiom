@@ -55,7 +55,7 @@ export function EvEquityBridgeCard({
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">Valuation Waterfall</span>
-          <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
+          <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {isBank ? 'Book-to-Intrinsic Bridge' : 'EV-to-Equity Bridge'}
           </h2>
           <LearnSubtitle
@@ -81,7 +81,7 @@ export function EvEquityBridgeCard({
 
           return (
             <div key={step.label} className="space-y-1">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span
                   className={`flex min-w-0 items-center gap-1.5 ${
                     step.emphasis
@@ -130,9 +130,9 @@ export function EvEquityBridgeCard({
         })}
       </div>
 
-      <div className="axiom-subcard mt-3.5 flex items-center justify-between rounded-2xl px-3 py-2 font-mono text-[11px]">
+      <div className="axiom-subcard mt-3.5 flex items-center justify-between rounded-2xl px-3 py-2.5 font-mono text-xs">
         <div>
-          <div className="text-[10px] text-[var(--ink-muted)]">÷ Diluted Shares</div>
+          <div className="text-[11px] text-[var(--ink-muted)]">÷ Diluted Shares</div>
           <div className="font-semibold text-[var(--ink-secondary)]">
             {bridge.dilutedShares.toLocaleString('en-US', {
               maximumFractionDigits: 1,
@@ -141,8 +141,8 @@ export function EvEquityBridgeCard({
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[10px] text-[var(--ink-muted)]">= Intrinsic / Share</div>
-          <div className="text-xs font-bold text-[var(--ink-primary)]">
+          <div className="text-[11px] text-[var(--ink-muted)]">= Intrinsic / Share</div>
+          <div className="text-[13px] font-bold text-[var(--ink-primary)]">
             {formatMoney(bridge.intrinsicPerShare, sym)}
           </div>
         </div>

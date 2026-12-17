@@ -16,6 +16,7 @@ interface ScheduleTableCardProps {
   rows: ForecastRow[];
   methodology: ValuationMethodology;
   overrides: ScheduleOverrides;
+  rippleYearIndex?: number | null;
   onSetOverride: (yearIndex: number, field: OverrideField, value: number) => void;
   onResetOverrides: () => void;
 }
@@ -34,6 +35,7 @@ export function ScheduleTableCard({
   rows,
   methodology,
   overrides,
+  rippleYearIndex = null,
   onSetOverride,
   onResetOverrides,
 }: ScheduleTableCardProps) {
@@ -80,30 +82,30 @@ export function ScheduleTableCard({
 
   return (
     <section className="axiom-card rounded-3xl p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">
             {isBank ? 'Excess Return Schedule' : 'Inline-Editable FCFF Schedule'}
           </span>
-          <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
+          <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {rows.length}-Year Forecast ({ticker.currencySymbol} {ticker.unitLabel})
           </h2>
           <LearnSubtitle text="Year-by-year operating cash flow projection; click any input cell to type your own estimate." />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--ink-muted)]">
-            <Pencil className="h-2.5 w-2.5" />
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-muted)]">
+            <Pencil className="h-3 w-3" />
             Click any cell to edit
           </span>
-          <span className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--ink-secondary)]">
+          <span className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
             Overrides ({overrideCount})
           </span>
           {overrideCount > 0 ? (
             <button
               type="button"
               onClick={onResetOverrides}
-              className="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--accent-solid-bg)] px-2.5 font-mono text-[10px] font-bold text-[var(--accent-solid-ink)] transition-transform hover:scale-[1.03]"
+              className="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--accent-solid-bg)] px-2.5 font-mono text-[11px] font-bold text-[var(--accent-solid-ink)] transition-transform hover:scale-[1.03]"
             >
               <RotateCcw className="h-2.5 w-2.5" />
               <span>Reset</span>
@@ -114,16 +116,16 @@ export function ScheduleTableCard({
 
       {/* Strict internal horizontal scrolling container */}
       <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        <table className="w-max min-w-full border-collapse text-right font-mono text-[11px]">
+        <table className="w-max min-w-full border-collapse text-right font-mono text-[13px]">
           <thead>
-            <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[10px] text-[var(--ink-muted)]">
-              <th className="sticky left-0 z-10 min-w-[144px] bg-[var(--bg-panel)] px-3 py-2 text-left font-medium">
+            <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[11px] text-[var(--ink-muted)]">
+              <th className="sticky left-0 z-10 min-w-[156px] bg-[var(--bg-panel)] px-3 py-2 text-left font-medium">
                 LINE ITEM
               </th>
               {rows.map((r) => (
                 <th
                   key={r.label}
-                  className="min-w-[82px] px-2.5 py-2 font-semibold text-[var(--ink-secondary)]"
+                  className="min-w-[88px] px-2.5 py-2 font-semibold text-[var(--ink-secondary)]"
                 >
                   {r.label}
                 </th>
@@ -141,7 +143,7 @@ export function ScheduleTableCard({
                   }`}
                 >
                   <td
-                    className={`sticky left-0 z-10 px-3 py-1.5 text-left font-sans text-[11px] ${
+                    className={`sticky left-0 z-10 px-3 py-2 text-left font-sans text-xs ${
                       line.isEmphasis
                         ? 'bg-[var(--bg-surface-2)] font-bold text-[var(--ink-primary)]'
                         : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
@@ -157,8 +159,8 @@ export function ScheduleTableCard({
                       </span>
                       {isEstimated ? (
                         <span
-                          title="Estimated from sector averages where yfinance reported missing data"
-                          className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-1.5 py-0.5 font-mono text-[8.5px] font-semibold text-[var(--ink-muted)]"
+                          title="Estimated from sector averages where market feed reported missing data"
+                          className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[var(--ink-muted)]"
                         >
                           Est.
                         </span>
@@ -177,6 +179,9 @@ export function ScheduleTableCard({
                       editingCell.yearIndex === row.yearIndex &&
                       editingCell.field === field;
 
+                    const isRippleTarget =
+                      rippleYearIndex === row.yearIndex && line.isEmphasis;
+
                     return (
                       <td
                         key={`${line.label}-${row.yearIndex}`}
@@ -193,7 +198,15 @@ export function ScheduleTableCard({
                             ? 'Click to override value inline'
                             : 'Calculated line item'
                         }
-                        className={`px-2.5 py-1.5 transition-colors ${
+                        style={
+                          isRippleTarget
+                            ? {
+                                backgroundColor: 'var(--pos-bg)',
+                                color: 'var(--pos-ink)',
+                              }
+                            : undefined
+                        }
+                        className={`px-2.5 py-2 transition-colors duration-300 ${
                           field
                             ? 'cursor-pointer hover:bg-[var(--bg-hover)] hover:outline hover:outline-1 hover:-outline-offset-2 hover:outline-[var(--border-strong)]'
                             : ''
@@ -220,7 +233,7 @@ export function ScheduleTableCard({
                               if (e.key === 'Enter') commitEdit();
                               if (e.key === 'Escape') setEditingCell(null);
                             }}
-                            className="w-16 rounded-md border border-[var(--ink-primary)] bg-[var(--bg-panel)] px-1 py-0.5 text-right font-mono text-[11px] text-[var(--ink-primary)] focus:outline-none"
+                            className="w-18 rounded-md border border-[var(--ink-primary)] bg-[var(--bg-panel)] px-1.5 py-0.5 text-right font-mono text-[13px] text-[var(--ink-primary)] focus:outline-none"
                           />
                         ) : line.isFactor ? (
                           val.toFixed(3)

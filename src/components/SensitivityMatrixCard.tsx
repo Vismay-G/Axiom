@@ -1,3 +1,5 @@
+import { motion } from 'motion/react';
+import { useState } from 'react';
 import type {
   SensitivityMatrix,
   TickerProfile,
@@ -27,7 +29,7 @@ function getSemanticTileStyle(
 
   if (isCurrent) {
     return {
-      backgroundColor: 'var(--accent-solid-bg)',
+      backgroundColor: 'transparent',
       color: 'var(--accent-solid-ink)',
       borderColor: 'var(--accent-solid-bg)',
     };
@@ -35,30 +37,30 @@ function getSemanticTileStyle(
 
   if (upsidePct >= 12) {
     return {
-      backgroundColor: 'rgba(34, 197, 94, 0.22)',
-      color: 'var(--ink-primary)',
-      borderColor: 'rgba(34, 197, 94, 0.42)',
+      backgroundColor: 'rgba(16, 185, 129, 0.20)',
+      color: 'var(--pos-ink)',
+      borderColor: 'rgba(5, 150, 105, 0.36)',
     };
   }
   if (upsidePct >= 2) {
     return {
-      backgroundColor: 'rgba(34, 197, 94, 0.11)',
-      color: 'var(--ink-primary)',
-      borderColor: 'rgba(34, 197, 94, 0.24)',
+      backgroundColor: 'rgba(16, 185, 129, 0.10)',
+      color: 'var(--pos-ink)',
+      borderColor: 'rgba(5, 150, 105, 0.22)',
     };
   }
   if (upsidePct <= -12) {
     return {
-      backgroundColor: 'rgba(239, 68, 68, 0.22)',
-      color: 'var(--ink-primary)',
-      borderColor: 'rgba(239, 68, 68, 0.42)',
+      backgroundColor: 'rgba(239, 68, 68, 0.19)',
+      color: 'var(--neg-ink)',
+      borderColor: 'rgba(220, 38, 38, 0.36)',
     };
   }
   if (upsidePct <= -2) {
     return {
-      backgroundColor: 'rgba(239, 68, 68, 0.11)',
-      color: 'var(--ink-primary)',
-      borderColor: 'rgba(239, 68, 68, 0.24)',
+      backgroundColor: 'rgba(239, 68, 68, 0.10)',
+      color: 'var(--neg-ink)',
+      borderColor: 'rgba(220, 38, 38, 0.22)',
     };
   }
 
@@ -75,15 +77,16 @@ export function SensitivityMatrixCard({
   methodology,
   onSnapCoordinates,
 }: SensitivityMatrixCardProps) {
+  const [hoveredCoord, setHoveredCoord] = useState<[number, number] | null>(null);
   const sym = ticker.currencySymbol;
   const isBank = methodology === 'residual_income';
 
   return (
     <section className="axiom-card rounded-3xl p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <span className="micro-label">5×5 Sensitivity Matrix</span>
-          <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
+          <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {isBank ? (
               'Cost of Equity (Ke) vs Terminal g'
             ) : (
@@ -95,7 +98,8 @@ export function SensitivityMatrixCard({
           </h2>
           <LearnSubtitle text="Shows how fair value changes if risk (WACC) or long-term growth shifts—click any tile to test." />
         </div>
-        <div className="flex items-center gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
+
+        <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--ink-muted)]">
           <span className="inline-flex items-center gap-1">
             <span
               className="h-2 w-2 rounded-full"
@@ -115,97 +119,128 @@ export function SensitivityMatrixCard({
       </div>
 
       <div className="w-full overflow-x-auto">
-        <div className="w-full min-w-[420px]">
+        <div className="w-full min-w-[440px]">
           {/* Column Headers (WACC / Ke) */}
-          <div className="mb-2 grid grid-cols-6 gap-2 text-center font-mono text-[11px] text-[var(--ink-muted)]">
-            <div className="flex items-center justify-center text-[10px] uppercase">
+          <div className="mb-2 grid grid-cols-6 gap-2 text-center font-mono text-xs text-[var(--ink-muted)]">
+            <div className="flex items-center justify-center text-[11px] uppercase">
               g \ {isBank ? 'Ke' : 'WACC'}
             </div>
-            {matrix.waccAxis.map((w, idx) => (
-              <div
-                key={`w-${idx}`}
-                className={`py-1 ${
-                  idx === 2
-                    ? 'font-bold text-[var(--ink-primary)]'
-                    : 'text-[var(--ink-muted)]'
-                }`}
-              >
-                {w.toFixed(1)}%
-              </div>
-            ))}
+            {matrix.waccAxis.map((w, idx) => {
+              const isColHovered = hoveredCoord?.[1] === idx;
+              const isColActive = idx === 2;
+              return (
+                <div
+                  key={`w-${idx}`}
+                  className={`rounded-full py-1 transition-colors ${
+                    isColHovered
+                      ? 'bg-[var(--bg-hover)] font-bold text-[var(--ink-primary)]'
+                      : isColActive
+                        ? 'font-bold text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  {w.toFixed(1)}%
+                </div>
+              );
+            })}
           </div>
 
           {/* Rows */}
           <div className="space-y-2">
-            {matrix.cells.map((row, rIdx) => (
-              <div key={`r-${rIdx}`} className="grid grid-cols-6 gap-2">
-                {/* Row Header (Terminal g) */}
-                <div
-                  className={`flex items-center justify-center font-mono text-[11px] ${
-                    rIdx === 2
-                      ? 'font-bold text-[var(--ink-primary)]'
-                      : 'text-[var(--ink-muted)]'
-                  }`}
-                >
-                  {matrix.tgAxis[rIdx].toFixed(1)}%
+            {matrix.cells.map((row, rIdx) => {
+              const isRowHovered = hoveredCoord?.[0] === rIdx;
+              const isRowActive = rIdx === 2;
+              return (
+                <div key={`r-${rIdx}`} className="grid grid-cols-6 gap-2">
+                  {/* Row Header (Terminal g) */}
+                  <div
+                    className={`flex items-center justify-center rounded-full font-mono text-xs transition-colors ${
+                      isRowHovered
+                        ? 'bg-[var(--bg-hover)] font-bold text-[var(--ink-primary)]'
+                        : isRowActive
+                          ? 'font-bold text-[var(--ink-primary)]'
+                          : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {matrix.tgAxis[rIdx].toFixed(1)}%
+                  </div>
+
+                  {/* 5 Tiles */}
+                  {row.map((cell, cIdx) => {
+                    const style = getSemanticTileStyle(
+                      cell.upsidePct,
+                      cell.isCurrent,
+                      cell.isInvalid,
+                    );
+
+                    return (
+                      <motion.button
+                        key={`c-${rIdx}-${cIdx}`}
+                        type="button"
+                        disabled={cell.isInvalid}
+                        whileHover={cell.isInvalid ? undefined : { scale: 1.04 }}
+                        transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                        onMouseEnter={() => setHoveredCoord([rIdx, cIdx])}
+                        onMouseLeave={() => setHoveredCoord(null)}
+                        onClick={() =>
+                          onSnapCoordinates(cell.wacc, cell.terminalGrowth)
+                        }
+                        title={
+                          cell.isInvalid
+                            ? 'g >= WACC (Non-convergent)'
+                            : `${isBank ? 'Ke' : 'WACC'} ${cell.wacc.toFixed(2)}% · g ${cell.terminalGrowth.toFixed(2)}% → ${sym}${cell.intrinsicPerShare.toFixed(2)} (${cell.upsidePct >= 0 ? '+' : ''}${cell.upsidePct.toFixed(1)}%)`
+                        }
+                        style={style}
+                        className={`relative flex h-12 flex-col items-center justify-center overflow-hidden rounded-2xl border px-2 font-mono disabled:cursor-not-allowed disabled:opacity-40 ${
+                          cell.isCurrent ? 'font-bold shadow-sm' : 'font-medium'
+                        }`}
+                      >
+                        {cell.isCurrent ? (
+                          <motion.span
+                            layoutId="sensitivity-active-tile"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-2xl bg-[var(--accent-solid-bg)]"
+                          />
+                        ) : null}
+
+                        {cell.isInvalid ? (
+                          <span className="relative z-10 text-xs">N/A</span>
+                        ) : (
+                          <>
+                            <span
+                              className="relative z-10 text-[13px] leading-tight"
+                              style={{
+                                color: cell.isCurrent
+                                  ? 'var(--accent-solid-ink)'
+                                  : undefined,
+                              }}
+                            >
+                              {sym}
+                              {cell.intrinsicPerShare >= 1000
+                                ? Math.round(cell.intrinsicPerShare).toLocaleString('en-US')
+                                : cell.intrinsicPerShare.toFixed(0)}
+                            </span>
+                            <span
+                              className="relative z-10 text-[10.5px] leading-tight"
+                              style={{
+                                color: cell.isCurrent
+                                  ? 'var(--accent-solid-ink)'
+                                  : cell.upsidePct >= 0
+                                    ? 'var(--pos-ink)'
+                                    : 'var(--neg-ink)',
+                              }}
+                            >
+                              {cell.upsidePct >= 0 ? '+' : ''}
+                              {cell.upsidePct.toFixed(0)}%
+                            </span>
+                          </>
+                        )}
+                      </motion.button>
+                    );
+                  })}
                 </div>
-
-                {/* 5 Tiles */}
-                {row.map((cell, cIdx) => {
-                  const style = getSemanticTileStyle(
-                    cell.upsidePct,
-                    cell.isCurrent,
-                    cell.isInvalid,
-                  );
-
-                  return (
-                    <button
-                      key={`c-${rIdx}-${cIdx}`}
-                      type="button"
-                      disabled={cell.isInvalid}
-                      onClick={() =>
-                        onSnapCoordinates(cell.wacc, cell.terminalGrowth)
-                      }
-                      title={
-                        cell.isInvalid
-                          ? 'g >= WACC (Non-convergent)'
-                          : `${isBank ? 'Ke' : 'WACC'} ${cell.wacc.toFixed(2)}% · g ${cell.terminalGrowth.toFixed(2)}% → ${sym}${cell.intrinsicPerShare.toFixed(2)} (${cell.upsidePct >= 0 ? '+' : ''}${cell.upsidePct.toFixed(1)}%)`
-                      }
-                      style={style}
-                      className={`flex h-11 flex-col items-center justify-center rounded-2xl border px-2 font-mono transition-transform hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-40 ${
-                        cell.isCurrent ? 'font-bold shadow-sm' : 'font-medium'
-                      }`}
-                    >
-                      {cell.isInvalid ? (
-                        <span className="text-[10px]">N/A</span>
-                      ) : (
-                        <>
-                          <span className="text-[11px] leading-tight">
-                            {sym}
-                            {cell.intrinsicPerShare >= 1000
-                              ? Math.round(cell.intrinsicPerShare).toLocaleString('en-US')
-                              : cell.intrinsicPerShare.toFixed(0)}
-                          </span>
-                          <span
-                            className="text-[9px] leading-tight opacity-85"
-                            style={{
-                              color: cell.isCurrent
-                                ? 'var(--accent-solid-ink)'
-                                : cell.upsidePct >= 0
-                                  ? 'var(--pos-color)'
-                                  : 'var(--neg-color)',
-                            }}
-                          >
-                            {cell.upsidePct >= 0 ? '+' : ''}
-                            {cell.upsidePct.toFixed(0)}%
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

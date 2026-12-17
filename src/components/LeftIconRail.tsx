@@ -77,7 +77,7 @@ export function LeftIconRail({
                 ) : null}
               </button>
 
-              <div className="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-3 py-1.5 text-[11px] font-medium text-[var(--ink-primary)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+              <div className="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
                 {item.label}
               </div>
             </div>

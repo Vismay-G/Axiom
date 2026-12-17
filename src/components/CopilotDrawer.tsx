@@ -77,13 +77,13 @@ export function CopilotDrawer({
         label: 'Peer Multiples',
         low: peerLow,
         high: peerHigh,
-        fill: 'var(--ink-muted)',
+        fill: 'var(--ink-secondary)',
       },
       {
         label: 'DCF Sensitivity',
         low: dcfLow,
         high: dcfHigh,
-        fill: 'var(--ink-primary)',
+        fill: 'var(--chart-fcff)',
       },
     ];
 
@@ -155,7 +155,7 @@ export function CopilotDrawer({
                 </span>
                 <div>
                   <span className="micro-label">Deterministic</span>
-                  <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+                  <h2 className="text-[15px] font-bold text-[var(--ink-primary)]">
                     Axiom Copilot
                   </h2>
                 </div>
@@ -170,7 +170,7 @@ export function CopilotDrawer({
               </button>
             </div>
 
-            {/* Valuation Football Field */}
+            {/* Valuation Football Field (Matte Charcoal + Emerald, Smooth Animated Bars) */}
             <div className="axiom-subcard rounded-2xl p-3">
               <div className="mb-2">
                 <div className="flex items-center justify-between">
@@ -179,7 +179,7 @@ export function CopilotDrawer({
                       Valuation Football Field
                     </TermLabel>
                   </span>
-                  <span className="font-mono text-[10px] font-semibold text-[var(--ink-secondary)]">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--ink-secondary)]">
                     Spot {formatMoney(ticker.spotPrice, sym, 0)}
                   </span>
                 </div>
@@ -207,11 +207,11 @@ export function CopilotDrawer({
 
                   return (
                     <div key={bar.label} className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
                         <span className="font-medium text-[var(--ink-secondary)]">
                           {bar.label}
                         </span>
-                        <span className="font-mono text-[10px] text-[var(--ink-primary)]">
+                        <span className="font-mono text-[11px] text-[var(--ink-primary)]">
                           {sym}
                           {Math.round(bar.low).toLocaleString('en-US')} – {sym}
                           {Math.round(bar.high).toLocaleString('en-US')}
@@ -219,20 +219,22 @@ export function CopilotDrawer({
                       </div>
 
                       <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-2)]">
-                        <div
-                          className="absolute top-0 h-full rounded-full transition-all duration-200"
-                          style={{
+                        <motion.div
+                          initial={false}
+                          animate={{
                             left: `${leftPct}%`,
                             width: `${widthPct}%`,
-                            backgroundColor: bar.fill,
                           }}
+                          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                          className="absolute top-0 h-full rounded-full"
+                          style={{ backgroundColor: bar.fill }}
                         />
                       </div>
                     </div>
                   );
                 })}
 
-                <div className="flex justify-end pt-0.5 font-mono text-[9px] text-[var(--ink-muted)]">
+                <div className="flex justify-end pt-0.5 font-mono text-[10px] text-[var(--ink-muted)]">
                   <span>┆ Dashed line = Current Spot</span>
                 </div>
               </div>
@@ -252,7 +254,7 @@ export function CopilotDrawer({
                         setSelectedAction(chip.id);
                         setAppliedId(null);
                       }}
-                      className={`rounded-full px-3 py-1.5 text-left text-[11px] font-medium transition-colors ${
+                      className={`rounded-full px-3 py-1.5 text-left text-xs font-medium transition-colors ${
                         active
                           ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
                           : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
@@ -265,107 +267,123 @@ export function CopilotDrawer({
               </div>
             </div>
 
-            {/* Output Card: Either Plain-English 4-Block Readout OR Scenario Simulation */}
-            {selectedAction === 'plain_english' ? (
-              <div className="axiom-subcard mt-4 flex-1 space-y-2.5 rounded-2xl p-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="micro-label">Zero-Jargon Summary</span>
-                  <span className="font-mono text-[9px] text-[var(--ink-muted)]">
-                    LIVE
-                  </span>
-                </div>
+            {/* Choreographed Output Card Transitions */}
+            <AnimatePresence mode="wait">
+              {selectedAction === 'plain_english' ? (
+                <motion.div
+                  key="plain_english"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="axiom-subcard mt-4 flex-1 space-y-2.5 rounded-2xl p-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="micro-label">Zero-Jargon Summary</span>
+                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                      LIVE
+                    </span>
+                  </div>
 
-                <div className="space-y-2">
-                  {plainExplanation.blocks.map((block) => {
-                    const headlineColor =
-                      block.tone === 'positive'
-                        ? 'var(--pos-color)'
-                        : block.tone === 'negative'
-                          ? 'var(--neg-color)'
+                  <div className="space-y-2">
+                    {plainExplanation.blocks.map((block) => {
+                      const headlineColor =
+                        block.tone === 'positive'
+                          ? 'var(--pos-ink)'
+                          : block.tone === 'negative'
+                            ? 'var(--neg-ink)'
+                            : 'var(--ink-primary)';
+
+                      return (
+                        <div
+                          key={block.label}
+                          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-2.5"
+                        >
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                            {block.label}
+                          </div>
+                          <div
+                            className="mt-0.5 text-[13px] font-bold"
+                            style={{ color: headlineColor }}
+                          >
+                            {block.headline}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                            {block.detail}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              ) : analysis ? (
+                <motion.div
+                  key={analysis.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="axiom-subcard mt-4 flex-1 rounded-2xl p-3.5"
+                >
+                  <div className="micro-label">{analysis.subtitle}</div>
+                  <h3 className="mt-0.5 text-[13px] font-bold text-[var(--ink-primary)]">
+                    {analysis.title}
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                    {analysis.summary}
+                  </p>
+
+                  <div className="mt-3 space-y-1.5">
+                    {analysis.metrics.map((m) => {
+                      const hasPlus =
+                        m.value.includes('(+') || m.value.startsWith('+');
+                      const hasMinus =
+                        m.value.includes('(-') || m.value.startsWith('-');
+                      const valColor = hasPlus
+                        ? 'var(--pos-ink)'
+                        : hasMinus
+                          ? 'var(--neg-ink)'
                           : 'var(--ink-primary)';
 
-                    return (
-                      <div
-                        key={block.label}
-                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-2.5"
-                      >
-                        <div className="font-mono text-[9.5px] uppercase tracking-wider text-[var(--ink-muted)]">
-                          {block.label}
-                        </div>
+                      return (
                         <div
-                          className="mt-0.5 text-xs font-bold"
-                          style={{ color: headlineColor }}
+                          key={m.label}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2.5 py-2 font-mono text-xs"
                         >
-                          {block.headline}
+                          <span className="text-[var(--ink-muted)]">{m.label}</span>
+                          <span className="font-bold" style={{ color: valColor }}>
+                            {m.value}
+                          </span>
                         </div>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
-                          {block.detail}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : analysis ? (
-              <div className="axiom-subcard mt-4 flex-1 rounded-2xl p-3.5">
-                <div className="micro-label">{analysis.subtitle}</div>
-                <h3 className="mt-0.5 text-xs font-bold text-[var(--ink-primary)]">
-                  {analysis.title}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  {analysis.summary}
-                </p>
+                      );
+                    })}
+                  </div>
 
-                <div className="mt-3 space-y-1.5">
-                  {analysis.metrics.map((m) => {
-                    const hasPlus =
-                      m.value.includes('(+') || m.value.startsWith('+');
-                    const hasMinus =
-                      m.value.includes('(-') || m.value.startsWith('-');
-                    const valColor = hasPlus
-                      ? 'var(--pos-color)'
-                      : hasMinus
-                        ? 'var(--neg-color)'
-                        : 'var(--ink-primary)';
-
-                    return (
-                      <div
-                        key={m.label}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2.5 py-1.5 font-mono text-[11px]"
-                      >
-                        <span className="text-[var(--ink-muted)]">{m.label}</span>
-                        <span className="font-bold" style={{ color: valColor }}>
-                          {m.value}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {analysis.suggestedPatch ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onApplyPatch(analysis.suggestedPatch!);
-                      setAppliedId(analysis.id);
-                    }}
-                    className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-bold text-[var(--accent-solid-ink)] transition-transform hover:scale-[1.01] active:scale-[0.99]"
-                  >
-                    {appliedId === analysis.id ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Applied to Model</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Apply to Model</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </>
-                    )}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
+                  {analysis.suggestedPatch ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onApplyPatch(analysis.suggestedPatch!);
+                        setAppliedId(analysis.id);
+                      }}
+                      className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-bold text-[var(--accent-solid-ink)] transition-transform hover:scale-[1.01] active:scale-[0.99]"
+                    >
+                      {appliedId === analysis.id ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Applied to Model</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Apply to Model</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </>
+                      )}
+                    </button>
+                  ) : null}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
           </div>
         </motion.aside>
       ) : null}

@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { formatCompactScale } from '../engine/valuation';
 import type { TickerProfile, ValuationResult } from '../types/valuation';
 import { NumberTicker } from './NumberTicker';
@@ -6,11 +7,13 @@ import { TermLabel } from './TermPopover';
 interface ValuationSnapshotCardProps {
   ticker: TickerProfile;
   valuation: ValuationResult;
+  rippleActive?: boolean;
 }
 
 export function ValuationSnapshotCard({
   ticker,
   valuation,
+  rippleActive = false,
 }: ValuationSnapshotCardProps) {
   const sym = ticker.currencySymbol;
   const unit = ticker.unitLabel;
@@ -35,15 +38,15 @@ export function ValuationSnapshotCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">Intrinsic Valuation</span>
-          <h2 className="mt-0.5 truncate text-sm font-bold text-[var(--ink-primary)]">
+          <h2 className="mt-0.5 truncate text-[15px] font-bold text-[var(--ink-primary)]">
             {ticker.name}
           </h2>
         </div>
 
         <span
-          className="inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 font-mono text-xs font-bold"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 font-mono text-[13px] font-bold"
           style={{
-            color: isUpside ? 'var(--pos-color)' : 'var(--neg-color)',
+            color: isUpside ? 'var(--pos-ink)' : 'var(--neg-ink)',
             backgroundColor: isUpside ? 'var(--pos-bg)' : 'var(--neg-bg)',
             borderColor: isUpside ? 'var(--pos-border)' : 'var(--neg-border)',
           }}
@@ -57,11 +60,25 @@ export function ValuationSnapshotCard({
         </span>
       </div>
 
-      {/* Hero Intrinsic Value vs Current Price */}
-      <div className="axiom-subcard mt-3 flex items-baseline justify-between gap-3 rounded-2xl p-3.5">
+      {/* Hero Intrinsic Value vs Current Price with Override Ripple Flash */}
+      <motion.div
+        animate={
+          rippleActive
+            ? {
+                boxShadow: [
+                  '0 0 0 0px var(--pos-border)',
+                  '0 0 0 4px var(--pos-border)',
+                  '0 0 0 0px var(--pos-border)',
+                ],
+              }
+            : { boxShadow: '0 0 0 0px transparent' }
+        }
+        transition={{ duration: 0.65, ease: 'easeOut' }}
+        className="axiom-subcard mt-3 flex items-baseline justify-between gap-3 rounded-2xl p-3.5"
+      >
         <div className="min-w-0">
           <div className="micro-label">Fair Value / Share</div>
-          <div className="mt-1 text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
+          <div className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-[var(--ink-primary)]">
             <NumberTicker
               value={valuation.bridge.intrinsicPerShare}
               prefix={sym}
@@ -80,15 +97,15 @@ export function ValuationSnapshotCard({
             })}
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Secondary KPI Pills */}
-      <div className="mt-2.5 grid grid-cols-3 gap-2">
-        <div className="axiom-subcard rounded-2xl px-3 py-2">
+      <div className="mt-2.5 grid grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)_minmax(0,1.18fr)] gap-2">
+        <div className="axiom-subcard rounded-2xl px-2.5 py-2">
           <div className="micro-label">
             {isBank ? 'Cost of Eq' : <TermLabel term="WACC">WACC</TermLabel>}
           </div>
-          <div className="mt-1 font-mono text-xs font-bold text-[var(--ink-primary)]">
+          <div className="mt-1 font-mono text-[13px] font-bold text-[var(--ink-primary)]">
             <NumberTicker
               value={valuation.effectiveDiscountRate}
               suffix="%"
@@ -97,7 +114,7 @@ export function ValuationSnapshotCard({
           </div>
         </div>
 
-        <div className="axiom-subcard rounded-2xl px-3 py-2">
+        <div className="axiom-subcard rounded-2xl px-2.5 py-2">
           <div className="micro-label">
             {isBank ? (
               'Implied P/B'
@@ -105,14 +122,14 @@ export function ValuationSnapshotCard({
               <TermLabel term="Exit EV/EBITDA">Exit EV/EBITDA</TermLabel>
             )}
           </div>
-          <div className="mt-1 font-mono text-xs font-bold text-[var(--ink-primary)]">
+          <div className="mt-1 font-mono text-[13px] font-bold text-[var(--ink-primary)]">
             {isBank
               ? `${valuation.impliedPb.toFixed(2)}x`
               : `${valuation.impliedExitEvEbitda.toFixed(1)}x`}
           </div>
         </div>
 
-        <div className="axiom-subcard rounded-2xl px-3 py-2">
+        <div className="axiom-subcard rounded-2xl px-2.5 py-2">
           <div className="micro-label">
             {isBank ? (
               <TermLabel term="Equity Value">Equity Val</TermLabel>
@@ -120,7 +137,7 @@ export function ValuationSnapshotCard({
               <TermLabel term="Enterprise Value">Enterprise Val</TermLabel>
             )}
           </div>
-          <div className="mt-1 truncate font-mono text-xs font-bold text-[var(--ink-primary)]">
+          <div className="mt-1 whitespace-nowrap font-mono text-[12.5px] font-bold text-[var(--ink-primary)]">
             {formatCompactScale(
               isBank
                 ? valuation.bridge.equityValue
@@ -132,18 +149,18 @@ export function ValuationSnapshotCard({
         </div>
       </div>
 
-      {/* Minimal 52-Week Price Range Bar */}
+      {/* Minimal Matte-Obsidian 52-Week Price Range Bar */}
       <div className="axiom-subcard mt-3 rounded-2xl px-3 py-2.5">
         <div className="mb-2 flex items-center justify-between">
           <span className="micro-label">52-Week Range vs Fair Value</span>
-          <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+          <span className="font-mono text-[11px] text-[var(--ink-muted)]">
             ● Spot · ◆ Fair
           </span>
         </div>
 
         <div className="relative h-2 w-full rounded-full bg-[var(--bg-surface-2)]">
           <div
-            className="absolute top-0 h-full rounded-full bg-[var(--border-strong)]"
+            className="absolute top-0 h-full rounded-full bg-[var(--accent-solid-bg)] opacity-75 transition-all duration-200"
             style={{
               left: `${Math.min(spotPosPct, intrinsicPosPct)}%`,
               width: `${Math.max(4, Math.abs(intrinsicPosPct - spotPosPct))}%`,
@@ -156,12 +173,12 @@ export function ValuationSnapshotCard({
           />
           <div
             title={`Intrinsic: ${sym}${valuation.bridge.intrinsicPerShare.toFixed(2)}`}
-            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] border-2 border-[var(--bg-panel)] bg-[var(--ink-primary)]"
+            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] border-2 border-[var(--bg-panel)] bg-[var(--accent-solid-bg)]"
             style={{ left: `${intrinsicPosPct}%` }}
           />
         </div>
 
-        <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-[var(--ink-muted)]">
+        <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-[var(--ink-muted)]">
           <span>
             L {sym}
             {ticker.week52Low.toLocaleString('en-US', { maximumFractionDigits: 0 })}

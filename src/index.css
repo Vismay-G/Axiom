@@ -7,6 +7,7 @@
     --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
+    /* Obsidian Dark Mode Palette (Final — Preserved) */
     --bg-canvas: #050505;
     --bg-panel: #0c0c0f;
     --bg-surface: #121214;
@@ -24,12 +25,19 @@
     --grid-line: #1f1f23;
 
     --pos-color: #22c55e;
+    --pos-ink: #86efac;
     --pos-bg: rgba(34, 197, 94, 0.14);
     --pos-border: rgba(34, 197, 94, 0.35);
 
     --neg-color: #ef4444;
+    --neg-ink: #fca5a5;
     --neg-bg: rgba(239, 68, 68, 0.14);
     --neg-border: rgba(239, 68, 68, 0.35);
+
+    --chart-fcff: #10b981;
+    --chart-fcff-area: rgba(16, 185, 129, 0.18);
+    --chart-pv: #a1a1aa;
+    --chart-cumpv: #52525b;
 
     --card-shadow: none;
     --scrollbar-track: #050505;
@@ -38,6 +46,7 @@
     --slider-fill: #ffffff;
     --slider-thumb-bg: #ffffff;
     --slider-thumb-border: #050505;
+    --slider-halo: rgba(255, 255, 255, 0.22);
   }
 
   :root[data-theme='light'] {
@@ -45,37 +54,47 @@
     --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --bg-canvas: #f5f5f7;
+    /* Crisp Elevated Light Mode (Zero Blue) */
+    --bg-canvas: #f2f4f7;
     --bg-panel: #ffffff;
-    --bg-surface: #f7f7fa;
-    --bg-surface-2: #efeff4;
-    --bg-hover: #ececf1;
-    --border-hairline: #e5e5ea;
-    --border-strong: #c7c7cc;
+    --bg-surface: #f8fafc;
+    --bg-surface-2: #f1f5f9;
+    --bg-hover: #f1f5f9;
+    --border-hairline: #e4e7ec;
+    --border-strong: #cbd5e1;
 
-    --ink-primary: #1d1d1f;
-    --ink-secondary: #3a3a3c;
-    --ink-muted: #6e6e73;
+    --ink-primary: #0f172a;
+    --ink-secondary: #334155;
+    --ink-muted: #475569;
 
-    --accent-solid-bg: #1d1d1f;
+    /* Matte Obsidian Controls */
+    --accent-solid-bg: #111113;
     --accent-solid-ink: #ffffff;
-    --grid-line: #e5e5ea;
+    --grid-line: #e2e8f0;
 
-    --pos-color: #16a34a;
-    --pos-bg: rgba(22, 163, 74, 0.12);
-    --pos-border: rgba(22, 163, 74, 0.32);
+    --pos-color: #059669;
+    --pos-ink: #065f46;
+    --pos-bg: rgba(16, 185, 129, 0.13);
+    --pos-border: rgba(5, 150, 105, 0.34);
 
     --neg-color: #dc2626;
-    --neg-bg: rgba(220, 38, 38, 0.10);
-    --neg-border: rgba(220, 38, 38, 0.30);
+    --neg-ink: #991b1b;
+    --neg-bg: rgba(239, 68, 68, 0.12);
+    --neg-border: rgba(220, 38, 38, 0.32);
 
-    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.03);
-    --scrollbar-track: #f5f5f7;
-    --scrollbar-thumb: #c7c7cc;
-    --slider-track: #e5e5ea;
-    --slider-fill: #1d1d1f;
-    --slider-thumb-bg: #1d1d1f;
-    --slider-thumb-border: #ffffff;
+    --chart-fcff: #059669;
+    --chart-fcff-area: rgba(5, 150, 105, 0.16);
+    --chart-pv: #52525b;
+    --chart-cumpv: #94a3b8;
+
+    --card-shadow: 0 2px 12px rgba(15, 23, 42, 0.045);
+    --scrollbar-track: #f2f4f7;
+    --scrollbar-thumb: #cbd5e1;
+    --slider-track: #e2e8f0;
+    --slider-fill: #111113;
+    --slider-thumb-bg: #ffffff;
+    --slider-thumb-border: #111113;
+    --slider-halo: rgba(17, 17, 19, 0.16);
   }
 
   * {
@@ -139,7 +158,7 @@
   background: var(--ink-muted);
 }
 
-/* Bubbly theme-aware range slider */
+/* Bubbly theme-aware tactile range slider */
 input[type='range'].aether-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -152,41 +171,52 @@ input[type='range'].aether-slider {
 input[type='range'].aether-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   border-radius: 9999px;
   background: var(--slider-thumb-bg);
-  border: 2px solid var(--slider-thumb-border);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  border: 2.5px solid var(--slider-thumb-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   cursor: grab;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
 }
 
-input[type='range'].aether-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+input[type='range'].aether-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px var(--slider-halo);
 }
 
-input[type='range'].aether-slider::-webkit-slider-thumb:active {
+input[type='range'].aether-slider:active::-webkit-slider-thumb,
+input[type='range'].aether-slider:focus-visible::-webkit-slider-thumb {
   cursor: grabbing;
-  transform: scale(1.06);
+  transform: scale(1.18);
+  box-shadow: 0 0 0 6px var(--slider-halo);
 }
 
 input[type='range'].aether-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   border-radius: 9999px;
   background: var(--slider-thumb-bg);
-  border: 2px solid var(--slider-thumb-border);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  border: 2.5px solid var(--slider-thumb-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   cursor: grab;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
 }
 
-/* Micro-label typography utility */
+input[type='range'].aether-slider:active::-moz-range-thumb,
+input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
+  cursor: grabbing;
+  transform: scale(1.18);
+  box-shadow: 0 0 0 6px var(--slider-halo);
+}
+
+/* Micro-label typography utility (~15% scale-up to 11.5px) */
 .micro-label {
-  font-size: 10px;
+  font-size: 11.5px;
   line-height: 1.25;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   color: var(--ink-muted);
-  font-weight: 500;
+  font-weight: 600;
 }

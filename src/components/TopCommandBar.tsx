@@ -8,6 +8,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { ThemeMode, TickerProfile } from '../types/valuation';
 
 interface TopCommandBarProps {
@@ -44,21 +45,21 @@ export function TopCommandBar({
   return (
     <header className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center justify-between gap-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] px-4">
       {/* Left: Brand Badge + Breadcrumb */}
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2.5">
         <div className="flex shrink-0 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1">
           <span className="h-2 w-2 rounded-full bg-[var(--ink-primary)]" />
-          <span className="font-mono text-xs font-bold tracking-widest text-[var(--ink-primary)]">
+          <span className="font-mono text-[13px] font-bold tracking-widest text-[var(--ink-primary)]">
             AXIOM
           </span>
         </div>
 
-        <div className="hidden min-w-0 items-center gap-2 font-mono text-xs text-[var(--ink-muted)] md:flex">
-          <span>VALUATION</span>
-          <span>/</span>
-          <span className="truncate font-semibold text-[var(--ink-primary)]">
+        <div className="hidden items-center gap-1.5 font-mono text-[13px] text-[var(--ink-muted)] md:flex">
+          <span className="hidden xl:inline">VALUATION</span>
+          <span className="hidden xl:inline">/</span>
+          <span className="font-semibold text-[var(--ink-primary)]">
             {activeTicker.symbol}
           </span>
-          <span className="shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] text-[var(--ink-muted)]">
+          <span className="hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)] 2xl:inline">
             {activeTicker.exchange}
           </span>
         </div>
@@ -68,30 +69,30 @@ export function TopCommandBar({
       <button
         type="button"
         onClick={onOpenSearch}
-        className="group flex h-9 w-full max-w-md items-center justify-between gap-3 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+        className="group flex h-9 min-w-0 flex-1 max-w-md items-center justify-between gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
       >
-        <span className="flex min-w-0 items-center gap-2 text-xs text-[var(--ink-muted)] group-hover:text-[var(--ink-secondary)]">
+        <span className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-muted)] group-hover:text-[var(--ink-secondary)]">
           <Search className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">
             Search company or ticker (Infosys, NVDA, RELIANCE.NS)...
           </span>
         </span>
-        <span className="hidden shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-muted)] sm:inline-flex">
+        <span className="hidden shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-muted)] sm:inline-flex">
           ⌘K
         </span>
       </button>
 
-      {/* Right: Cold-start, Benchmark Chip, Theme Toggle, Share, Export, Copilot */}
+      {/* Right: Cold-start, Benchmark Chip, Learn, Gliding Theme Pill, Share, Export, Copilot */}
       <div className="flex shrink-0 items-center gap-2">
         {isWakingEngine ? (
-          <div className="hidden items-center gap-1.5 rounded-full border border-dashed border-[var(--ink-primary)] bg-[var(--bg-surface)] px-3 py-1 font-mono text-[10px] text-[var(--ink-primary)] lg:flex">
+          <div className="hidden items-center gap-1.5 rounded-full border border-dashed border-[var(--ink-primary)] bg-[var(--bg-surface)] px-3 py-1 font-mono text-[11px] text-[var(--ink-primary)] lg:flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--ink-primary)]" />
             Waking valuation engine...
           </div>
         ) : null}
 
         <div
-          className="hidden items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-[11px] xl:flex"
+          className="hidden items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs xl:flex"
           title="Sovereign 10Y Benchmark Yield"
         >
           <span className="text-[var(--ink-muted)]">
@@ -108,7 +109,7 @@ export function TopCommandBar({
           onClick={onToggleLearnMode}
           aria-pressed={learnMode}
           title={learnMode ? 'Disable Learn Mode' : 'Enable Beginner Learn Mode'}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors ${
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
             learnMode
               ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
               : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
@@ -118,23 +119,48 @@ export function TopCommandBar({
           <span className="hidden sm:inline">Learn</span>
         </button>
 
-        {/* Light / Dark Toggle Pill */}
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+        {/* Gliding Shared-Element Light / Dark Segmented Pill */}
+        <div
+          role="group"
+          aria-label="Color Theme"
+          className="flex h-8 items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5"
         >
-          {theme === 'dark' ? (
-            <Sun className="h-3.5 w-3.5" />
-          ) : (
-            <Moon className="h-3.5 w-3.5" />
-          )}
-          <span className="hidden font-mono text-[10px] uppercase tracking-wider 2xl:inline">
-            {theme}
-          </span>
-        </button>
+          {(
+            [
+              { id: 'dark', icon: Moon, label: 'Switch to Dark Mode' },
+              { id: 'light', icon: Sun, label: 'Switch to Light Mode' },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = theme === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (!active) onToggleTheme();
+                }}
+                aria-label={item.label}
+                aria-pressed={active}
+                title={item.label}
+                className={`relative flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                  active
+                    ? 'text-[var(--accent-solid-ink)]'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="theme-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
+                  />
+                ) : null}
+                <Icon className="relative z-10 h-3.5 w-3.5" />
+              </button>
+            );
+          })}
+        </div>
 
         <button
           type="button"

@@ -21,7 +21,7 @@ export function DiagnosticsStrip({
     <section className="axiom-card rounded-3xl p-3.5">
       <div className="mb-2 flex items-center justify-between px-1">
         <span className="micro-label">Model Diagnostics</span>
-        <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+        <span className="font-mono text-[11px] text-[var(--ink-muted)]">
           3 Live Accounting Checks
         </span>
       </div>
@@ -29,7 +29,7 @@ export function DiagnosticsStrip({
       <div className="space-y-1.5">
         {/* Row 1: Terminal Value Share of EV */}
         <div
-          className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-xs"
+          className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-[13px]"
           style={{
             backgroundColor: tvHigh ? 'var(--neg-bg)' : 'var(--bg-surface)',
             borderColor: tvHigh ? 'var(--neg-border)' : 'var(--border-hairline)',

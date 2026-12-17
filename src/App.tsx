@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MotionConfig } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AssumptionsWaccCard } from './components/AssumptionsWaccCard';
 import { CopilotDrawer } from './components/CopilotDrawer';
 import { DiagnosticsStrip } from './components/DiagnosticsStrip';
@@ -116,6 +117,8 @@ export function App() {
   const [shareCopied, setShareCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isWakingEngine, setIsWakingEngine] = useState(false);
+  const [rippleYearIndex, setRippleYearIndex] = useState<number | null>(null);
+  const rippleTimerRef = useRef<number | null>(null);
   const [backendStatus, setBackendStatus] = useState<{
     online: boolean;
     latencyMs: number | null;
@@ -291,6 +294,13 @@ export function App() {
           [key]: value,
         },
       }));
+      setRippleYearIndex(yearIndex);
+      if (rippleTimerRef.current) {
+        window.clearTimeout(rippleTimerRef.current);
+      }
+      rippleTimerRef.current = window.setTimeout(() => {
+        setRippleYearIndex(null);
+      }, 650);
     },
     [activeTicker.symbol],
   );
@@ -319,6 +329,8 @@ export function App() {
 
   const handleResetAll = useCallback(() => {
     clearPersistedState();
+    setTheme('dark');
+    setLearnMode(false);
     setCustomTickers([]);
     setAssumptionsBySymbol({});
     setWaccBySymbol({});
@@ -408,7 +420,8 @@ export function App() {
   );
 
   return (
-    <LearnContext.Provider value={learnCtxValue}>
+    <MotionConfig reducedMotion="user">
+      <LearnContext.Provider value={learnCtxValue}>
       <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200">
         <TopCommandBar
           activeTicker={activeTicker}
@@ -439,7 +452,7 @@ export function App() {
         {/* Modular Tab Router (v1: DCF Engine; v2 slots reserved for Portfolio & News) */}
         <main className="min-w-0 flex-1 overflow-y-auto p-3">
           {activeTab === 'dcf' ? (
-            <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(250px,22fr)_minmax(0,46fr)_minmax(0,32fr)]">
+            <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(265px,23fr)_minmax(0,45fr)_minmax(0,32fr)]">
               {/* Column 1 (~22%) */}
               <div className="flex min-w-0 flex-col gap-3 lg:col-span-4 xl:col-span-1">
                 <TrackedEquitiesCard
@@ -452,6 +465,8 @@ export function App() {
                 <AssumptionsWaccCard
                   assumptions={activeAssumptions}
                   waccInputs={activeWacc}
+                  defaultAssumptions={activeTicker.defaultAssumptions}
+                  defaultWacc={activeTicker.defaultWacc}
                   methodology={valuation.methodology}
                   onChangeAssumptions={updateAssumptions}
                   onChangeWacc={updateWacc}
@@ -513,6 +528,7 @@ export function App() {
                 <ValuationSnapshotCard
                   ticker={activeTicker}
                   valuation={valuation}
+                  rippleActive={rippleYearIndex !== null}
                 />
 
                 <ScheduleTableCard
@@ -520,6 +536,7 @@ export function App() {
                   rows={valuation.rows}
                   methodology={valuation.methodology}
                   overrides={activeOverrides}
+                  rippleYearIndex={rippleYearIndex}
                   onSetOverride={handleSetOverride}
                   onResetOverrides={handleResetOverrides}
                 />
@@ -574,6 +591,7 @@ export function App() {
       />
       </div>
     </LearnContext.Provider>
+    </MotionConfig>
   );
 }
 

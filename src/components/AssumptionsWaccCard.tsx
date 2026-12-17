@@ -13,6 +13,8 @@ import { LearnSubtitle, TermLabel } from './TermPopover';
 interface AssumptionsWaccCardProps {
   assumptions: DcfAssumptions;
   waccInputs: WaccInputs;
+  defaultAssumptions: DcfAssumptions;
+  defaultWacc: WaccInputs;
   methodology: ValuationMethodology;
   onChangeAssumptions: (patch: Partial<DcfAssumptions>) => void;
   onChangeWacc: (patch: Partial<WaccInputs>) => void;
@@ -24,6 +26,7 @@ interface SliderRowProps {
   label: ReactNode;
   hint: string;
   value: number;
+  defaultValue: number;
   min: number;
   max: number;
   step: number;
@@ -38,6 +41,7 @@ function SliderRow({
   label,
   hint,
   value,
+  defaultValue,
   min,
   max,
   step,
@@ -51,21 +55,50 @@ function SliderRow({
   const showHint = learnMode || activeSlider === id;
   const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 
+  const delta = value - defaultValue;
+  const hasDelta = Math.abs(delta) >= (step < 0.5 ? 0.04 : 0.09);
+  const deltaDecimals = step < 0.5 ? 2 : 1;
+
   return (
     <div
-      className="space-y-1"
+      className="space-y-1.5"
       onMouseEnter={() => onActivate(id)}
       onMouseLeave={() => onActivate(null)}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[11px] font-medium text-[var(--ink-secondary)]">
-          {label}
-        </span>
-        <span className="shrink-0 font-mono text-xs font-bold text-[var(--ink-primary)]">
-          {value.toFixed(step < 0.5 ? 2 : 1)}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-xs font-medium text-[var(--ink-secondary)]">
+            {label}
+          </span>
+          <AnimatePresence>
+            {hasDelta ? (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ duration: 0.14 }}
+                title={`${delta >= 0 ? '+' : ''}${delta.toFixed(deltaDecimals)}${unit} vs Base`}
+                className="shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+                style={{
+                  color: delta >= 0 ? 'var(--pos-ink)' : 'var(--neg-ink)',
+                  backgroundColor: delta >= 0 ? 'var(--pos-bg)' : 'var(--neg-bg)',
+                  borderColor: delta >= 0 ? 'var(--pos-border)' : 'var(--neg-border)',
+                }}
+              >
+                {delta >= 0 ? '+' : ''}
+                {delta.toFixed(deltaDecimals)}
+                {unit}
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
+        </div>
+
+        <span className="shrink-0 font-mono text-[13px] font-bold text-[var(--ink-primary)]">
+          {value.toFixed(deltaDecimals)}
           {unit}
         </span>
       </div>
+
       <input
         type="range"
         min={min}
@@ -82,6 +115,7 @@ function SliderRow({
           background: `linear-gradient(to right, var(--slider-fill) 0%, var(--slider-fill) ${pct}%, var(--slider-track) ${pct}%, var(--slider-track) 100%)`,
         }}
       />
+
       <AnimatePresence initial={false}>
         {showHint ? (
           <motion.p
@@ -89,7 +123,7 @@ function SliderRow({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.16 }}
-            className="overflow-hidden text-[10.5px] leading-snug text-[var(--ink-muted)]"
+            className="overflow-hidden text-[11px] leading-snug text-[var(--ink-muted)]"
           >
             {hint}
           </motion.p>
@@ -102,6 +136,8 @@ function SliderRow({
 export function AssumptionsWaccCard({
   assumptions,
   waccInputs,
+  defaultAssumptions,
+  defaultWacc,
   methodology,
   onChangeAssumptions,
   onChangeWacc,
@@ -123,7 +159,7 @@ export function AssumptionsWaccCard({
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">Model Drivers</span>
-          <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
+          <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {isBank ? 'Excess Return Inputs' : 'DCF Assumptions'}
           </h2>
           <LearnSubtitle text="Adjust future growth, profit margins, and risk to test fair value." />
@@ -133,14 +169,14 @@ export function AssumptionsWaccCard({
           type="button"
           onClick={onResetTickerDefaults}
           title="Reset ticker assumptions"
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[11px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
         >
           <RotateCcw className="h-3 w-3" />
           <span>Defaults</span>
         </button>
       </div>
 
-      {/* Terminal Value Method Switcher */}
+      {/* Gliding Terminal Value Method Switcher */}
       <div className="mb-3.5 flex items-center justify-between rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
         {(
           [
@@ -164,7 +200,7 @@ export function AssumptionsWaccCard({
               key={opt.id}
               type="button"
               onClick={() => onChangeAssumptions({ terminalMethod: opt.id })}
-              className={`relative flex-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`relative flex-1 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 active
                   ? 'font-bold text-[var(--accent-solid-ink)]'
                   : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -173,7 +209,7 @@ export function AssumptionsWaccCard({
               {active ? (
                 <motion.span
                   layoutId="terminal-method-pill"
-                  transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
                 />
               ) : null}
@@ -184,7 +220,7 @@ export function AssumptionsWaccCard({
       </div>
 
       {/* Core Sliders */}
-      <div className="space-y-3">
+      <div className="space-y-3.5">
         {isBank ? (
           <>
             <SliderRow
@@ -192,6 +228,7 @@ export function AssumptionsWaccCard({
               label={<TermLabel term="ROE">Return on Equity (ROE)</TermLabel>}
               hint="Higher profit on equity boosts value above book"
               value={assumptions.roe}
+              defaultValue={defaultAssumptions.roe}
               min={6}
               max={30}
               step={0.5}
@@ -204,6 +241,7 @@ export function AssumptionsWaccCard({
               label="Earnings Retention Ratio"
               hint="Reinvesting profits compounds book equity faster over time"
               value={assumptions.retentionRatio}
+              defaultValue={defaultAssumptions.retentionRatio}
               min={10}
               max={95}
               step={1}
@@ -218,6 +256,7 @@ export function AssumptionsWaccCard({
               label="Effective Tax Rate"
               hint="Higher corporate taxes leave less cash for shareholders"
               value={assumptions.taxRate}
+              defaultValue={defaultAssumptions.taxRate}
               min={5}
               max={40}
               step={0.5}
@@ -233,6 +272,7 @@ export function AssumptionsWaccCard({
               label="Revenue Growth (CAGR)"
               hint="Faster sales compound future cash flows upward"
               value={assumptions.revenueGrowth}
+              defaultValue={defaultAssumptions.revenueGrowth}
               min={-5}
               max={35}
               step={0.5}
@@ -247,6 +287,7 @@ export function AssumptionsWaccCard({
               label="Target EBIT Margin"
               hint="Higher operating margin turns more sales into cash"
               value={assumptions.ebitMargin}
+              defaultValue={defaultAssumptions.ebitMargin}
               min={3}
               max={60}
               step={0.5}
@@ -259,6 +300,7 @@ export function AssumptionsWaccCard({
               label="Effective Tax Rate"
               hint="Higher taxes reduce after-tax operating cash flow"
               value={assumptions.taxRate}
+              defaultValue={defaultAssumptions.taxRate}
               min={5}
               max={40}
               step={0.5}
@@ -271,6 +313,7 @@ export function AssumptionsWaccCard({
               label={<TermLabel term="CapEx">CapEx % of Revenue</TermLabel>}
               hint="Heavy equipment spending leaves less free cash today"
               value={assumptions.capexPctRev}
+              defaultValue={defaultAssumptions.capexPctRev}
               min={0.5}
               max={30}
               step={0.5}
@@ -287,6 +330,7 @@ export function AssumptionsWaccCard({
             label={<TermLabel term="Terminal Value">Terminal Growth Rate (g)</TermLabel>}
             hint="Higher perpetual growth sharply raises long-term business value"
             value={assumptions.terminalGrowth}
+            defaultValue={defaultAssumptions.terminalGrowth}
             min={0.5}
             max={9.0}
             step={0.5}
@@ -308,6 +352,7 @@ export function AssumptionsWaccCard({
             }
             hint="Higher exit multiple raises assumed final-year sale price"
             value={assumptions.exitMultiple}
+            defaultValue={defaultAssumptions.exitMultiple}
             min={isBank ? 1.0 : 4.0}
             max={isBank ? 6.0 : 40.0}
             step={0.5}
@@ -336,12 +381,12 @@ export function AssumptionsWaccCard({
                 )}
               </span>
               {assumptions.useCustomWacc ? (
-                <span className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-hover)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--ink-secondary)]">
+                <span className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-hover)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ink-secondary)]">
                   PINNED
                 </span>
               ) : null}
             </div>
-            <div className="mt-0.5 font-mono text-sm font-bold text-[var(--ink-primary)]">
+            <div className="mt-0.5 font-mono text-[15px] font-bold text-[var(--ink-primary)]">
               {displayedRate.toFixed(2)}%
             </div>
           </div>
@@ -367,7 +412,7 @@ export function AssumptionsWaccCard({
               <div className="mt-3 space-y-2.5 border-t border-[var(--border-hairline)] pt-3">
                 {assumptions.useCustomWacc ? (
                   <div className="flex items-center justify-between rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel)] px-2.5 py-1.5">
-                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">
                       Matrix / URL override active
                     </span>
                     <button
@@ -375,7 +420,7 @@ export function AssumptionsWaccCard({
                       onClick={() =>
                         onChangeAssumptions({ useCustomWacc: false })
                       }
-                      className="rounded-full bg-[var(--accent-solid-bg)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-solid-ink)]"
+                      className="rounded-full bg-[var(--accent-solid-bg)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--accent-solid-ink)]"
                     >
                       Use CAPM
                     </button>
@@ -387,6 +432,7 @@ export function AssumptionsWaccCard({
                   label={<TermLabel term="Risk-Free Rate">Risk-Free Rate (Rf)</TermLabel>}
                   hint="Higher government bond yields shrink future cash value"
                   value={waccInputs.riskFreeRate}
+                  defaultValue={defaultWacc.riskFreeRate}
                   min={0.5}
                   max={12.0}
                   step={0.05}
@@ -402,6 +448,7 @@ export function AssumptionsWaccCard({
                   label={<TermLabel term="Beta">Equity Beta (β)</TermLabel>}
                   hint="Higher stock volatility increases required return and lowers price"
                   value={waccInputs.beta}
+                  defaultValue={defaultWacc.beta}
                   min={0.4}
                   max={2.4}
                   step={0.05}
@@ -418,6 +465,7 @@ export function AssumptionsWaccCard({
                   label={<TermLabel term="ERP">Equity Risk Premium (ERP)</TermLabel>}
                   hint="Higher market risk appetite raises discount rate and lowers price"
                   value={waccInputs.equityRiskPremium}
+                  defaultValue={defaultWacc.equityRiskPremium}
                   min={2.5}
                   max={10.0}
                   step={0.25}
@@ -436,6 +484,7 @@ export function AssumptionsWaccCard({
                       label={<TermLabel term="Cost of Debt">Pre-Tax Cost of Debt (Kd)</TermLabel>}
                       hint="Higher borrowing interest raises overall funding cost (WACC)"
                       value={waccInputs.preTaxCostOfDebt}
+                      defaultValue={defaultWacc.preTaxCostOfDebt}
                       min={1.0}
                       max={16.0}
                       step={0.2}
@@ -451,6 +500,7 @@ export function AssumptionsWaccCard({
                       label="Debt / Capital Weight"
                       hint="Modest cheap debt can lower blended WACC via tax shields"
                       value={waccInputs.debtToCapitalWeight}
+                      defaultValue={defaultWacc.debtToCapitalWeight}
                       min={0}
                       max={75}
                       step={1}
@@ -464,7 +514,7 @@ export function AssumptionsWaccCard({
                   </>
                 ) : null}
 
-                <div className="flex items-center justify-between border-t border-[var(--border-hairline)] pt-2 font-mono text-[10px] text-[var(--ink-muted)]">
+                <div className="flex items-center justify-between border-t border-[var(--border-hairline)] pt-2 font-mono text-[11px] text-[var(--ink-muted)]">
                   <span>CAPM Ke: {bottomUp.costOfEquity.toFixed(2)}%</span>
                   {!isBank ? (
                     <span>

@@ -17,20 +17,20 @@ export function PeerMultiplesCard({
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">Relative Comps</span>
-          <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
+          <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             Peer Multiples
           </h2>
           <LearnSubtitle text="Compares this stock's price ratios against similar companies in its industry." />
         </div>
-        <span className="truncate font-mono text-[10px] text-[var(--ink-muted)]">
+        <span className="truncate font-mono text-[11px] text-[var(--ink-muted)]">
           {ticker.sector}
         </span>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        <table className="w-full text-right font-mono text-[11px]">
+        <table className="w-full text-right font-mono text-[13px]">
           <thead>
-            <tr className="border-b border-[var(--border-hairline)] text-[10px] text-[var(--ink-muted)]">
+            <tr className="border-b border-[var(--border-hairline)] text-[11px] text-[var(--ink-muted)]">
               <th className="px-3 py-2 text-left font-medium">TICKER</th>
               <th className="px-2 py-2 font-medium">P/E</th>
               <th className="px-2 py-2 font-medium">
@@ -65,7 +65,7 @@ export function PeerMultiplesCard({
                   <div className="font-semibold text-[var(--ink-primary)]">
                     {peer.ticker}
                   </div>
-                  <div className="font-sans text-[10px] text-[var(--ink-muted)]">
+                  <div className="font-sans text-[11px] text-[var(--ink-muted)]">
                     {peer.name}
                   </div>
                 </td>

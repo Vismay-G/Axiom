@@ -33,6 +33,17 @@ function buildSmoothPath(points: { x: number; y: number }[]): string {
   return d;
 }
 
+function buildAreaPath(
+  points: { x: number; y: number }[],
+  baselineY: number,
+): string {
+  if (points.length < 2) return '';
+  const curve = buildSmoothPath(points);
+  const last = points[points.length - 1];
+  const first = points[0];
+  return `${curve} L ${last.x.toFixed(2)} ${baselineY.toFixed(2)} L ${first.x.toFixed(2)} ${baselineY.toFixed(2)} Z`;
+}
+
 export function HeroTrajectoryChart({
   ticker,
   rows,
@@ -61,20 +72,20 @@ export function HeroTrajectoryChart({
     {
       key: 'fcff',
       label: isBank ? 'Excess Ret.' : 'FCFF',
-      stroke: 'var(--ink-primary)',
-      width: 2.25,
+      stroke: 'var(--chart-fcff)',
+      width: 2.4,
     },
     {
       key: 'pv',
       label: 'Disc. PV',
-      stroke: 'var(--ink-muted)',
-      width: 1.75,
+      stroke: 'var(--chart-pv)',
+      width: 1.85,
       dash: '6 4',
     },
     {
       key: 'cumPv',
       label: 'Cumul. PV (R)',
-      stroke: 'var(--border-strong)',
+      stroke: 'var(--chart-cumpv)',
       width: 1.5,
       dash: '2 4',
     },
@@ -83,14 +94,14 @@ export function HeroTrajectoryChart({
   const width = 680;
   const height = 250;
   const padLeft = 56;
-  const padRight = 96; // room for secondary ticks + right-edge pills
+  const padRight = 98;
   const padTop = 20;
   const padBottom = 30;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
+  const baselineY = padTop + plotH;
 
   const { leftMin, leftMax, leftTicks, coords } = useMemo(() => {
-    // Primary Left Y-Axis scales to annual FCFF & Discounted PV so annual curves fill the chart
     const leftValues: number[] = [];
     rows.forEach((r) => {
       if (visible.fcff) leftValues.push(r.fcff);
@@ -108,7 +119,6 @@ export function HeroTrajectoryChart({
     lMin = lMin < 0 ? lMin - lPad : 0;
     lMax = lMax + lPad;
 
-    // Secondary Right Y-Axis scales independently to Cumulative PV
     const cumValues = rows.map((r) => r.cumulativePv);
     let rMin = Math.min(0, ...cumValues);
     let rMax = Math.max(...cumValues);
@@ -147,7 +157,6 @@ export function HeroTrajectoryChart({
     };
   }, [rows, visible, plotW, plotH]);
 
-  // Collision-resolved right-edge pills (guaranteed >= 22px spacing)
   const rightEdgePills = useMemo(() => {
     const active = seriesMeta
       .filter((s) => visible[s.key] && coords[s.key].length > 0)
@@ -167,7 +176,6 @@ export function HeroTrajectoryChart({
         active[i].y = active[i - 1].y + 23;
       }
     }
-    // Pull back upward if bottom overflows plot area
     const maxY = padTop + plotH - 8;
     for (let i = active.length - 1; i >= 0; i--) {
       if (active[i].y > maxY) {
@@ -201,18 +209,19 @@ export function HeroTrajectoryChart({
     return `${sym}${Math.round(val)}`;
   };
 
+  const fcffAreaD = visible.fcff ? buildAreaPath(coords.fcff, baselineY) : '';
+
   return (
     <section className="axiom-card rounded-3xl p-4">
-      {/* Header Row — single clean row on desktop */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">Trajectory Engine</span>
-          <h2 className="mt-0.5 truncate text-sm font-bold text-[var(--ink-primary)]">
+          <h2 className="mt-0.5 truncate text-[15px] font-bold text-[var(--ink-primary)]">
             {isBank
               ? 'Excess Return & PV Trajectory'
               : 'Cash Flow & Present Value'}
           </h2>
-          <LearnSubtitle text="Compares yearly cash generated (solid) against what it's worth in today's money (dashed)." />
+          <LearnSubtitle text="Compares yearly cash generated (emerald) against what it's worth in today's money (charcoal)." />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
@@ -224,14 +233,14 @@ export function HeroTrajectoryChart({
                   key={s.key}
                   type="button"
                   onClick={() => toggleSeries(s.key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium whitespace-nowrap transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
                     on
                       ? 'border-[var(--border-strong)] bg-[var(--bg-hover)] text-[var(--ink-primary)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-muted)] opacity-60'
                   }`}
                 >
                   <span
-                    className="h-1.5 w-2.5 rounded-full"
+                    className="h-2 w-2.5 rounded-full"
                     style={{
                       backgroundColor: on ? s.stroke : 'var(--border-strong)',
                     }}
@@ -258,7 +267,7 @@ export function HeroTrajectoryChart({
                   key={h}
                   type="button"
                   onClick={() => onChangeHorizon(h)}
-                  className={`relative rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+                  className={`relative rounded-full px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
                     active
                       ? 'text-[var(--accent-solid-ink)]'
                       : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -267,7 +276,7 @@ export function HeroTrajectoryChart({
                   {active ? (
                     <motion.span
                       layoutId="horizon-pill"
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                       className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
                     />
                   ) : null}
@@ -286,6 +295,13 @@ export function HeroTrajectoryChart({
           className="h-56 w-full select-none"
           onMouseLeave={() => setHoverIdx(null)}
         >
+          <defs>
+            <linearGradient id="fcffEmeraldGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart-fcff)" stopOpacity="0.20" />
+              <stop offset="100%" stopColor="var(--chart-fcff)" stopOpacity="0.0" />
+            </linearGradient>
+          </defs>
+
           {/* Horizontal Dashed Gridlines */}
           {leftTicks.map((tk, idx) => {
             const y =
@@ -306,7 +322,7 @@ export function HeroTrajectoryChart({
                   y={y + 3}
                   textAnchor="end"
                   fill="var(--ink-muted)"
-                  fontSize="9"
+                  fontSize="10"
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {formatAxisTick(tk)}
@@ -325,7 +341,7 @@ export function HeroTrajectoryChart({
                 y={height - 8}
                 textAnchor="middle"
                 fill={hoverIdx === i ? 'var(--ink-primary)' : 'var(--ink-muted)'}
-                fontSize="9.5"
+                fontSize="10.5"
                 fontWeight={hoverIdx === i ? '700' : '500'}
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -333,6 +349,9 @@ export function HeroTrajectoryChart({
               </text>
             );
           })}
+
+          {/* Translucent Emerald Gradient Area Fill under Primary FCFF */}
+          {fcffAreaD ? <path d={fcffAreaD} fill="url(#fcffEmeraldGrad)" /> : null}
 
           {/* Cubic-Bezier Paths */}
           {seriesMeta.map((s) => {
@@ -352,32 +371,43 @@ export function HeroTrajectoryChart({
             );
           })}
 
-          {/* Cursor-Tracking Vertical Crosshair & Nodes */}
+          {/* Spring-Damped Magnetic Crosshair & Glowing Ring Dots */}
           {activeX !== null && hoverIdx !== null ? (
             <g>
-              <line
-                x1={activeX}
+              <motion.line
+                initial={false}
+                animate={{ x1: activeX, x2: activeX }}
+                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                 y1={padTop}
-                x2={activeX}
                 y2={padTop + plotH}
-                stroke="var(--border-strong)"
-                strokeWidth={1}
-                strokeDasharray="2 2"
+                stroke="var(--ink-muted)"
+                strokeWidth={1.25}
+                strokeDasharray="3 3"
               />
               {seriesMeta.map((s) => {
                 if (!visible[s.key]) return null;
                 const pt = coords[s.key][hoverIdx];
                 if (!pt) return null;
                 return (
-                  <circle
-                    key={s.key}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={3.5}
-                    fill={s.stroke}
-                    stroke="var(--bg-panel)"
-                    strokeWidth={1.5}
-                  />
+                  <g key={s.key}>
+                    <motion.circle
+                      initial={false}
+                      animate={{ cx: pt.x, cy: pt.y }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      r={7}
+                      fill={s.stroke}
+                      fillOpacity={0.2}
+                    />
+                    <motion.circle
+                      initial={false}
+                      animate={{ cx: pt.x, cy: pt.y }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      r={3.75}
+                      fill={s.stroke}
+                      stroke="var(--bg-panel)"
+                      strokeWidth={1.5}
+                    />
+                  </g>
                 );
               })}
             </g>
@@ -387,32 +417,41 @@ export function HeroTrajectoryChart({
           {rightEdgePills.map((pill) => {
             const label = formatPillVal(pill.val);
             const isPrimary = pill.key === 'fcff';
+            const isPv = pill.key === 'pv';
             return (
               <g
                 key={pill.key}
-                transform={`translate(${pill.x + 10}, ${pill.y - 9})`}
+                transform={`translate(${pill.x + 10}, ${pill.y - 9.5})`}
               >
                 <rect
                   x={0}
                   y={0}
-                  width={78}
-                  height={18}
-                  rx={9}
-                  fill={isPrimary ? 'var(--accent-solid-bg)' : 'var(--bg-panel)'}
+                  width={80}
+                  height={19}
+                  rx={9.5}
+                  fill={
+                    isPrimary
+                      ? 'var(--chart-fcff)'
+                      : isPv
+                        ? 'var(--bg-panel)'
+                        : 'var(--bg-surface)'
+                  }
                   stroke={
-                    isPrimary ? 'var(--accent-solid-bg)' : 'var(--border-strong)'
+                    isPrimary
+                      ? 'var(--chart-fcff)'
+                      : isPv
+                        ? 'var(--chart-pv)'
+                        : 'var(--border-strong)'
                   }
                   strokeWidth={1}
                 />
                 <text
-                  x={39}
-                  y={12}
+                  x={40}
+                  y={13}
                   textAnchor="middle"
-                  fill={
-                    isPrimary ? 'var(--accent-solid-ink)' : 'var(--ink-secondary)'
-                  }
-                  fontSize="9"
-                  fontWeight={isPrimary ? '700' : '500'}
+                  fill={isPrimary ? '#FFFFFF' : 'var(--ink-primary)'}
+                  fontSize="9.5"
+                  fontWeight={isPrimary ? '700' : '600'}
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {label}
@@ -439,18 +478,26 @@ export function HeroTrajectoryChart({
           })}
         </svg>
 
-        {/* Floating Rounded Tooltip */}
+        {/* Smooth Frosted Floating Tooltip */}
         {activeRow ? (
-          <div className="pointer-events-none absolute left-4 top-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)]/95 px-3 py-2 shadow-xl backdrop-blur">
-            <div className="mb-1 flex items-center justify-between gap-4 font-mono text-[10px] font-bold text-[var(--ink-primary)]">
+          <motion.div
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.14 }}
+            className="pointer-events-none absolute left-4 top-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)]/92 px-3 py-2 shadow-xl backdrop-blur-md"
+          >
+            <div className="mb-1 flex items-center justify-between gap-4 font-mono text-[11px] font-bold text-[var(--ink-primary)]">
               <span>{activeRow.label} PROJECTION</span>
               <span className="text-[var(--ink-muted)]">
                 DF {activeRow.discountFactor.toFixed(3)}x
               </span>
             </div>
-            <div className="space-y-0.5 font-mono text-[10px]">
+            <div className="space-y-0.5 font-mono text-[11px]">
               {visible.fcff ? (
-                <div className="flex items-center justify-between gap-4 text-[var(--ink-primary)]">
+                <div
+                  className="flex items-center justify-between gap-4"
+                  style={{ color: 'var(--chart-fcff)' }}
+                >
                   <span>{isBank ? 'Excess Return' : 'FCFF'}</span>
                   <span className="font-bold">
                     {formatCompactScale(activeRow.fcff, sym, unit)}
@@ -472,7 +519,7 @@ export function HeroTrajectoryChart({
                 </div>
               ) : null}
             </div>
-          </div>
+          </motion.div>
         ) : null}
       </div>
     </section>
