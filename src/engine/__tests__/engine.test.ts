@@ -3,6 +3,8 @@ import { getSeedTicker } from '../../data/seedTickers';
 import { runCorporateDcf } from '../dcf';
 import { isFinancialInstitution, runResidualIncomeModel } from '../residualIncome';
 import { evaluateTicker, formatCompactScale } from '../valuation';
+import { explainValuation } from '../explainer';
+import { GLOSSARY } from '../../data/glossary';
 import { computeBottomUpWacc } from '../wacc';
 
 describe('AETHER // DCF Valuation Engine', () => {
@@ -82,5 +84,26 @@ describe('AETHER // DCF Valuation Engine', () => {
     expect(formatCompactScale(85_400, '₹', 'Cr')).toBe('₹85,400 Cr');
     expect(formatCompactScale(3_190_000, '$', 'M')).toBe('$3.19T');
     expect(formatCompactScale(980_420, '$', 'M')).toBe('$980.42B');
+  });
+
+  it('generates 4 plain-English explainer blocks and live glossary context', () => {
+    const reliance = getSeedTicker('RELIANCE.NS')!;
+    const val = evaluateTicker(reliance, reliance.defaultAssumptions, reliance.defaultWacc, {});
+    const exp = explainValuation(reliance, reliance.defaultAssumptions, reliance.defaultWacc, val);
+    expect(exp.blocks).toHaveLength(4);
+    expect(exp.blocks[0].label).toContain('Verdict');
+    expect(exp.blocks[3].label).toContain('Risk');
+
+    const keys = Object.keys(GLOSSARY) as Array<keyof typeof GLOSSARY>;
+    expect(keys.length).toBeGreaterThanOrEqual(19);
+    for (const k of keys) {
+      const live = GLOSSARY[k].getLiveContext({
+        ticker: reliance,
+        assumptions: reliance.defaultAssumptions,
+        waccInputs: reliance.defaultWacc,
+        valuation: val,
+      });
+      expect(live.length).toBeGreaterThan(0);
+    }
   });
 });

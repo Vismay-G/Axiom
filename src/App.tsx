@@ -16,6 +16,7 @@ import { TopCommandBar } from './components/TopCommandBar';
 import { TrackedEquitiesCard } from './components/TrackedEquitiesCard';
 import { ValuationSnapshotCard } from './components/ValuationSnapshotCard';
 import { SEED_TICKERS } from './data/seedTickers';
+import { LearnContext } from './context/LearnContext';
 import { buildOverrideKey } from './engine/dcf';
 import { evaluateTicker } from './engine/valuation';
 import {
@@ -44,6 +45,7 @@ export function App() {
   const initialShared = useMemo(() => parseShareUrl(window.location.search), []);
 
   const [theme, setTheme] = useState<ThemeMode>(initialPersisted.theme);
+  const [learnMode, setLearnMode] = useState<boolean>(initialPersisted.learnMode);
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
   const [customTickers, setCustomTickers] = useState<TickerProfile[]>(
     initialPersisted.customTickers,
@@ -167,6 +169,7 @@ export function App() {
   useEffect(() => {
     savePersistedState({
       theme,
+      learnMode,
       activeSymbol,
       customTickers,
       assumptionsBySymbol,
@@ -175,6 +178,7 @@ export function App() {
     });
   }, [
     theme,
+    learnMode,
     activeSymbol,
     customTickers,
     assumptionsBySymbol,
@@ -392,13 +396,27 @@ export function App() {
     [overridesBySymbol],
   );
 
+  const learnCtxValue = useMemo(
+    () => ({
+      learnMode,
+      ticker: activeTicker,
+      assumptions: activeAssumptions,
+      waccInputs: activeWacc,
+      valuation,
+    }),
+    [learnMode, activeTicker, activeAssumptions, activeWacc, valuation],
+  );
+
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200">
-      <TopCommandBar
-        activeTicker={activeTicker}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        onOpenSearch={() => setSearchOpen(true)}
+    <LearnContext.Provider value={learnCtxValue}>
+      <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200">
+        <TopCommandBar
+          activeTicker={activeTicker}
+          theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          learnMode={learnMode}
+          onToggleLearnMode={() => setLearnMode((prev) => !prev)}
+          onOpenSearch={() => setSearchOpen(true)}
         onShareModel={handleShareModel}
         shareCopied={shareCopied}
         onExportXlsx={handleExportXlsx}
@@ -554,7 +572,8 @@ export function App() {
         customTickerCount={customTickers.length}
         overrideCount={totalOverridesCount}
       />
-    </div>
+      </div>
+    </LearnContext.Provider>
   );
 }
 

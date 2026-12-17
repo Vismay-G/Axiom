@@ -1,12 +1,14 @@
 import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useLearnContext } from '../context/LearnContext';
 import { computeBottomUpWacc } from '../engine/wacc';
 import type {
   DcfAssumptions,
   ValuationMethodology,
   WaccInputs,
 } from '../types/valuation';
+import { LearnSubtitle, TermLabel } from './TermPopover';
 
 interface AssumptionsWaccCardProps {
   assumptions: DcfAssumptions;
@@ -18,28 +20,43 @@ interface AssumptionsWaccCardProps {
 }
 
 interface SliderRowProps {
-  label: string;
+  id: string;
+  label: ReactNode;
+  hint: string;
   value: number;
   min: number;
   max: number;
   step: number;
   unit?: string;
+  activeSlider: string | null;
+  onActivate: (id: string | null) => void;
   onChange: (val: number) => void;
 }
 
 function SliderRow({
+  id,
   label,
+  hint,
   value,
   min,
   max,
   step,
   unit = '%',
+  activeSlider,
+  onActivate,
   onChange,
 }: SliderRowProps) {
+  const ctx = useLearnContext();
+  const learnMode = ctx?.learnMode ?? false;
+  const showHint = learnMode || activeSlider === id;
   const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 
   return (
-    <div className="space-y-1.5">
+    <div
+      className="space-y-1"
+      onMouseEnter={() => onActivate(id)}
+      onMouseLeave={() => onActivate(null)}
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[11px] font-medium text-[var(--ink-secondary)]">
           {label}
@@ -55,12 +72,29 @@ function SliderRow({
         max={max}
         step={step}
         value={value}
+        onPointerDown={() => onActivate(id)}
+        onPointerUp={() => onActivate(null)}
+        onFocus={() => onActivate(id)}
+        onBlur={() => onActivate(null)}
         onChange={(e) => onChange(parseFloat(e.target.value))}
         className="aether-slider w-full"
         style={{
           background: `linear-gradient(to right, var(--slider-fill) 0%, var(--slider-fill) ${pct}%, var(--slider-track) ${pct}%, var(--slider-track) 100%)`,
         }}
       />
+      <AnimatePresence initial={false}>
+        {showHint ? (
+          <motion.p
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.16 }}
+            className="overflow-hidden text-[10.5px] leading-snug text-[var(--ink-muted)]"
+          >
+            {hint}
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }
@@ -74,6 +108,7 @@ export function AssumptionsWaccCard({
   onResetTickerDefaults,
 }: AssumptionsWaccCardProps) {
   const [waccExpanded, setWaccExpanded] = useState(false);
+  const [activeSlider, setActiveSlider] = useState<string | null>(null);
 
   const isBank = methodology === 'residual_income';
   const bottomUp = computeBottomUpWacc(waccInputs, assumptions.taxRate);
@@ -85,12 +120,13 @@ export function AssumptionsWaccCard({
 
   return (
     <section className="axiom-card rounded-3xl p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">Model Drivers</span>
           <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
             {isBank ? 'Excess Return Inputs' : 'DCF Assumptions'}
           </h2>
+          <LearnSubtitle text="Adjust future growth, profit margins, and risk to test fair value." />
         </div>
 
         <button
@@ -108,8 +144,18 @@ export function AssumptionsWaccCard({
       <div className="mb-3.5 flex items-center justify-between rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
         {(
           [
-            { id: 'gordon', label: 'Gordon Growth' },
-            { id: 'multiple', label: isBank ? 'Exit P/B' : 'Exit EV/EBITDA' },
+            {
+              id: 'gordon',
+              node: <TermLabel term="Gordon Growth">Gordon Growth</TermLabel>,
+            },
+            {
+              id: 'multiple',
+              node: isBank ? (
+                'Exit P/B'
+              ) : (
+                <TermLabel term="Exit EV/EBITDA">Exit EV/EBITDA</TermLabel>
+              ),
+            },
           ] as const
         ).map((opt) => {
           const active = assumptions.terminalMethod === opt.id;
@@ -131,7 +177,7 @@ export function AssumptionsWaccCard({
                   className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
                 />
               ) : null}
-              <span className="relative z-10">{opt.label}</span>
+              <span className="relative z-10">{opt.node}</span>
             </button>
           );
         })}
@@ -142,66 +188,94 @@ export function AssumptionsWaccCard({
         {isBank ? (
           <>
             <SliderRow
-              label="Return on Equity (ROE)"
+              id="roe"
+              label={<TermLabel term="ROE">Return on Equity (ROE)</TermLabel>}
+              hint="Higher profit on equity boosts value above book"
               value={assumptions.roe}
               min={6}
               max={30}
               step={0.5}
+              activeSlider={activeSlider}
+              onActivate={setActiveSlider}
               onChange={(roe) => onChangeAssumptions({ roe })}
             />
             <SliderRow
+              id="retention"
               label="Earnings Retention Ratio"
+              hint="Reinvesting profits compounds book equity faster over time"
               value={assumptions.retentionRatio}
               min={10}
               max={95}
               step={1}
+              activeSlider={activeSlider}
+              onActivate={setActiveSlider}
               onChange={(retentionRatio) =>
                 onChangeAssumptions({ retentionRatio })
               }
             />
             <SliderRow
+              id="tax"
               label="Effective Tax Rate"
+              hint="Higher corporate taxes leave less cash for shareholders"
               value={assumptions.taxRate}
               min={5}
               max={40}
               step={0.5}
+              activeSlider={activeSlider}
+              onActivate={setActiveSlider}
               onChange={(taxRate) => onChangeAssumptions({ taxRate })}
             />
           </>
         ) : (
           <>
             <SliderRow
+              id="revGrowth"
               label="Revenue Growth (CAGR)"
+              hint="Faster sales compound future cash flows upward"
               value={assumptions.revenueGrowth}
               min={-5}
               max={35}
               step={0.5}
+              activeSlider={activeSlider}
+              onActivate={setActiveSlider}
               onChange={(revenueGrowth) =>
                 onChangeAssumptions({ revenueGrowth })
               }
             />
             <SliderRow
+              id="ebitMargin"
               label="Target EBIT Margin"
+              hint="Higher operating margin turns more sales into cash"
               value={assumptions.ebitMargin}
               min={3}
               max={60}
               step={0.5}
+              activeSlider={activeSlider}
+              onActivate={setActiveSlider}
               onChange={(ebitMargin) => onChangeAssumptions({ ebitMargin })}
             />
             <SliderRow
+              id="tax"
               label="Effective Tax Rate"
+              hint="Higher taxes reduce after-tax operating cash flow"
               value={assumptions.taxRate}
               min={5}
               max={40}
               step={0.5}
+              activeSlider={activeSlider}
+              onActivate={setActiveSlider}
               onChange={(taxRate) => onChangeAssumptions({ taxRate })}
             />
             <SliderRow
-              label="CapEx % of Revenue"
+              id="capex"
+              label={<TermLabel term="CapEx">CapEx % of Revenue</TermLabel>}
+              hint="Heavy equipment spending leaves less free cash today"
               value={assumptions.capexPctRev}
               min={0.5}
               max={30}
               step={0.5}
+              activeSlider={activeSlider}
+              onActivate={setActiveSlider}
               onChange={(capexPctRev) => onChangeAssumptions({ capexPctRev })}
             />
           </>
@@ -209,23 +283,37 @@ export function AssumptionsWaccCard({
 
         {assumptions.terminalMethod === 'gordon' ? (
           <SliderRow
-            label="Terminal Growth Rate (g)"
+            id="tg"
+            label={<TermLabel term="Terminal Value">Terminal Growth Rate (g)</TermLabel>}
+            hint="Higher perpetual growth sharply raises long-term business value"
             value={assumptions.terminalGrowth}
             min={0.5}
             max={9.0}
             step={0.5}
+            activeSlider={activeSlider}
+            onActivate={setActiveSlider}
             onChange={(terminalGrowth) =>
               onChangeAssumptions({ terminalGrowth })
             }
           />
         ) : (
           <SliderRow
-            label={isBank ? 'Exit P/B Multiple' : 'Exit EV/EBITDA Multiple'}
+            id="exitMult"
+            label={
+              isBank ? (
+                'Exit P/B Multiple'
+              ) : (
+                <TermLabel term="Exit EV/EBITDA">Exit EV/EBITDA Multiple</TermLabel>
+              )
+            }
+            hint="Higher exit multiple raises assumed final-year sale price"
             value={assumptions.exitMultiple}
             min={isBank ? 1.0 : 4.0}
             max={isBank ? 6.0 : 40.0}
             step={0.5}
             unit="x"
+            activeSlider={activeSlider}
+            onActivate={setActiveSlider}
             onChange={(exitMultiple) => onChangeAssumptions({ exitMultiple })}
           />
         )}
@@ -241,7 +329,11 @@ export function AssumptionsWaccCard({
           <div>
             <div className="flex items-center gap-2">
               <span className="micro-label">
-                {isBank ? 'Cost of Equity (Ke)' : 'Bottom-Up WACC'}
+                {isBank ? (
+                  'Cost of Equity (Ke)'
+                ) : (
+                  <TermLabel term="WACC">Bottom-Up WACC</TermLabel>
+                )}
               </span>
               {assumptions.useCustomWacc ? (
                 <span className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-hover)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--ink-secondary)]">
@@ -291,34 +383,46 @@ export function AssumptionsWaccCard({
                 ) : null}
 
                 <SliderRow
-                  label="Risk-Free Rate (Rf)"
+                  id="rf"
+                  label={<TermLabel term="Risk-Free Rate">Risk-Free Rate (Rf)</TermLabel>}
+                  hint="Higher government bond yields shrink future cash value"
                   value={waccInputs.riskFreeRate}
                   min={0.5}
                   max={12.0}
                   step={0.05}
+                  activeSlider={activeSlider}
+                  onActivate={setActiveSlider}
                   onChange={(riskFreeRate) => {
                     onChangeAssumptions({ useCustomWacc: false });
                     onChangeWacc({ riskFreeRate });
                   }}
                 />
                 <SliderRow
-                  label="Equity Beta (β)"
+                  id="beta"
+                  label={<TermLabel term="Beta">Equity Beta (β)</TermLabel>}
+                  hint="Higher stock volatility increases required return and lowers price"
                   value={waccInputs.beta}
                   min={0.4}
                   max={2.4}
                   step={0.05}
                   unit="x"
+                  activeSlider={activeSlider}
+                  onActivate={setActiveSlider}
                   onChange={(beta) => {
                     onChangeAssumptions({ useCustomWacc: false });
                     onChangeWacc({ beta });
                   }}
                 />
                 <SliderRow
-                  label="Equity Risk Premium (ERP)"
+                  id="erp"
+                  label={<TermLabel term="ERP">Equity Risk Premium (ERP)</TermLabel>}
+                  hint="Higher market risk appetite raises discount rate and lowers price"
                   value={waccInputs.equityRiskPremium}
                   min={2.5}
                   max={10.0}
                   step={0.25}
+                  activeSlider={activeSlider}
+                  onActivate={setActiveSlider}
                   onChange={(equityRiskPremium) => {
                     onChangeAssumptions({ useCustomWacc: false });
                     onChangeWacc({ equityRiskPremium });
@@ -328,22 +432,30 @@ export function AssumptionsWaccCard({
                 {!isBank ? (
                   <>
                     <SliderRow
-                      label="Pre-Tax Cost of Debt (Kd)"
+                      id="kd"
+                      label={<TermLabel term="Cost of Debt">Pre-Tax Cost of Debt (Kd)</TermLabel>}
+                      hint="Higher borrowing interest raises overall funding cost (WACC)"
                       value={waccInputs.preTaxCostOfDebt}
                       min={1.0}
                       max={16.0}
                       step={0.2}
+                      activeSlider={activeSlider}
+                      onActivate={setActiveSlider}
                       onChange={(preTaxCostOfDebt) => {
                         onChangeAssumptions({ useCustomWacc: false });
                         onChangeWacc({ preTaxCostOfDebt });
                       }}
                     />
                     <SliderRow
+                      id="dw"
                       label="Debt / Capital Weight"
+                      hint="Modest cheap debt can lower blended WACC via tax shields"
                       value={waccInputs.debtToCapitalWeight}
                       min={0}
                       max={75}
                       step={1}
+                      activeSlider={activeSlider}
+                      onActivate={setActiveSlider}
                       onChange={(debtToCapitalWeight) => {
                         onChangeAssumptions({ useCustomWacc: false });
                         onChangeWacc({ debtToCapitalWeight });

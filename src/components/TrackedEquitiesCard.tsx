@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { TickerProfile } from '../types/valuation';
+import { LearnSubtitle } from './TermPopover';
 
 interface TrackedEquitiesCardProps {
   tickers: TickerProfile[];
@@ -23,6 +24,7 @@ export function TrackedEquitiesCard({
           <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
             Watchlist
           </h2>
+          <LearnSubtitle text="Pick a stock to value or add any global/Indian company." />
         </div>
         <button
           type="button"

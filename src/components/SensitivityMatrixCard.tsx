@@ -3,6 +3,7 @@ import type {
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
+import { LearnSubtitle, TermLabel } from './TermPopover';
 
 interface SensitivityMatrixCardProps {
   ticker: TickerProfile;
@@ -83,8 +84,16 @@ export function SensitivityMatrixCard({
         <div>
           <span className="micro-label">5×5 Sensitivity Matrix</span>
           <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
-            {isBank ? 'Cost of Equity (Ke) vs Terminal g' : 'WACC vs Terminal Growth Rate (g)'}
+            {isBank ? (
+              'Cost of Equity (Ke) vs Terminal g'
+            ) : (
+              <>
+                <TermLabel term="WACC">WACC</TermLabel> vs{' '}
+                <TermLabel term="Terminal Value">Terminal Growth Rate (g)</TermLabel>
+              </>
+            )}
           </h2>
+          <LearnSubtitle text="Shows how fair value changes if risk (WACC) or long-term growth shifts—click any tile to test." />
         </div>
         <div className="flex items-center gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
           <span className="inline-flex items-center gap-1">

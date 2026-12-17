@@ -1,6 +1,7 @@
 import { formatCompactScale } from '../engine/valuation';
 import type { TickerProfile, ValuationResult } from '../types/valuation';
 import { NumberTicker } from './NumberTicker';
+import { TermLabel } from './TermPopover';
 
 interface ValuationSnapshotCardProps {
   ticker: TickerProfile;
@@ -84,7 +85,9 @@ export function ValuationSnapshotCard({
       {/* Secondary KPI Pills */}
       <div className="mt-2.5 grid grid-cols-3 gap-2">
         <div className="axiom-subcard rounded-2xl px-3 py-2">
-          <div className="micro-label">{isBank ? 'Cost of Eq' : 'WACC'}</div>
+          <div className="micro-label">
+            {isBank ? 'Cost of Eq' : <TermLabel term="WACC">WACC</TermLabel>}
+          </div>
           <div className="mt-1 font-mono text-xs font-bold text-[var(--ink-primary)]">
             <NumberTicker
               value={valuation.effectiveDiscountRate}
@@ -96,7 +99,11 @@ export function ValuationSnapshotCard({
 
         <div className="axiom-subcard rounded-2xl px-3 py-2">
           <div className="micro-label">
-            {isBank ? 'Implied P/B' : 'Exit EV/EBITDA'}
+            {isBank ? (
+              'Implied P/B'
+            ) : (
+              <TermLabel term="Exit EV/EBITDA">Exit EV/EBITDA</TermLabel>
+            )}
           </div>
           <div className="mt-1 font-mono text-xs font-bold text-[var(--ink-primary)]">
             {isBank
@@ -107,7 +114,11 @@ export function ValuationSnapshotCard({
 
         <div className="axiom-subcard rounded-2xl px-3 py-2">
           <div className="micro-label">
-            {isBank ? 'Equity Val' : 'Enterprise Val'}
+            {isBank ? (
+              <TermLabel term="Equity Value">Equity Val</TermLabel>
+            ) : (
+              <TermLabel term="Enterprise Value">Enterprise Val</TermLabel>
+            )}
           </div>
           <div className="mt-1 truncate font-mono text-xs font-bold text-[var(--ink-primary)]">
             {formatCompactScale(

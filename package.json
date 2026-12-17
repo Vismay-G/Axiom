@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@floating-ui/react": "^0.27.20",
     "@number-flow/react": "^0.5.10",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.511.0",

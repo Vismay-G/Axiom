@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import type { DcfAssumptions, ModelDiagnostics } from '../types/valuation';
+import { TermLabel } from './TermPopover';
 
 interface DiagnosticsStripProps {
   diagnostics: ModelDiagnostics;
@@ -47,7 +48,8 @@ export function DiagnosticsStrip({
               />
             )}
             <span className="truncate font-medium text-[var(--ink-secondary)]">
-              Terminal Value Share of {isBank ? 'Equity' : 'EV'}
+              <TermLabel term="Terminal Value">Terminal Value</TermLabel> Share of{' '}
+              {isBank ? 'Equity' : 'EV'}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2 font-mono">
@@ -90,7 +92,7 @@ export function DiagnosticsStrip({
               />
             )}
             <span className="truncate font-medium text-[var(--ink-secondary)]">
-              Convergence ({isBank ? 'g < Ke' : 'g < WACC'})
+              Convergence ({isBank ? 'g < Ke' : <>g &lt; <TermLabel term="WACC">WACC</TermLabel></>})
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2 font-mono">
@@ -151,7 +153,11 @@ export function DiagnosticsStrip({
                 : undefined
             }
           >
-            {isBank ? 'RESIDUAL INCOME' : 'UNLEVERED FCFF'}
+            {isBank ? (
+              <TermLabel term="Residual Income">RESIDUAL INCOME</TermLabel>
+            ) : (
+              'UNLEVERED FCFF'
+            )}
           </span>
         </div>
       </div>

@@ -10,6 +10,7 @@ const STORAGE_KEY = 'axiom_dcf_terminal_v1';
 
 export interface PersistedState {
   theme: ThemeMode;
+  learnMode: boolean;
   activeSymbol: string;
   customTickers: TickerProfile[];
   assumptionsBySymbol: Record<string, DcfAssumptions>;
@@ -19,6 +20,7 @@ export interface PersistedState {
 
 const DEFAULT_PERSISTED: PersistedState = {
   theme: 'dark',
+  learnMode: false,
   activeSymbol: 'RELIANCE.NS',
   customTickers: [],
   assumptionsBySymbol: {},
@@ -35,6 +37,7 @@ export function loadPersistedState(): PersistedState {
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     return {
       theme: parsed.theme === 'light' ? 'light' : 'dark',
+      learnMode: Boolean(parsed.learnMode),
       activeSymbol: parsed.activeSymbol || DEFAULT_PERSISTED.activeSymbol,
       customTickers: Array.isArray(parsed.customTickers) ? parsed.customTickers : [],
       assumptionsBySymbol: parsed.assumptionsBySymbol || {},

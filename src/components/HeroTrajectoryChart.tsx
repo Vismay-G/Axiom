@@ -7,6 +7,7 @@ import type {
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
+import { LearnSubtitle, TermLabel } from './TermPopover';
 
 interface HeroTrajectoryChartProps {
   ticker: TickerProfile;
@@ -211,6 +212,7 @@ export function HeroTrajectoryChart({
               ? 'Excess Return & PV Trajectory'
               : 'Cash Flow & Present Value'}
           </h2>
+          <LearnSubtitle text="Compares yearly cash generated (solid) against what it's worth in today's money (dashed)." />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
@@ -234,7 +236,15 @@ export function HeroTrajectoryChart({
                       backgroundColor: on ? s.stroke : 'var(--border-strong)',
                     }}
                   />
-                  <span>{s.label}</span>
+                  <span>
+                    {s.key === 'fcff' ? (
+                      <TermLabel term={isBank ? 'Residual Income' : 'FCFF'}>
+                        {s.label}
+                      </TermLabel>
+                    ) : (
+                      s.label
+                    )}
+                  </span>
                 </button>
               );
             })}

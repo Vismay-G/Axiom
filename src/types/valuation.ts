@@ -205,3 +205,36 @@ export interface CopilotActionResult {
   suggestedPatch?: Partial<DcfAssumptions>;
   suggestedWaccPatch?: Partial<WaccInputs>;
 }
+
+export type GlossaryTermKey =
+  | 'WACC'
+  | 'NOPAT'
+  | 'FCFF'
+  | 'D&A'
+  | 'CapEx'
+  | 'ΔNWC'
+  | 'Discount Factor'
+  | 'Terminal Value'
+  | 'Gordon Growth'
+  | 'Exit EV/EBITDA'
+  | 'Enterprise Value'
+  | 'Equity Value'
+  | 'Beta'
+  | 'Risk-Free Rate'
+  | 'ERP'
+  | 'Cost of Debt'
+  | 'Residual Income'
+  | 'ROE'
+  | 'Valuation Football Field';
+
+export interface PlainEnglishBlock {
+  label: string;
+  headline: string;
+  detail: string;
+  tone?: 'positive' | 'negative' | 'neutral';
+}
+
+export interface PlainEnglishExplanation {
+  title: string;
+  blocks: PlainEnglishBlock[];
+}

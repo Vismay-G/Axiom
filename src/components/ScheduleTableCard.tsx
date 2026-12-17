@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { buildOverrideKey } from '../engine/dcf';
 import type {
   ForecastRow,
+  GlossaryTermKey,
   OverrideField,
   ScheduleOverrides,
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
+import { LearnSubtitle, TermLabel } from './TermPopover';
 
 interface ScheduleTableCardProps {
   ticker: TickerProfile;
@@ -20,6 +22,7 @@ interface ScheduleTableCardProps {
 
 interface LineSpec {
   label: string;
+  term?: GlossaryTermKey;
   field?: OverrideField;
   getter: (row: ForecastRow) => number;
   isFactor?: boolean;
@@ -49,20 +52,20 @@ export function ScheduleTableCard({
         { label: 'Beg. Book Value', field: 'bookValue', getter: (r) => r.beginningBookValue },
         { label: 'Net Income', field: 'netIncome', getter: (r) => r.netIncome },
         { label: 'Equity Charge (Ke)', getter: (r) => r.equityCharge },
-        { label: 'Excess Return', getter: (r) => r.excessReturn, isEmphasis: true },
-        { label: 'Discount Factor', getter: (r) => r.discountFactor, isFactor: true },
+        { label: 'Excess Return', term: 'Residual Income', getter: (r) => r.excessReturn, isEmphasis: true },
+        { label: 'Discount Factor', term: 'Discount Factor', getter: (r) => r.discountFactor, isFactor: true },
         { label: 'PV of Excess Ret.', getter: (r) => r.pvExcessReturn, isEmphasis: true },
         { label: 'End. Book Value', getter: (r) => r.endingBookValue },
       ]
     : [
         { label: 'Revenue', field: 'revenue', getter: (r) => r.revenue },
         { label: 'EBIT', field: 'ebit', getter: (r) => r.ebit },
-        { label: 'NOPAT', getter: (r) => r.nopat },
-        { label: '(+) D&A', field: 'da', getter: (r) => r.da },
-        { label: '(-) CapEx', field: 'capex', getter: (r) => r.capex },
-        { label: '(-) ΔNWC', field: 'nwcChange', getter: (r) => r.nwcChange },
-        { label: 'Unlevered FCFF', getter: (r) => r.fcff, isEmphasis: true },
-        { label: 'Discount Factor', getter: (r) => r.discountFactor, isFactor: true },
+        { label: 'NOPAT', term: 'NOPAT', getter: (r) => r.nopat },
+        { label: '(+) D&A', term: 'D&A', field: 'da', getter: (r) => r.da },
+        { label: '(-) CapEx', term: 'CapEx', field: 'capex', getter: (r) => r.capex },
+        { label: '(-) ΔNWC', term: 'ΔNWC', field: 'nwcChange', getter: (r) => r.nwcChange },
+        { label: 'Unlevered FCFF', term: 'FCFF', getter: (r) => r.fcff, isEmphasis: true },
+        { label: 'Discount Factor', term: 'Discount Factor', getter: (r) => r.discountFactor, isFactor: true },
         { label: 'PV of FCFF', getter: (r) => r.pvFcff, isEmphasis: true },
       ];
 
@@ -85,6 +88,7 @@ export function ScheduleTableCard({
           <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
             {rows.length}-Year Forecast ({ticker.currencySymbol} {ticker.unitLabel})
           </h2>
+          <LearnSubtitle text="Year-by-year operating cash flow projection; click any input cell to type your own estimate." />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -144,7 +148,13 @@ export function ScheduleTableCard({
                     }`}
                   >
                     <span className="inline-flex items-center gap-1.5">
-                      <span>{line.label}</span>
+                      <span>
+                        {line.term ? (
+                          <TermLabel term={line.term}>{line.label}</TermLabel>
+                        ) : (
+                          line.label
+                        )}
+                      </span>
                       {isEstimated ? (
                         <span
                           title="Estimated from sector averages where yfinance reported missing data"

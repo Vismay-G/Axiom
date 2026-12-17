@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Check,
   Download,
   Moon,
@@ -13,6 +14,8 @@ interface TopCommandBarProps {
   activeTicker: TickerProfile;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  learnMode: boolean;
+  onToggleLearnMode: () => void;
   onOpenSearch: () => void;
   onShareModel: () => void;
   shareCopied: boolean;
@@ -27,6 +30,8 @@ export function TopCommandBar({
   activeTicker,
   theme,
   onToggleTheme,
+  learnMode,
+  onToggleLearnMode,
   onOpenSearch,
   onShareModel,
   shareCopied,
@@ -96,6 +101,22 @@ export function TopCommandBar({
             {activeTicker.sovereignBenchmarkYield.toFixed(2)}%
           </span>
         </div>
+
+        {/* Learn Mode Toggle Pill */}
+        <button
+          type="button"
+          onClick={onToggleLearnMode}
+          aria-pressed={learnMode}
+          title={learnMode ? 'Disable Learn Mode' : 'Enable Beginner Learn Mode'}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors ${
+            learnMode
+              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
+              : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+          }`}
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Learn</span>
+        </button>
 
         {/* Light / Dark Toggle Pill */}
         <button

@@ -1,9 +1,11 @@
 import { formatCompactScale, formatMoney } from '../engine/valuation';
 import type {
   EvEquityBridge,
+  GlossaryTermKey,
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
+import { LearnSubtitle, TermLabel } from './TermPopover';
 
 interface EvEquityBridgeCardProps {
   ticker: TickerProfile;
@@ -13,6 +15,7 @@ interface EvEquityBridgeCardProps {
 
 interface BridgeStep {
   label: string;
+  term?: GlossaryTermKey;
   value: number;
   operator: '+' | '-' | '=';
   emphasis?: boolean;
@@ -30,31 +33,38 @@ export function EvEquityBridgeCard({
   const steps: BridgeStep[] = isBank
     ? [
         { label: 'Current Book Value', value: bridge.currentBookValue, operator: '+' },
-        { label: 'PV of Excess Returns', value: bridge.pvExcessReturnsSum, operator: '+' },
-        { label: 'PV of Terminal Excess', value: bridge.pvTerminalExcessReturn, operator: '+' },
-        { label: 'Intrinsic Equity Value', value: bridge.equityValue, operator: '=', emphasis: true },
+        { label: 'PV of Excess Returns', term: 'Residual Income', value: bridge.pvExcessReturnsSum, operator: '+' },
+        { label: 'PV of Terminal Excess', term: 'Terminal Value', value: bridge.pvTerminalExcessReturn, operator: '+' },
+        { label: 'Intrinsic Equity Value', term: 'Equity Value', value: bridge.equityValue, operator: '=', emphasis: true },
       ]
     : [
-        { label: 'PV of Explicit FCFF', value: bridge.pvExplicit, operator: '+' },
-        { label: 'PV of Terminal Value', value: bridge.pvTerminal, operator: '+' },
-        { label: 'Enterprise Value', value: bridge.enterpriseValue, operator: '=', emphasis: true },
+        { label: 'PV of Explicit FCFF', term: 'FCFF', value: bridge.pvExplicit, operator: '+' },
+        { label: 'PV of Terminal Value', term: 'Terminal Value', value: bridge.pvTerminal, operator: '+' },
+        { label: 'Enterprise Value', term: 'Enterprise Value', value: bridge.enterpriseValue, operator: '=', emphasis: true },
         { label: 'Cash & ST Investments', value: bridge.cashAndInvestments, operator: '+' },
         { label: 'Total Debt', value: bridge.totalDebt, operator: '-' },
         { label: 'Minority Interest', value: bridge.minorityInterest, operator: '-' },
         { label: 'Preferred Stock', value: bridge.preferredStock, operator: '-' },
-        { label: 'Equity Value', value: bridge.equityValue, operator: '=', emphasis: true },
+        { label: 'Equity Value', term: 'Equity Value', value: bridge.equityValue, operator: '=', emphasis: true },
       ];
 
   const maxAbs = Math.max(1, ...steps.map((s) => Math.abs(s.value)));
 
   return (
     <section className="axiom-card rounded-3xl p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="micro-label">Valuation Waterfall</span>
           <h2 className="mt-0.5 text-sm font-bold text-[var(--ink-primary)]">
             {isBank ? 'Book-to-Intrinsic Bridge' : 'EV-to-Equity Bridge'}
           </h2>
+          <LearnSubtitle
+            text={
+              isBank
+                ? 'Starts with book equity and adds future profits earned above cost of capital.'
+                : 'Adds future cash flows, adds cash, and subtracts debt to find shareholder value.'
+            }
+          />
         </div>
         <span className="shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--ink-muted)]">
           {ticker.currency} · {unit}
@@ -82,7 +92,13 @@ export function EvEquityBridgeCard({
                   <span className="inline-block w-3 shrink-0 font-mono text-[var(--ink-muted)]">
                     {step.operator}
                   </span>
-                  <span className="truncate">{step.label}</span>
+                  <span className="truncate">
+                    {step.term ? (
+                      <TermLabel term={step.term}>{step.label}</TermLabel>
+                    ) : (
+                      step.label
+                    )}
+                  </span>
                 </span>
                 <span
                   className={`shrink-0 font-mono ${
