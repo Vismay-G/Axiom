@@ -101,8 +101,12 @@ export function LeftIconRail({
         </div>
       </div>
 
-      {/* Bottom Footer: Pulsing Status Dot + Vertical Mono Indicator */}
-      <div className="flex flex-col items-center gap-3">
+      {/* Bottom Footer: Version Tag + Pulsing Status Dot + Vertical Mono Indicator */}
+      <div className="flex flex-col items-center gap-2.5">
+        <span className="font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
+          v1.0.0
+        </span>
+
         <span
           className="font-mono text-[9px] uppercase tracking-widest text-[var(--ink-muted)]"
           style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}

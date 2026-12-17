@@ -247,7 +247,7 @@ export function HeroTrajectoryChart({
                   />
                   <span>
                     {s.key === 'fcff' ? (
-                      <TermLabel term={isBank ? 'Residual Income' : 'FCFF'}>
+                      <TermLabel term={isBank ? 'Residual Income' : 'FCFF'} hoverOnly>
                         {s.label}
                       </TermLabel>
                     ) : (

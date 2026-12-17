@@ -60,6 +60,7 @@ export interface DcfAssumptions {
 export interface TickerProfile {
   symbol: string;
   name: string;
+  quoteType?: 'EQUITY' | 'ETF' | 'MUTUALFUND' | string;
   exchange: 'NSE' | 'BSE' | 'NASDAQ' | 'NYSE' | string;
   currency: 'INR' | 'USD' | string;
   currencySymbol: string;
@@ -234,7 +235,42 @@ export interface PlainEnglishBlock {
   tone?: 'positive' | 'negative' | 'neutral';
 }
 
-export interface PlainEnglishExplanation {
-  title: string;
+export type ChartRange = '1D' | '1W' | '1M' | '6M' | '1Y' | '5Y' | 'MAX';
+
+export interface ChartCandle {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface PriceChartResponse {
+  meta: {
+    symbol: string;
+    currency: string;
+    currencySymbol: string;
+    regularMarketPrice: number;
+    previousClose: number;
+    dayHigh: number;
+    dayLow: number;
+    fiftyTwoWeekHigh: number;
+    fiftyTwoWeekLow: number;
+  };
+  quotes: ChartCandle[];
+}
+
+export interface EntryScorecard {
+  signal:
+    | 'Attractive Entry Zone'
+    | 'Fairly Priced — Watchlist Hold'
+    | 'Expensive — Wait for a Pullback'
+    | 'High Caution / Speculative';
+  signalTone: 'positive' | 'neutral' | 'negative';
+  headline: string;
+  whatsGood: string[];
+  whatsBad: string[];
   blocks: PlainEnglishBlock[];
+  disclaimer: string;
 }

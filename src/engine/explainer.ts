@@ -1,6 +1,6 @@
 import type {
   DcfAssumptions,
-  PlainEnglishExplanation,
+  EntryScorecard,
   TickerProfile,
   ValuationResult,
   WaccInputs,
@@ -8,96 +8,178 @@ import type {
 import { formatCompactScale, formatMoney } from './valuation';
 
 /**
- * 100% deterministic, zero-API-cost plain-English narrative generator
- * summarizing the active stock's live DCF or Residual Income valuation.
+ * 100% deterministic, zero-API-cost beginner scorecard & plain-English explainer
+ * reading the active ticker's live DCF or Residual Income state.
  */
-export function explainValuation(
+export function buildEntryScorecard(
   ticker: TickerProfile,
   assumptions: DcfAssumptions,
-  _waccInputs: WaccInputs,
+  waccInputs: WaccInputs,
   valuation: ValuationResult,
-): PlainEnglishExplanation {
+): EntryScorecard {
   const sym = ticker.currencySymbol;
   const unit = ticker.unitLabel;
   const isBank = valuation.methodology === 'residual_income';
   const fair = valuation.bridge.intrinsicPerShare;
   const spot = ticker.spotPrice;
   const upside = valuation.upsidePct;
+  const tvShare = valuation.diagnostics.tvShareOfEvPct;
 
-  // 1. The Verdict
-  let verdictTone: 'positive' | 'negative' | 'neutral' = 'neutral';
-  let verdictHeadline = 'Roughly Fairly Valued';
-  if (upside >= 10) {
-    verdictTone = 'positive';
-    verdictHeadline = `Undervalued by ${upside.toFixed(1)}%`;
-  } else if (upside <= -10) {
-    verdictTone = 'negative';
-    verdictHeadline = `Overvalued by ${Math.abs(upside).toFixed(1)}%`;
-  } else if (upside >= 0) {
-    verdictTone = 'positive';
-    verdictHeadline = `Near Fair Value (+${upside.toFixed(1)}%)`;
+  // Check if any projected FCFF / Excess Return is negative
+  const hasNegativeCashFlow = valuation.rows.some((r) => r.fcff < 0);
+  const netDebt =
+    valuation.bridge.totalDebt +
+    valuation.bridge.minorityInterest +
+    valuation.bridge.preferredStock -
+    valuation.bridge.cashAndInvestments;
+  const heavyNetDebt =
+    !isBank &&
+    valuation.bridge.enterpriseValue > 0 &&
+    netDebt / valuation.bridge.enterpriseValue > 0.4;
+
+  // 1. Entry Signal Verdict
+  let signal: EntryScorecard['signal'] = 'Fairly Priced — Watchlist Hold';
+  let signalTone: EntryScorecard['signalTone'] = 'neutral';
+
+  if (
+    tvShare > 85 ||
+    !valuation.diagnostics.isConvergent ||
+    (!isBank && hasNegativeCashFlow)
+  ) {
+    signal = 'High Caution / Speculative';
+    signalTone = 'negative';
+  } else if (upside > 15 && !heavyNetDebt) {
+    signal = 'Attractive Entry Zone';
+    signalTone = 'positive';
+  } else if (upside < -15) {
+    signal = 'Expensive — Wait for a Pullback';
+    signalTone = 'negative';
   } else {
-    verdictTone = 'negative';
-    verdictHeadline = `Near Fair Value (${upside.toFixed(1)}%)`;
+    signal = 'Fairly Priced — Watchlist Hold';
+    signalTone = 'neutral';
   }
 
-  const verdictDetail = `${ticker.name} models at ${formatMoney(fair, sym)} per share versus today’s market price of ${formatMoney(spot, sym)} under ${assumptions.horizonYears}-year ${isBank ? 'Residual Income' : 'FCFF'} assumptions.`;
+  // 2. What's Good (Green) & What's Bad / Watch Out (Red)
+  const whatsGood: string[] = [];
+  const whatsBad: string[] = [];
 
-  // 2. Where the Value Comes From
-  const tvShare = valuation.diagnostics.tvShareOfEvPct;
-  const explicitShare = Math.max(0, 100 - tvShare);
-  const tvFlag =
-    tvShare > 75
-      ? ' Long-term assumptions carry over 75% of the weight, so small changes to terminal growth or discount rate matter greatly.'
-      : ' Explicit near-term cash flows anchor a healthy share of total value.';
-
-  const valueSourceHeadline = isBank
-    ? `${tvShare.toFixed(0)}% from Long-Term Excess Returns`
-    : `${explicitShare.toFixed(0)}% Near-Term · ${tvShare.toFixed(0)}% Terminal`;
-
-  const valueSourceDetail = isBank
-    ? `Starting Book Value (${formatCompactScale(valuation.bridge.currentBookValue, sym, unit)}) plus ${assumptions.horizonYears} years of excess returns above ${valuation.effectiveDiscountRate.toFixed(2)}% Ke.${tvFlag}`
-    : `${formatCompactScale(valuation.bridge.pvExplicit, sym, unit)} comes from Years 1–${assumptions.horizonYears} cash flows and ${formatCompactScale(valuation.bridge.pvTerminal, sym, unit)} comes from Terminal Value.${tvFlag}`;
-
-  // 3. Cash vs. Debt Effect
-  let cashDebtHeadline = 'Balance Sheet Neutral';
-  let cashDebtDetail = '';
-  let cashDebtTone: 'positive' | 'negative' | 'neutral' = 'neutral';
+  if (upside >= 10) {
+    whatsGood.push(
+      `Margin of safety: trading ${upside.toFixed(1)}% below modeled fair value (${formatMoney(fair, sym)}).`,
+    );
+  } else if (upside <= -10) {
+    whatsBad.push(
+      `Priced ${Math.abs(upside).toFixed(1)}% above modeled fair value (${formatMoney(fair, sym)}).`,
+    );
+  }
 
   if (isBank) {
-    const bvPerShare =
-      valuation.bridge.currentBookValue /
-      Math.max(0.0001, valuation.bridge.dilutedShares);
-    cashDebtHeadline = `Book Anchor: ${formatMoney(bvPerShare, sym)}/sh`;
-    cashDebtDetail = `For banks, deposits and debt are operating raw materials rather than financing, so valuation starts from ${formatMoney(bvPerShare, sym)}/sh of Book Equity instead of an EV-to-Debt bridge.`;
-  } else {
-    const netAdjustment =
-      valuation.bridge.cashAndInvestments -
-      valuation.bridge.totalDebt -
-      valuation.bridge.minorityInterest -
-      valuation.bridge.preferredStock;
-    const perShareAdj =
-      netAdjustment / Math.max(0.0001, valuation.bridge.dilutedShares);
-
-    if (netAdjustment >= 0) {
-      cashDebtTone = 'positive';
-      cashDebtHeadline = `Net Cash Adds +${formatMoney(perShareAdj, sym)}/sh`;
-      cashDebtDetail = `Cash (${formatCompactScale(valuation.bridge.cashAndInvestments, sym, unit)}) exceeds Debt and minority claims, lifting shareholder value by ${formatMoney(perShareAdj, sym)} per share.`;
+    if (assumptions.roe > valuation.effectiveDiscountRate) {
+      whatsGood.push(
+        `Value-creating ROE (${assumptions.roe.toFixed(1)}%) exceeds Cost of Equity (${valuation.effectiveDiscountRate.toFixed(1)}%).`,
+      );
     } else {
-      cashDebtTone = 'negative';
-      cashDebtHeadline = `Net Debt Subtracts ${formatMoney(Math.abs(perShareAdj), sym)}/sh`;
-      cashDebtDetail = `Total Debt (${formatCompactScale(valuation.bridge.totalDebt, sym, unit)}) and minority claims outweigh cash, reducing shareholder value by ${formatMoney(Math.abs(perShareAdj), sym)} per share.`;
+      whatsBad.push(
+        `ROE (${assumptions.roe.toFixed(1)}%) trails Cost of Equity (${valuation.effectiveDiscountRate.toFixed(1)}%).`,
+      );
+    }
+  } else {
+    if (assumptions.ebitMargin >= 15) {
+      whatsGood.push(
+        `Healthy operating profit margin (${assumptions.ebitMargin.toFixed(1)}% EBIT margin).`,
+      );
+    } else if (assumptions.ebitMargin < 10) {
+      whatsBad.push(
+        `Thin operating margin (${assumptions.ebitMargin.toFixed(1)}%) leaves smaller error cushion.`,
+      );
+    }
+
+    if (!hasNegativeCashFlow) {
+      whatsGood.push('Positive projected Free Cash Flow across all forecast years.');
+    } else {
+      whatsBad.push('Negative Free Cash Flow in one or more forecast years.');
+    }
+
+    if (netDebt <= 0) {
+      whatsGood.push(
+        `Net cash balance sheet adds ${formatMoney(Math.abs(netDebt) / Math.max(0.001, valuation.bridge.dilutedShares), sym)}/sh.`,
+      );
+    } else if (heavyNetDebt) {
+      whatsBad.push(
+        `Heavy net debt reduces shareholder value by ${formatMoney(netDebt / Math.max(0.001, valuation.bridge.dilutedShares), sym)}/sh.`,
+      );
     }
   }
 
-  // 4. Main Risk to Watch (±50 bps WACC/Ke swing from 5x5 sensitivity grid)
+  if (waccInputs.beta <= 1.0) {
+    whatsGood.push(`Lower market volatility (Beta ${waccInputs.beta.toFixed(2)}x ≤ 1.0).`);
+  } else if (waccInputs.beta > 1.3) {
+    whatsBad.push(`High market volatility (Beta ${waccInputs.beta.toFixed(2)}x > 1.3).`);
+  }
+
+  if (tvShare > 75) {
+    whatsBad.push(
+      `${tvShare.toFixed(0)}% of value sits in distant Terminal Value (>75% watch level).`,
+    );
+  } else {
+    whatsGood.push(
+      `Balanced horizon: ${(100 - tvShare).toFixed(0)}% of value comes from explicit forecast years.`,
+    );
+  }
+
+  if (!valuation.diagnostics.isConvergent) {
+    whatsBad.push('Perpetuity growth g ≥ Cost of Capital Ko (model diverges).');
+  }
+
+  if ((ticker.estimatedFields || []).length > 0) {
+    whatsBad.push(
+      `Patchy feed: ${(ticker.estimatedFields || []).join(', ')} marked "Est." — verify inline.`,
+    );
+  }
+
+  if (whatsGood.length === 0) {
+    whatsGood.push(
+      `Established ${ticker.sector} franchise with ${formatCompactScale(ticker.ltmRevenue, sym, unit)} LTM revenue.`,
+    );
+  }
+  if (whatsBad.length === 0) {
+    whatsBad.push(
+      `Valuation remains sensitive to a ±0.50% shift in ${isBank ? 'Ke' : 'WACC'}.`,
+    );
+  }
+
+  // 3. Classic 4 structured narrative blocks
+  const explicitShare = Math.max(0, 100 - tvShare);
+  const verdictTone: 'positive' | 'negative' | 'neutral' =
+    upside >= 10 ? 'positive' : upside <= -10 ? 'negative' : 'neutral';
+
+  const cashDebtBlock = isBank
+    ? {
+        label: '3. Book Equity Anchor',
+        headline: `Opening Book: ${formatMoney(valuation.bridge.currentBookValue / Math.max(0.0001, valuation.bridge.dilutedShares), sym)}/sh`,
+        detail:
+          'For banks, deposits are raw material rather than financing debt, so valuation builds directly on Book Equity plus excess ROE.',
+        tone: 'neutral' as const,
+      }
+    : netDebt <= 0
+      ? {
+          label: '3. Cash vs. Debt Effect',
+          headline: `Net Cash Adds +${formatMoney(Math.abs(netDebt) / Math.max(0.0001, valuation.bridge.dilutedShares), sym)}/sh`,
+          detail: `Cash (${formatCompactScale(valuation.bridge.cashAndInvestments, sym, unit)}) exceeds Debt, lifting shareholder value per share.`,
+          tone: 'positive' as const,
+        }
+      : {
+          label: '3. Cash vs. Debt Effect',
+          headline: `Net Debt Subtracts ${formatMoney(netDebt / Math.max(0.0001, valuation.bridge.dilutedShares), sym)}/sh`,
+          detail: `Debt (${formatCompactScale(valuation.bridge.totalDebt, sym, unit)}) and minority claims outweigh cash, lowering equity value.`,
+          tone: 'negative' as const,
+        };
+
   const centerRow = valuation.sensitivity.cells[2];
-  const lowRateCell = centerRow?.[1]; // -50 bps WACC/Ke
-  const highRateCell = centerRow?.[3]; // +50 bps WACC/Ke
-
+  const lowRateCell = centerRow?.[1];
+  const highRateCell = centerRow?.[3];
   let riskHeadline = 'Rate Sensitivity Watch';
-  let riskDetail = `A ±50 bps move in ${isBank ? 'Cost of Equity' : 'WACC'} shifts valuation materially.`;
-
+  let riskDetail = `A ±50 bps move in ${isBank ? 'Ke' : 'WACC'} shifts valuation materially.`;
   if (
     lowRateCell &&
     highRateCell &&
@@ -108,30 +190,32 @@ export function explainValuation(
     const hi = Math.max(lowRateCell.intrinsicPerShare, highRateCell.intrinsicPerShare);
     const swingPct = fair > 0 ? ((hi - lo) / fair) * 100 : 0;
     riskHeadline = `±50 bps Rate Swing: ${formatMoney(lo, sym, 0)}–${formatMoney(hi, sym, 0)}`;
-    riskDetail = `Moving ${isBank ? 'Ke' : 'WACC'} by just ±0.50% around ${valuation.effectiveDiscountRate.toFixed(2)}% swings Fair Value across a ${swingPct.toFixed(1)}% range (${formatMoney(lo, sym)} to ${formatMoney(hi, sym)}).`;
+    riskDetail = `Moving ${isBank ? 'Ke' : 'WACC'} by ±0.50% swings Fair Value across a ${swingPct.toFixed(1)}% band.`;
   }
 
   return {
-    title: 'Plain-English Breakdown',
+    signal,
+    signalTone,
+    headline: `${ticker.name}: ${formatMoney(fair, sym)} Fair vs ${formatMoney(spot, sym)} Spot`,
+    whatsGood: whatsGood.slice(0, 4),
+    whatsBad: whatsBad.slice(0, 4),
     blocks: [
       {
         label: '1. The Verdict',
-        headline: verdictHeadline,
-        detail: verdictDetail,
+        headline:
+          upside >= 0
+            ? `Undervalued by ${upside.toFixed(1)}%`
+            : `Overvalued by ${Math.abs(upside).toFixed(1)}%`,
+        detail: `Models at ${formatMoney(fair, sym)}/sh vs current spot ${formatMoney(spot, sym)} over ${assumptions.horizonYears} years.`,
         tone: verdictTone,
       },
       {
         label: '2. Where Value Comes From',
-        headline: valueSourceHeadline,
-        detail: valueSourceDetail,
+        headline: `${explicitShare.toFixed(0)}% Near-Term · ${tvShare.toFixed(0)}% Terminal`,
+        detail: `${formatCompactScale(valuation.bridge.pvExplicit, sym, unit)} from Years 1–${assumptions.horizonYears} and ${formatCompactScale(valuation.bridge.pvTerminal, sym, unit)} from Terminal Value.`,
         tone: tvShare > 75 ? 'negative' : 'neutral',
       },
-      {
-        label: '3. Cash vs. Debt Effect',
-        headline: cashDebtHeadline,
-        detail: cashDebtDetail,
-        tone: cashDebtTone,
-      },
+      cashDebtBlock,
       {
         label: '4. Main Risk to Watch',
         headline: riskHeadline,
@@ -139,5 +223,7 @@ export function explainValuation(
         tone: 'neutral',
       },
     ],
+    disclaimer:
+      'Generated from your live model assumptions — for educational analysis, not registered investment advice.',
   };
 }

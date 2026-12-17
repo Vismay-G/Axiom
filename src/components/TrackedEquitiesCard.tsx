@@ -7,6 +7,7 @@ interface TrackedEquitiesCardProps {
   tickers: TickerProfile[];
   activeSymbol: string;
   onSelectTicker: (symbol: string) => void;
+  onOpenPriceChart: (ticker: TickerProfile) => void;
   onOpenSearch: () => void;
 }
 
@@ -40,6 +41,7 @@ export function TrackedEquitiesCard({
   tickers,
   activeSymbol,
   onSelectTicker,
+  onOpenPriceChart,
   onOpenSearch,
 }: TrackedEquitiesCardProps) {
   return (
@@ -50,7 +52,7 @@ export function TrackedEquitiesCard({
           <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             Watchlist
           </h2>
-          <LearnSubtitle text="Pick a stock to value or add any global/Indian company." />
+          <LearnSubtitle text="Pick a stock to value, or click any mini sparkline to inspect its price chart." />
         </div>
         <button
           type="button"
@@ -70,13 +72,20 @@ export function TrackedEquitiesCard({
           const sparkColor = isPositive ? '#10B981' : '#EF4444';
 
           return (
-            <motion.button
+            <motion.div
               key={ticker.symbol}
-              type="button"
+              role="button"
+              tabIndex={0}
               whileHover={{ y: -1.5 }}
               transition={{ type: 'spring', stiffness: 440, damping: 30 }}
               onClick={() => onSelectTicker(ticker.symbol)}
-              className={`relative flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left transition-colors ${
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectTicker(ticker.symbol);
+                }
+              }}
+              className={`relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left transition-colors ${
                 isActive
                   ? 'bg-[var(--bg-hover)]'
                   : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]'
@@ -107,27 +116,41 @@ export function TrackedEquitiesCard({
                 </p>
               </div>
 
-              {/* Compact Inline Animated SVG Sparkline */}
-              <svg
-                width="38"
-                height="16"
-                viewBox="0 0 38 16"
-                className="relative z-10 hidden shrink-0 sm:block"
-                aria-hidden="true"
+              {/* Clickable Mini Sparkline → Interactive Price History Modal */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenPriceChart(ticker);
+                }}
+                title="View price chart"
+                aria-label={`View price chart for ${ticker.symbol}`}
+                className="group/spark relative z-10 hidden shrink-0 rounded-xl border border-transparent px-1.5 py-1 transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-panel)] sm:block"
               >
-                <motion.path
-                  key={`${ticker.symbol}-${ticker.spotPrice}`}
-                  d={sparkPath}
-                  fill="none"
-                  stroke={sparkColor}
-                  strokeWidth={1.75}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  initial={{ pathLength: 0, opacity: 0.35 }}
-                  animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: 0.6, ease: 'easeOut' }}
-                />
-              </svg>
+                <svg
+                  width="38"
+                  height="16"
+                  viewBox="0 0 38 16"
+                  className="block"
+                  aria-hidden="true"
+                >
+                  <motion.path
+                    key={`${ticker.symbol}-${ticker.spotPrice}`}
+                    d={sparkPath}
+                    fill="none"
+                    stroke={sparkColor}
+                    strokeWidth={1.85}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={{ pathLength: 0, opacity: 0.35 }}
+                    animate={{ pathLength: 1, opacity: 1 }}
+                    transition={{ duration: 0.6, ease: 'easeOut' }}
+                  />
+                </svg>
+                <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-[9.5px] font-medium text-[var(--ink-primary)] opacity-0 shadow-md transition-opacity group-hover/spark:opacity-100">
+                  View price chart
+                </span>
+              </button>
 
               <div className="relative z-10 flex shrink-0 flex-col items-end gap-1">
                 <span className="font-mono text-[13px] font-semibold text-[var(--ink-primary)]">
@@ -151,7 +174,7 @@ export function TrackedEquitiesCard({
                   {isPositive ? '▲' : '▼'} {Math.abs(ticker.dayChangePct).toFixed(2)}%
                 </span>
               </div>
-            </motion.button>
+            </motion.div>
           );
         })}
       </div>

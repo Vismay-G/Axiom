@@ -182,14 +182,20 @@ export function AssumptionsWaccCard({
           [
             {
               id: 'gordon',
-              node: <TermLabel term="Gordon Growth">Gordon Growth</TermLabel>,
+              node: (
+                <TermLabel term="Gordon Growth" hoverOnly>
+                  Gordon Growth
+                </TermLabel>
+              ),
             },
             {
               id: 'multiple',
               node: isBank ? (
                 'Exit P/B'
               ) : (
-                <TermLabel term="Exit EV/EBITDA">Exit EV/EBITDA</TermLabel>
+                <TermLabel term="Exit EV/EBITDA" hoverOnly>
+                  Terminal Multiple (EV/EBITDA)
+                </TermLabel>
               ),
             },
           ] as const
@@ -347,7 +353,9 @@ export function AssumptionsWaccCard({
               isBank ? (
                 'Exit P/B Multiple'
               ) : (
-                <TermLabel term="Exit EV/EBITDA">Exit EV/EBITDA Multiple</TermLabel>
+                <TermLabel term="Exit EV/EBITDA">
+                  Terminal Multiple (EV/EBITDA)
+                </TermLabel>
               )
             }
             hint="Higher exit multiple raises assumed final-year sale price"

@@ -36,8 +36,15 @@
 | **Frontend** (`src/`) | React 19, TypeScript, Vite, Tailwind v4, Motion, NumberFlow | Multi-column bento terminal, adaptive Dark/Light themes, interactive SVG charts, URL state sync, and 5 offline seed equities |
 | `GET /api/search?q=` | Vercel Function (`yahoo-finance2`) | Live autocomplete across NSE, BSE, and global exchanges |
 | `GET /api/ticker/[symbol]` | Vercel Function (`yahoo-finance2`) | Live quote, beta, capital structure, and 4–5Y `fundamentalsTimeSeries` with FX normalization & HTTP caching |
+| `GET /api/chart/[symbol]` | Vercel Function (`yahoo-finance2`) | Historical OHLCV candles (`1D` to `MAX`) for the interactive Price History modal |
 | `POST /api/export-xlsx` | Vercel Function (`exceljs`) | Streams a styled, formula-driven `.xlsx` valuation model |
 | `GET /api/health` | Vercel Function | Lightweight runtime health check |
+
+---
+
+## Versioning & Release Policy
+
+AXIOM follows strict Semantic Versioning (`vMAJOR.MINOR.PATCH`). See [AGENTS.md](AGENTS.md) for release rules and [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ---
 

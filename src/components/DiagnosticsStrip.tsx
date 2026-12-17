@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
 import type { DcfAssumptions, ModelDiagnostics } from '../types/valuation';
 import { TermLabel } from './TermPopover';
 
@@ -6,12 +6,14 @@ interface DiagnosticsStripProps {
   diagnostics: ModelDiagnostics;
   assumptions: DcfAssumptions;
   effectiveDiscountRate: number;
+  isEtf?: boolean;
 }
 
 export function DiagnosticsStrip({
   diagnostics,
   assumptions,
   effectiveDiscountRate,
+  isEtf = false,
 }: DiagnosticsStripProps) {
   const tvHigh = diagnostics.isTvHighRisk;
   const nonConvergent = !diagnostics.isConvergent;
@@ -26,8 +28,24 @@ export function DiagnosticsStrip({
         </span>
       </div>
 
+      {isEtf ? (
+        <div
+          className="mb-2 flex items-start gap-2.5 rounded-2xl border border-dashed px-3 py-2.5 text-xs"
+          style={{
+            backgroundColor: 'var(--bg-surface-2)',
+            borderColor: 'var(--border-strong)',
+          }}
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-primary)]" />
+          <p className="leading-snug text-[var(--ink-secondary)]">
+            <strong className="text-[var(--ink-primary)]">ETF / Fund Guardrail:</strong>{' '}
+            This is an ETF/Fund rather than an operating company—DCF cash flow valuation does not apply. Use the Price History chart to track market performance.
+          </p>
+        </div>
+      ) : null}
+
       <div className="space-y-1.5">
-        {/* Row 1: Terminal Value Share of EV */}
+        {/* Row 1: Terminal Value % of Firm Value */}
         <div
           className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-[13px]"
           style={{
@@ -48,8 +66,8 @@ export function DiagnosticsStrip({
               />
             )}
             <span className="truncate font-medium text-[var(--ink-secondary)]">
-              <TermLabel term="Terminal Value">Terminal Value</TermLabel> Share of{' '}
-              {isBank ? 'Equity' : 'EV'}
+              <TermLabel term="Terminal Value">Terminal Value</TermLabel> % of{' '}
+              {isBank ? 'Equity Value' : 'Firm Value'}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2 font-mono">
@@ -59,7 +77,7 @@ export function DiagnosticsStrip({
             <span
               className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
               style={{
-                color: tvHigh ? 'var(--neg-color)' : 'var(--pos-color)',
+                color: tvHigh ? 'var(--neg-ink)' : 'var(--pos-ink)',
                 backgroundColor: tvHigh ? 'var(--neg-bg)' : 'var(--pos-bg)',
                 borderColor: tvHigh ? 'var(--neg-border)' : 'var(--pos-border)',
               }}
@@ -69,9 +87,9 @@ export function DiagnosticsStrip({
           </div>
         </div>
 
-        {/* Row 2: Convergence Check */}
+        {/* Row 2: Perpetuity Check */}
         <div
-          className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-xs"
+          className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-[13px]"
           style={{
             backgroundColor: nonConvergent ? 'var(--neg-bg)' : 'var(--bg-surface)',
             borderColor: nonConvergent
@@ -92,7 +110,7 @@ export function DiagnosticsStrip({
               />
             )}
             <span className="truncate font-medium text-[var(--ink-secondary)]">
-              Convergence ({isBank ? 'g < Ke' : <>g &lt; <TermLabel term="WACC">WACC</TermLabel></>})
+              Perpetuity Check ({isBank ? 'g < Ke' : <>g &lt; <TermLabel term="WACC">WACC</TermLabel></>})
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2 font-mono">
@@ -103,29 +121,31 @@ export function DiagnosticsStrip({
             <span
               className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
               style={{
-                color: nonConvergent ? 'var(--neg-color)' : 'var(--pos-color)',
+                color: nonConvergent ? 'var(--neg-ink)' : 'var(--pos-ink)',
                 backgroundColor: nonConvergent ? 'var(--neg-bg)' : 'var(--pos-bg)',
                 borderColor: nonConvergent
                   ? 'var(--neg-border)'
                   : 'var(--pos-border)',
               }}
             >
-              {nonConvergent ? 'DIVERGES' : 'CONVERGENT'}
+              {nonConvergent ? 'DIVERGES' : 'VALID'}
             </span>
           </div>
         </div>
 
-        {/* Row 3: Sector Methodology Check */}
+        {/* Row 3: Industry Model Check */}
         <div
-          className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-xs"
+          className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-[13px]"
           style={{
-            backgroundColor: isBank ? 'var(--bg-surface-2)' : 'var(--bg-surface)',
-            borderColor: isBank ? 'var(--border-strong)' : 'var(--border-hairline)',
-            borderStyle: isBank ? 'dashed' : 'solid',
+            backgroundColor:
+              isBank || isEtf ? 'var(--bg-surface-2)' : 'var(--bg-surface)',
+            borderColor:
+              isBank || isEtf ? 'var(--border-strong)' : 'var(--border-hairline)',
+            borderStyle: isBank || isEtf ? 'dashed' : 'solid',
           }}
         >
           <div className="flex min-w-0 items-center gap-2">
-            {isBank ? (
+            {isBank || isEtf ? (
               <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--ink-primary)]" />
             ) : (
               <CheckCircle2
@@ -134,29 +154,33 @@ export function DiagnosticsStrip({
               />
             )}
             <span className="truncate font-medium text-[var(--ink-secondary)]">
-              Sector Methodology Guardrail
+              Industry Model Check
             </span>
           </div>
           <span
             className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
-              isBank
+              isBank || isEtf
                 ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
                 : 'border'
             }`}
             style={
-              !isBank
+              !isBank && !isEtf
                 ? {
-                    color: 'var(--pos-color)',
+                    color: 'var(--pos-ink)',
                     backgroundColor: 'var(--pos-bg)',
                     borderColor: 'var(--pos-border)',
                   }
                 : undefined
             }
           >
-            {isBank ? (
-              <TermLabel term="Residual Income">RESIDUAL INCOME</TermLabel>
+            {isEtf ? (
+              'ETF / FUND GUARDRAIL'
+            ) : isBank ? (
+              <TermLabel term="Residual Income" hoverOnly>
+                RESIDUAL INCOME
+              </TermLabel>
             ) : (
-              'UNLEVERED FCFF'
+              'FCFF (CORPORATE)'
             )}
           </span>
         </div>

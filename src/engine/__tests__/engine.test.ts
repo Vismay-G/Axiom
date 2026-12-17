@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getSeedTicker } from '../../data/seedTickers';
 import { runCorporateDcf } from '../dcf';
 import { isFinancialInstitution, runResidualIncomeModel } from '../residualIncome';
-import { evaluateTicker, formatCompactScale } from '../valuation';
-import { explainValuation } from '../explainer';
+import { evaluateTicker, formatCompactScale, isEtfOrFund } from '../valuation';
+import { buildEntryScorecard } from '../explainer';
 import { GLOSSARY } from '../../data/glossary';
 import { computeBottomUpWacc } from '../wacc';
 
@@ -86,13 +86,17 @@ describe('AETHER // DCF Valuation Engine', () => {
     expect(formatCompactScale(980_420, '$', 'M')).toBe('$980.42B');
   });
 
-  it('generates 4 plain-English explainer blocks and live glossary context', () => {
+  it('generates entry scorecard, good/bad bullets, ETF guardrail, and live glossary context', () => {
     const reliance = getSeedTicker('RELIANCE.NS')!;
     const val = evaluateTicker(reliance, reliance.defaultAssumptions, reliance.defaultWacc, {});
-    const exp = explainValuation(reliance, reliance.defaultAssumptions, reliance.defaultWacc, val);
-    expect(exp.blocks).toHaveLength(4);
-    expect(exp.blocks[0].label).toContain('Verdict');
-    expect(exp.blocks[3].label).toContain('Risk');
+    const card = buildEntryScorecard(reliance, reliance.defaultAssumptions, reliance.defaultWacc, val);
+    expect(card.blocks).toHaveLength(4);
+    expect(card.whatsGood.length).toBeGreaterThan(0);
+    expect(card.whatsBad.length).toBeGreaterThan(0);
+    expect(card.signal).toBe('Attractive Entry Zone');
+
+    expect(isEtfOrFund({ ...reliance, quoteType: 'ETF' })).toBe(true);
+    expect(isEtfOrFund(reliance)).toBe(false);
 
     const keys = Object.keys(GLOSSARY) as Array<keyof typeof GLOSSARY>;
     expect(keys.length).toBeGreaterThanOrEqual(19);

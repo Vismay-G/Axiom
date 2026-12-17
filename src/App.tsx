@@ -8,6 +8,7 @@ import { FormulaPreviewModal } from './components/FormulaPreviewModal';
 import { HeroTrajectoryChart } from './components/HeroTrajectoryChart';
 import { LeftIconRail } from './components/LeftIconRail';
 import { PeerMultiplesCard } from './components/PeerMultiplesCard';
+import { PriceHistoryModal } from './components/PriceHistoryModal';
 import { ScheduleTableCard } from './components/ScheduleTableCard';
 import { SearchModal } from './components/SearchModal';
 import { SensitivityMatrixCard } from './components/SensitivityMatrixCard';
@@ -19,7 +20,7 @@ import { ValuationSnapshotCard } from './components/ValuationSnapshotCard';
 import { SEED_TICKERS } from './data/seedTickers';
 import { LearnContext } from './context/LearnContext';
 import { buildOverrideKey } from './engine/dcf';
-import { evaluateTicker } from './engine/valuation';
+import { evaluateTicker, isEtfOrFund } from './engine/valuation';
 import {
   checkBackendHealth,
   exportWorkbookXlsx,
@@ -114,6 +115,7 @@ export function App() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [formulaModalOpen, setFormulaModalOpen] = useState(false);
+  const [chartModalTicker, setChartModalTicker] = useState<TickerProfile | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isWakingEngine, setIsWakingEngine] = useState(false);
@@ -459,6 +461,7 @@ export function App() {
                   tickers={allTickers}
                   activeSymbol={activeTicker.symbol}
                   onSelectTicker={(sym) => setActiveSymbol(sym)}
+                  onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
                   onOpenSearch={() => setSearchOpen(true)}
                 />
 
@@ -486,6 +489,7 @@ export function App() {
                   diagnostics={valuation.diagnostics}
                   assumptions={activeAssumptions}
                   effectiveDiscountRate={valuation.effectiveDiscountRate}
+                  isEtf={isEtfOrFund(activeTicker)}
                 />
 
                 <HeroTrajectoryChart
@@ -560,10 +564,20 @@ export function App() {
           overrides={activeOverrides}
           valuation={valuation}
           onApplyPatch={updateAssumptions}
+          onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
         />
       </div>
 
       {/* Modals */}
+      <PriceHistoryModal
+        ticker={chartModalTicker}
+        fairValuePerShare={
+          chartModalTicker && chartModalTicker.symbol === activeTicker.symbol
+            ? valuation.bridge.intrinsicPerShare
+            : null
+        }
+        onClose={() => setChartModalTicker(null)}
+      />
       <SearchModal
         open={searchOpen}
         onClose={() => setSearchOpen(false)}

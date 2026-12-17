@@ -10,6 +10,19 @@ import { runCorporateDcf } from './dcf';
 import { isFinancialInstitution, runResidualIncomeModel } from './residualIncome';
 import { clampNumber } from './wacc';
 
+export function isEtfOrFund(ticker: TickerProfile): boolean {
+  const qt = (ticker.quoteType || '').toUpperCase();
+  const sec = ticker.sector.toLowerCase();
+  const ind = ticker.industry.toLowerCase();
+  return (
+    qt === 'ETF' ||
+    qt === 'MUTUALFUND' ||
+    sec.includes('etf') ||
+    ind.includes('exchange traded fund') ||
+    ind.includes('mutual fund')
+  );
+}
+
 export function evaluateTicker(
   ticker: TickerProfile,
   assumptions: DcfAssumptions,

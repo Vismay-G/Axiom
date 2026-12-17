@@ -53,7 +53,7 @@ function currencyMeta(currencyRaw: string, symbol: string): {
       benchmarkLabel: 'IN 10Y',
     };
   }
-  if (cur === 'GBP') {
+  if (cur === 'GBP' || currencyRaw === 'GBp') {
     return {
       currency: 'GBP',
       currencySymbol: '£',
@@ -71,13 +71,22 @@ function currencyMeta(currencyRaw: string, symbol: string): {
       benchmarkLabel: 'DE 10Y',
     };
   }
-  if (cur === 'JPY') {
+  if (cur === 'JPY' || upper.endsWith('.T')) {
     return {
       currency: 'JPY',
       currencySymbol: '¥',
       unitLabel: 'M',
       rfDefault: 1.08,
       benchmarkLabel: 'JP 10Y',
+    };
+  }
+  if (cur === 'CAD') {
+    return {
+      currency: 'CAD',
+      currencySymbol: 'C$',
+      unitLabel: 'M',
+      rfDefault: 3.35,
+      benchmarkLabel: 'CA 10Y',
     };
   }
   return {
@@ -93,6 +102,9 @@ function mapExchange(raw: string, symbol: string): string {
   const upper = symbol.toUpperCase();
   if (upper.endsWith('.NS')) return 'NSE';
   if (upper.endsWith('.BO')) return 'BSE';
+  if (upper.endsWith('.T')) return 'TSE';
+  if (upper.endsWith('.TO')) return 'TSX';
+  if (upper.endsWith('.L')) return 'LSE';
   const map: Record<string, string> = {
     NSI: 'NSE',
     BSE: 'BSE',
@@ -102,6 +114,7 @@ function mapExchange(raw: string, symbol: string): string {
     NYQ: 'NYSE',
     LSE: 'LSE',
     JPX: 'TSE',
+    TOR: 'TSX',
   };
   return map[raw.toUpperCase()] || (raw ? raw.toUpperCase().slice(0, 8) : 'GLOBAL');
 }
@@ -189,29 +202,34 @@ export async function GET(request: Request): Promise<Response> {
         .catch(() => []),
     ]);
 
-    const spotPrice = safeNum(
+    const rawSpotPrice = safeNum(
       quote?.regularMarketPrice ?? quote?.regularMarketPreviousClose,
       0,
     );
-    if (spotPrice <= 0) {
+    if (rawSpotPrice <= 0) {
       return new Response(
         JSON.stringify({ detail: `Ticker '${rawSymbol}' returned no valid market price.` }),
         { status: 404, headers: { 'Content-Type': 'application/json' } },
       );
     }
 
-    const prevClose = safeNum(quote?.regularMarketPreviousClose, spotPrice);
+    const rawQuoteCur = String(quote?.currency || '');
+    // London stocks often quote in GBp (pence = 0.01 GBP); normalize to GBP to match financial statements
+    const spotScale = rawQuoteCur === 'GBp' ? 0.01 : 1.0;
+    const spotPrice = rawSpotPrice * spotScale;
+
+    const prevClose = safeNum(quote?.regularMarketPreviousClose, rawSpotPrice) * spotScale;
     const dayChangePct =
       safeNum(quote?.regularMarketChangePercent, Number.NaN) ||
       (prevClose > 0 ? ((spotPrice - prevClose) / prevClose) * 100 : 0);
 
     const week52Low = Math.min(
       spotPrice,
-      safeNum(quote?.fiftyTwoWeekLow, spotPrice * 0.8),
+      safeNum(quote?.fiftyTwoWeekLow, rawSpotPrice * 0.8) * spotScale,
     );
     const week52High = Math.max(
       spotPrice,
-      safeNum(quote?.fiftyTwoWeekHigh, spotPrice * 1.2),
+      safeNum(quote?.fiftyTwoWeekHigh, rawSpotPrice * 1.2) * spotScale,
     );
 
     const spotPayload = {
@@ -240,19 +258,21 @@ export async function GET(request: Request): Promise<Response> {
     }
 
     const { currency, currencySymbol, unitLabel, rfDefault, benchmarkLabel } =
-      currencyMeta(String(quote?.currency || ''), rawSymbol);
+      currencyMeta(rawQuoteCur, rawSymbol);
 
+    const quoteType = String(quote?.quoteType || 'EQUITY').toUpperCase();
     const finData = summary?.financialData;
     const keyStats = summary?.defaultKeyStatistics;
     const assetProfile = summary?.assetProfile;
     const summaryDetail = summary?.summaryDetail;
 
-    const finCurrency = String(finData?.financialCurrency || currency).toUpperCase();
+    const finCurrencyRaw = String(finData?.financialCurrency || currency);
+    const finCurrency = finCurrencyRaw === 'GBp' ? 'GBP' : finCurrencyRaw.toUpperCase();
     const fxRate = await getFxRate(finCurrency, currency);
     const divisor = unitLabel === 'Cr' ? 1e7 : 1e6;
 
     let sharesRaw = safeNum(
-      quote?.sharesOutstanding ?? keyStats?.sharesOutstanding,
+      quote?.sharesOutstanding ?? keyStats?.sharesOutstanding ?? keyStats?.impliedSharesOutstanding,
       0,
     );
     if (sharesRaw <= 0) {
@@ -424,11 +444,34 @@ export async function GET(request: Request): Promise<Response> {
       65,
     );
     const erp = currency === 'INR' ? 5.25 : 4.5;
-    const kd = currency === 'INR' ? 7.8 : 5.0;
-    const taxRate = currency === 'INR' ? 25.0 : 20.0;
+    const kd = currency === 'INR' ? 7.8 : currency === 'JPY' ? 2.2 : 5.0;
+    const taxRate = currency === 'INR' ? 25.0 : currency === 'JPY' ? 30.0 : 20.0;
 
-    const sector = String(assetProfile?.sector || 'Equities');
-    const industry = String(assetProfile?.industry || 'General Corporate');
+    const kePreview = rfDefault + betaEst * erp;
+    const kdAfterPreview = kd * (1 - taxRate / 100);
+    const waccEst = (1 - debtWeight / 100) * kePreview + (debtWeight / 100) * kdAfterPreview;
+
+    const baseTgByCurrency =
+      currency === 'INR'
+        ? 4.5
+        : currency === 'JPY'
+          ? 1.2
+          : currency === 'EUR'
+            ? 2.0
+            : currency === 'GBP'
+              ? 2.5
+              : 3.5;
+    // Guarantee terminalGrowth never crowds WACC (prevents 0.1% spread explosions on low-rate JPY/EUR stocks)
+    const safeTerminalGrowth = Number(
+      clamp(Math.min(baseTgByCurrency, waccEst - 2.0), 0.5, 6.0).toFixed(1),
+    );
+
+    const sector = String(
+      assetProfile?.sector || (quoteType === 'ETF' || quoteType === 'MUTUALFUND' ? 'ETF / Fund' : 'Equities'),
+    );
+    const industry = String(
+      assetProfile?.industry || (quoteType === 'ETF' || quoteType === 'MUTUALFUND' ? 'Exchange Traded Fund' : 'General Corporate'),
+    );
 
     const safePe = clamp(peRatio, 0, 200);
     const safeEvEbitda = clamp(evEbitdaRatio, 0, 150);
@@ -465,6 +508,7 @@ export async function GET(request: Request): Promise<Response> {
     const fundamentalsPayload = {
       symbol: rawSymbol,
       name: String(quote?.shortName || quote?.longName || rawSymbol),
+      quoteType,
       exchange: mapExchange(String(quote?.exchange || ''), rawSymbol),
       currency,
       currencySymbol,
@@ -497,14 +541,14 @@ export async function GET(request: Request): Promise<Response> {
         capexPctRev: Number(capexPct.toFixed(1)),
         daPctRev: Number(daPct.toFixed(1)),
         nwcPctDeltaRev: 2.0,
-        terminalGrowth: currency === 'INR' ? 4.5 : 3.5,
+        terminalGrowth: safeTerminalGrowth,
         exitMultiple: Number(clamp(safeEvEbitda, 6, 35).toFixed(1)),
         terminalMethod: 'gordon' as const,
         horizonYears: 10 as const,
         roe: Number(roeEst.toFixed(1)),
         retentionRatio: 75.0,
         useCustomWacc: false,
-        waccOverride: Number((rfDefault + betaEst * erp).toFixed(2)),
+        waccOverride: Number(waccEst.toFixed(2)),
       },
       defaultWacc: {
         riskFreeRate: rfDefault,
