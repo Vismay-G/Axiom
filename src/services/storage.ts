@@ -20,7 +20,7 @@ export interface PersistedState {
 }
 
 const DEFAULT_PERSISTED: PersistedState = {
-  theme: 'dark',
+  theme: 'light',
   learnMode: false,
   activeSymbol: 'RELIANCE.NS',
   customTickers: [],
@@ -38,7 +38,7 @@ export function loadPersistedState(): PersistedState {
     if (!raw) return { ...DEFAULT_PERSISTED };
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     return {
-      theme: parsed.theme === 'light' ? 'light' : 'dark',
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
       learnMode: Boolean(parsed.learnMode),
       activeSymbol: parsed.activeSymbol || DEFAULT_PERSISTED.activeSymbol,
       customTickers: Array.isArray(parsed.customTickers) ? parsed.customTickers : [],

@@ -144,9 +144,20 @@ export function App() {
   const activeTicker = useMemo(
     () =>
       allTickers.find((t) => t.symbol.toUpperCase() === activeSymbol.toUpperCase()) ||
+      allTickers[0] ||
       SEED_TICKERS[0],
     [allTickers, activeSymbol],
   );
+
+  const allTickersRef = useRef<TickerProfile[]>(allTickers);
+  useEffect(() => {
+    allTickersRef.current = allTickers;
+  }, [allTickers]);
+
+  const activeSymbolRef = useRef<string>(activeSymbol);
+  useEffect(() => {
+    activeSymbolRef.current = activeSymbol;
+  }, [activeSymbol]);
 
   const activeAssumptions = useMemo<DcfAssumptions>(
     () => ({
@@ -348,7 +359,7 @@ export function App() {
 
   const handleResetAll = useCallback(() => {
     clearPersistedState();
-    setTheme('dark');
+    setTheme('light');
     setLearnMode(false);
     setCustomTickers([]);
     setRemovedSeedSymbols([]);
@@ -362,38 +373,48 @@ export function App() {
     }
   }, []);
 
-  const handleRemoveTicker = useCallback(
-    (target: TickerProfile) => {
-      if (allTickers.length <= 1) return;
-      const symUpper = target.symbol.toUpperCase();
-      const remaining = allTickers.filter(
-        (t) => t.symbol.toUpperCase() !== symUpper,
+  const handleRemoveTicker = useCallback((target: TickerProfile): boolean => {
+    const currentTickers = allTickersRef.current;
+    if (currentTickers.length <= 1) return false;
+    const symUpper = target.symbol.toUpperCase();
+    if (!currentTickers.some((t) => t.symbol.toUpperCase() === symUpper)) {
+      return false;
+    }
+
+    const remaining = currentTickers.filter(
+      (t) => t.symbol.toUpperCase() !== symUpper,
+    );
+    if (remaining.length === 0) return false;
+
+    allTickersRef.current = remaining;
+    const wasActive = activeSymbolRef.current.toUpperCase() === symUpper;
+    if (wasActive) {
+      activeSymbolRef.current = remaining[0].symbol;
+    }
+
+    if (SEED_TICKERS.some((s) => s.symbol.toUpperCase() === symUpper)) {
+      setRemovedSeedSymbols((prev) =>
+        prev.includes(symUpper) ? prev : [...prev, symUpper],
       );
-      const wasActive = activeTicker.symbol.toUpperCase() === symUpper;
+    }
+    setCustomTickers((prev) =>
+      prev.filter((t) => t.symbol.toUpperCase() !== symUpper),
+    );
 
-      if (SEED_TICKERS.some((s) => s.symbol.toUpperCase() === symUpper)) {
-        setRemovedSeedSymbols((prev) =>
-          prev.includes(symUpper) ? prev : [...prev, symUpper],
-        );
-      }
-      setCustomTickers((prev) =>
-        prev.filter((t) => t.symbol.toUpperCase() !== symUpper),
-      );
+    setActiveSymbol((prevActive) =>
+      prevActive.toUpperCase() === symUpper ? remaining[0].symbol : prevActive,
+    );
 
-      if (wasActive && remaining.length > 0) {
-        setActiveSymbol(remaining[0].symbol);
-      }
+    setUndoToast({ ticker: target, wasActive });
+    if (undoTimerRef.current) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+    undoTimerRef.current = window.setTimeout(() => {
+      setUndoToast(null);
+    }, 4000);
 
-      setUndoToast({ ticker: target, wasActive });
-      if (undoTimerRef.current) {
-        window.clearTimeout(undoTimerRef.current);
-      }
-      undoTimerRef.current = window.setTimeout(() => {
-        setUndoToast(null);
-      }, 4000);
-    },
-    [allTickers, activeTicker.symbol],
-  );
+    return true;
+  }, []);
 
   const handleUndoRemove = useCallback(() => {
     if (!undoToast) return;
@@ -681,6 +702,7 @@ export function App() {
       <AnimatePresence>
         {undoToast ? (
           <motion.div
+            key="watchlist-undo-toast"
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}

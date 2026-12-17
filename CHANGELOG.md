@@ -4,6 +4,18 @@ All notable changes to **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH
 
 ---
 
+## [1.0.2] — 2026-12-17
+
+Patch release making Light Mode the default theme for new sessions and fixing Watchlist rapid multi-item removal collisions.
+
+### Changed
+- **Light Mode Default Theme (`index.html`, `src/index.css`, `src/services/storage.ts`, `src/App.tsx`):** Updated the initial `<html>` theme, CSS `:root` defaults, pre-hydration storage script, and persisted state defaults so first-time visitors boot directly into Light Mode with zero dark flash, while preserving Dark Mode's locked obsidian palette and `localStorage` user theme persistence when toggled.
+
+### Fixed
+- **Watchlist Rapid Multi-Remove Overlap & Exit Animation (`src/components/TrackedEquitiesCard.tsx`, `src/App.tsx`):** Replaced container `space-y-*` + `layout` spring exits with a two-layer `WatchlistRow` wrapper inside `<AnimatePresence initial={false}>` (`overflow-hidden`, `pointer-events-none` on exit, crisp `0.18s` `height: 0` collapse, and synchronous ref-guarded functional state updates) so back-to-back removals never collide, leave lingering `×` buttons, or corrupt the active ticker or Undo toast.
+
+---
+
 ## [1.0.1] — 2026-12-17
 
 Patch release improving pill hover contrast, Watchlist management, and diagnostic readability.

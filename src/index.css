@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 @layer base {
-  :root,
   :root[data-theme='dark'] {
     color-scheme: dark;
     --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -49,6 +48,7 @@
     --slider-halo: rgba(255, 255, 255, 0.22);
   }
 
+  :root,
   :root[data-theme='light'] {
     color-scheme: light;
     --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
