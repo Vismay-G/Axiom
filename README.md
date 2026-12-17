@@ -1,6 +1,6 @@
 # AXIOM — Equity Valuation Terminal
 
-> **Live Terminal:** [Launch AXIOM on Vercel](https://axiom-eight-lake.vercel.app)
+> **Live Terminal:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app)
 
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
