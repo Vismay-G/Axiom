@@ -252,9 +252,9 @@ export function PriceHistoryModal({
                       key={r}
                       type="button"
                       onClick={() => setRange(r)}
-                      className={`relative rounded-full px-3 py-1 font-mono text-xs font-bold transition-colors ${
+                      className={`relative rounded-full px-3 py-1 font-mono text-xs font-bold transition-opacity ${
                         active
-                          ? 'text-[var(--accent-solid-ink)]'
+                          ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-95'
                           : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
@@ -275,9 +275,9 @@ export function PriceHistoryModal({
                 <button
                   type="button"
                   onClick={() => setOverlayFairValue((prev) => !prev)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
                     overlayFairValue
-                      ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
+                      ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
                       : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >

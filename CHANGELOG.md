@@ -4,6 +4,21 @@ All notable changes to **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH
 
 ---
 
+## [1.0.1] — 2026-12-17
+
+Patch release improving pill hover contrast, Watchlist management, and diagnostic readability.
+
+### Fixed
+- **Active Pill & `TermPopover` Hover Contrast:** Removed hardcoded dark hover text overrides on `TermLabel` (`TermPopover.tsx`) and active `layoutId` pills (`Gordon Growth` / `Terminal Multiple (EV/EBITDA)`, `5Y` / `10Y`, `Learn`, `Copilot`, `Explain in Plain English`, timeframe pills), preserving crisp contrast in both Light (`#111113` + white text) and Dark modes, and tidied `Terminal Multiple (EV/EBITDA)` vertical centering.
+
+### Added
+- **Watchlist Item Removal & Undo (`TrackedEquitiesCard.tsx`, `SearchModal.tsx`, `App.tsx`):** Added hover-reveal circular `×` remove buttons on Watchlist cards with smooth `AnimatePresence` + `layout` collapse, automatic active-ticker fallback, `localStorage` persistence (`removedSeedSymbols`), a 4-second `Removed [TICKER] — Undo` toast, a single-item guard, and a `"Reset defaults"` button in the `+ Add` search modal.
+
+### Changed
+- **Clearer `Industry Model Check` Badges (`DiagnosticsStrip.tsx`, `glossary.ts`):** Renamed status pills to `CORPORATE CASH FLOW`, `BANK EQUITY MODEL`, and `ETF / FUND (NO DCF)`, and wired an `Industry Model` hover popover explaining when FCFF, Bank Equity Return, or ETF guardrails apply.
+
+---
+
 ## [1.0.0] — 2026-12-17
 
 Initial production release of the **AXIOM** institutional equity valuation terminal on Vercel (`https://axiom-dcf.vercel.app`).

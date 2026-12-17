@@ -154,13 +154,13 @@ export function DiagnosticsStrip({
               />
             )}
             <span className="truncate font-medium text-[var(--ink-secondary)]">
-              Industry Model Check
+              <TermLabel term="Industry Model">Industry Model Check</TermLabel>
             </span>
           </div>
           <span
             className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
               isBank || isEtf
-                ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+                ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
                 : 'border'
             }`}
             style={
@@ -174,13 +174,13 @@ export function DiagnosticsStrip({
             }
           >
             {isEtf ? (
-              'ETF / FUND GUARDRAIL'
+              'ETF / FUND (NO DCF)'
             ) : isBank ? (
               <TermLabel term="Residual Income" hoverOnly>
-                RESIDUAL INCOME
+                BANK EQUITY MODEL
               </TermLabel>
             ) : (
-              'FCFF (CORPORATE)'
+              'CORPORATE CASH FLOW'
             )}
           </span>
         </div>

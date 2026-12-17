@@ -352,9 +352,9 @@ export function CopilotDrawer({
                             setSelectedAction(chip.id);
                             setAppliedId(null);
                           }}
-                          className={`rounded-full px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                          className={`rounded-full px-3 py-1.5 text-left text-xs font-medium transition-all ${
                             active
-                              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
+                              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
                               : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
                           }`}
                         >

@@ -1,4 +1,5 @@
-import { MotionConfig } from 'motion/react';
+import { RotateCcw } from 'lucide-react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AssumptionsWaccCard } from './components/AssumptionsWaccCard';
 import { CopilotDrawer } from './components/CopilotDrawer';
@@ -52,13 +53,22 @@ export function App() {
   const [customTickers, setCustomTickers] = useState<TickerProfile[]>(
     initialPersisted.customTickers,
   );
+  const [removedSeedSymbols, setRemovedSeedSymbols] = useState<string[]>(
+    initialPersisted.removedSeedSymbols,
+  );
 
   const allTickers = useMemo(() => {
+    const removedSet = new Set(removedSeedSymbols.map((s) => s.toUpperCase()));
     const map = new Map<string, TickerProfile>();
-    SEED_TICKERS.forEach((t) => map.set(t.symbol.toUpperCase(), t));
+    SEED_TICKERS.forEach((t) => {
+      if (!removedSet.has(t.symbol.toUpperCase())) {
+        map.set(t.symbol.toUpperCase(), t);
+      }
+    });
     customTickers.forEach((t) => map.set(t.symbol.toUpperCase(), t));
-    return Array.from(map.values());
-  }, [customTickers]);
+    const list = Array.from(map.values());
+    return list.length > 0 ? list : [SEED_TICKERS[0]];
+  }, [customTickers, removedSeedSymbols]);
 
   const resolvedInitialSymbol = useMemo(() => {
     const candidate = initialShared?.symbol || initialPersisted.activeSymbol;
@@ -121,6 +131,11 @@ export function App() {
   const [isWakingEngine, setIsWakingEngine] = useState(false);
   const [rippleYearIndex, setRippleYearIndex] = useState<number | null>(null);
   const rippleTimerRef = useRef<number | null>(null);
+  const [undoToast, setUndoToast] = useState<{
+    ticker: TickerProfile;
+    wasActive: boolean;
+  } | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const [backendStatus, setBackendStatus] = useState<{
     online: boolean;
     latencyMs: number | null;
@@ -177,6 +192,7 @@ export function App() {
       learnMode,
       activeSymbol,
       customTickers,
+      removedSeedSymbols,
       assumptionsBySymbol,
       waccBySymbol,
       overridesBySymbol,
@@ -186,6 +202,7 @@ export function App() {
     learnMode,
     activeSymbol,
     customTickers,
+    removedSeedSymbols,
     assumptionsBySymbol,
     waccBySymbol,
     overridesBySymbol,
@@ -334,22 +351,92 @@ export function App() {
     setTheme('dark');
     setLearnMode(false);
     setCustomTickers([]);
+    setRemovedSeedSymbols([]);
     setAssumptionsBySymbol({});
     setWaccBySymbol({});
     setOverridesBySymbol({});
     setActiveSymbol(SEED_TICKERS[0].symbol);
+    setUndoToast(null);
     if (window.location.search) {
       window.history.replaceState({}, '', window.location.pathname);
     }
+  }, []);
+
+  const handleRemoveTicker = useCallback(
+    (target: TickerProfile) => {
+      if (allTickers.length <= 1) return;
+      const symUpper = target.symbol.toUpperCase();
+      const remaining = allTickers.filter(
+        (t) => t.symbol.toUpperCase() !== symUpper,
+      );
+      const wasActive = activeTicker.symbol.toUpperCase() === symUpper;
+
+      if (SEED_TICKERS.some((s) => s.symbol.toUpperCase() === symUpper)) {
+        setRemovedSeedSymbols((prev) =>
+          prev.includes(symUpper) ? prev : [...prev, symUpper],
+        );
+      }
+      setCustomTickers((prev) =>
+        prev.filter((t) => t.symbol.toUpperCase() !== symUpper),
+      );
+
+      if (wasActive && remaining.length > 0) {
+        setActiveSymbol(remaining[0].symbol);
+      }
+
+      setUndoToast({ ticker: target, wasActive });
+      if (undoTimerRef.current) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoToast(null);
+      }, 4000);
+    },
+    [allTickers, activeTicker.symbol],
+  );
+
+  const handleUndoRemove = useCallback(() => {
+    if (!undoToast) return;
+    const { ticker, wasActive } = undoToast;
+    const symUpper = ticker.symbol.toUpperCase();
+    const isSeed = SEED_TICKERS.some((s) => s.symbol.toUpperCase() === symUpper);
+
+    if (isSeed) {
+      setRemovedSeedSymbols((prev) =>
+        prev.filter((s) => s.toUpperCase() !== symUpper),
+      );
+    } else {
+      setCustomTickers((prev) => {
+        const filtered = prev.filter((t) => t.symbol.toUpperCase() !== symUpper);
+        return [ticker, ...filtered];
+      });
+    }
+
+    if (wasActive) {
+      setActiveSymbol(ticker.symbol);
+    }
+    if (undoTimerRef.current) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+    setUndoToast(null);
+  }, [undoToast]);
+
+  const handleRestoreSeedDefaults = useCallback(() => {
+    setRemovedSeedSymbols([]);
+    setUndoToast(null);
   }, []);
 
   const handleLookupLiveTicker = useCallback(async (symbol: string) => {
     const { ticker } = await fetchLiveTicker(symbol, {
       onColdStart: setIsWakingEngine,
     });
+    const symUpper = ticker.symbol.toUpperCase();
+    setRemovedSeedSymbols((prev) =>
+      prev.filter((s) => s.toUpperCase() !== symUpper),
+    );
     setCustomTickers((prev) => {
       const filtered = prev.filter(
-        (t) => t.symbol.toUpperCase() !== ticker.symbol.toUpperCase(),
+        (t) => t.symbol.toUpperCase() !== symUpper,
       );
       return [ticker, ...filtered];
     });
@@ -461,6 +548,7 @@ export function App() {
                   tickers={allTickers}
                   activeSymbol={activeTicker.symbol}
                   onSelectTicker={(sym) => setActiveSymbol(sym)}
+                  onRemoveTicker={handleRemoveTicker}
                   onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
                   onOpenSearch={() => setSearchOpen(true)}
                 />
@@ -583,9 +671,39 @@ export function App() {
         onClose={() => setSearchOpen(false)}
         tickers={allTickers}
         activeSymbol={activeTicker.symbol}
+        hasRemovedSeeds={removedSeedSymbols.length > 0}
+        onRestoreDefaults={handleRestoreSeedDefaults}
         onSelectExisting={(sym) => setActiveSymbol(sym)}
         onLookupLiveTicker={handleLookupLiveTicker}
       />
+
+      {/* Watchlist Undo Removal Floating Toast (4s) */}
+      <AnimatePresence>
+        {undoToast ? (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+            className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 shadow-2xl"
+          >
+            <span className="font-mono text-xs text-[var(--ink-secondary)]">
+              Removed{' '}
+              <strong className="text-[var(--ink-primary)]">
+                {undoToast.ticker.symbol}
+              </strong>
+            </span>
+            <button
+              type="button"
+              onClick={handleUndoRemove}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-solid-bg)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Undo</span>
+            </button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <FormulaPreviewModal
         open={formulaModalOpen}

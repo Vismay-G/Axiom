@@ -13,6 +13,7 @@ export interface PersistedState {
   learnMode: boolean;
   activeSymbol: string;
   customTickers: TickerProfile[];
+  removedSeedSymbols: string[];
   assumptionsBySymbol: Record<string, DcfAssumptions>;
   waccBySymbol: Record<string, WaccInputs>;
   overridesBySymbol: Record<string, ScheduleOverrides>;
@@ -23,6 +24,7 @@ const DEFAULT_PERSISTED: PersistedState = {
   learnMode: false,
   activeSymbol: 'RELIANCE.NS',
   customTickers: [],
+  removedSeedSymbols: [],
   assumptionsBySymbol: {},
   waccBySymbol: {},
   overridesBySymbol: {},
@@ -40,6 +42,9 @@ export function loadPersistedState(): PersistedState {
       learnMode: Boolean(parsed.learnMode),
       activeSymbol: parsed.activeSymbol || DEFAULT_PERSISTED.activeSymbol,
       customTickers: Array.isArray(parsed.customTickers) ? parsed.customTickers : [],
+      removedSeedSymbols: Array.isArray(parsed.removedSeedSymbols)
+        ? parsed.removedSeedSymbols
+        : [],
       assumptionsBySymbol: parsed.assumptionsBySymbol || {},
       waccBySymbol: parsed.waccBySymbol || {},
       overridesBySymbol: parsed.overridesBySymbol || {},

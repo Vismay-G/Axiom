@@ -1,4 +1,4 @@
-import { ArrowRight, Globe, Loader2, Search, X } from 'lucide-react';
+import { ArrowRight, Globe, Loader2, RotateCcw, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { searchTickers } from '../services/api';
@@ -9,6 +9,8 @@ interface SearchModalProps {
   onClose: () => void;
   tickers: TickerProfile[];
   activeSymbol: string;
+  hasRemovedSeeds?: boolean;
+  onRestoreDefaults?: () => void;
   onSelectExisting: (symbol: string) => void;
   onLookupLiveTicker: (symbol: string) => Promise<void>;
 }
@@ -18,6 +20,8 @@ export function SearchModal({
   onClose,
   tickers,
   activeSymbol,
+  hasRemovedSeeds = false,
+  onRestoreDefaults,
   onSelectExisting,
   onLookupLiveTicker,
 }: SearchModalProps) {
@@ -268,9 +272,21 @@ export function SearchModal({
               <div>
                 <div className="mb-2 flex items-center justify-between px-1">
                   <span className="micro-label">Tracked Watchlist</span>
-                  <span className="font-mono text-[10px] text-[var(--ink-muted)]">
-                    {filteredTracked.length} Saved
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {hasRemovedSeeds && onRestoreDefaults ? (
+                      <button
+                        type="button"
+                        onClick={onRestoreDefaults}
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                      >
+                        <RotateCcw className="h-2.5 w-2.5" />
+                        <span>Reset defaults</span>
+                      </button>
+                    ) : null}
+                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                      {filteredTracked.length} Saved
+                    </span>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">

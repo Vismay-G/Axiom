@@ -109,9 +109,9 @@ export function TopCommandBar({
           onClick={onToggleLearnMode}
           aria-pressed={learnMode}
           title={learnMode ? 'Disable Learn Mode' : 'Enable Beginner Learn Mode'}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
             learnMode
-              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
+              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
               : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
           }`}
         >
@@ -145,7 +145,7 @@ export function TopCommandBar({
                 title={item.label}
                 className={`relative flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
                   active
-                    ? 'text-[var(--accent-solid-ink)]'
+                    ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                 }`}
               >
@@ -195,9 +195,9 @@ export function TopCommandBar({
         <button
           type="button"
           onClick={onToggleCopilot}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
             copilotOpen
-              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
+              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
               : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
           }`}
         >

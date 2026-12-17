@@ -267,9 +267,9 @@ export function HeroTrajectoryChart({
                   key={h}
                   type="button"
                   onClick={() => onChangeHorizon(h)}
-                  className={`relative rounded-full px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
+                  className={`relative rounded-full px-2.5 py-1 font-mono text-[11px] font-bold transition-opacity ${
                     active
-                      ? 'text-[var(--accent-solid-ink)]'
+                      ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-95'
                       : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                   }`}
                 >

@@ -226,6 +226,7 @@ export type GlossaryTermKey =
   | 'Cost of Debt'
   | 'Residual Income'
   | 'ROE'
+  | 'Industry Model'
   | 'Valuation Football Field';
 
 export interface PlainEnglishBlock {

@@ -223,6 +223,22 @@ export const GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     getLiveContext: ({ assumptions, valuation }) =>
       `Target ROE: ${assumptions.roe.toFixed(1)}% vs Ke ${valuation.costOfEquity.toFixed(2)}% (Spread: ${(assumptions.roe - valuation.costOfEquity).toFixed(1)}%)`,
   },
+  'Industry Model': {
+    title: 'Industry Valuation Model Check',
+    definition:
+      'Standard operating companies use Corporate Cash Flow valuation (FCFF), banks and NBFCs use a Bank Equity Return model (Residual Income), and ETFs/Funds skip DCF.',
+    impact: 'neutral',
+    impactText: 'Auto-selected by sector',
+    getLiveContext: ({ ticker, valuation }) => {
+      const qt = (ticker.quoteType || '').toUpperCase();
+      if (qt === 'ETF' || qt === 'MUTUALFUND') {
+        return `Detected ${qt} (${ticker.symbol}) → ETF / Fund Guardrail active`;
+      }
+      return valuation.methodology === 'residual_income'
+        ? `Detected ${ticker.sector} → Bank Equity Model (Ke: ${valuation.costOfEquity.toFixed(2)}%)`
+        : `Detected ${ticker.sector} → Corporate Cash Flow (WACC: ${valuation.wacc.toFixed(2)}%)`;
+    },
+  },
   'Valuation Football Field': {
     title: 'Valuation Football Field',
     definition:

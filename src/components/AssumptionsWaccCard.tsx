@@ -177,7 +177,7 @@ export function AssumptionsWaccCard({
       </div>
 
       {/* Gliding Terminal Value Method Switcher */}
-      <div className="mb-3.5 flex items-center justify-between rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
+      <div className="mb-3.5 flex items-stretch justify-between rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
         {(
           [
             {
@@ -206,10 +206,10 @@ export function AssumptionsWaccCard({
               key={opt.id}
               type="button"
               onClick={() => onChangeAssumptions({ terminalMethod: opt.id })}
-              className={`relative flex-1 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`relative flex flex-1 items-center justify-center rounded-full px-2.5 py-1.5 text-center text-[11.5px] leading-tight transition-opacity ${
                 active
-                  ? 'font-bold text-[var(--accent-solid-ink)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  ? 'font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-95'
+                  : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {active ? (
@@ -219,7 +219,9 @@ export function AssumptionsWaccCard({
                   className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
                 />
               ) : null}
-              <span className="relative z-10">{opt.node}</span>
+              <span className="relative z-10 flex items-center justify-center">
+                {opt.node}
+              </span>
             </button>
           );
         })}
