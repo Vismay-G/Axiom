@@ -1,4 +1,4 @@
-# AXIOM — Equity Valuation Terminal
+# AXIOM — Multi-Asset Valuation & Market Terminal
 
 > **Live Terminal:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app)
 
@@ -7,25 +7,28 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Hosted_on-Vercel-111113?style=flat-square&logo=vercel&logoColor=white)
 
-**AXIOM** is a full-stack equity valuation terminal supporting global markets (NASDAQ, NYSE, LSE, TSE) and Indian equities (NSE `.NS`, BSE `.BO`). It pairs zero-lag client-side DCF and Residual Income modeling with live market data, automated accounting guardrails, and formula-driven `.xlsx` exports.
+**AXIOM** is a full-stack multi-asset valuation and market intelligence terminal supporting Indian Equities (`NSE .NS`, `BSE .BO`), Global Equities (`NASDAQ`, `NYSE`, `LSE`, `TSE`), Mutual Funds & ETFs (`AMFI` + `MFapi.in`), Crypto & Tokens, and Live Financial News. It pairs zero-lag client-side valuation and projection engines with real-time market data, automated accounting guardrails, and formula-driven `.xlsx` exports.
 
 ---
 
 ## Interface Preview
 
-| Dark Mode (Default) | Light Mode |
+| Light Mode (Default) | Dark Mode |
 | :---: | :---: |
-| ![AXIOM Dark Mode](docs/preview-dark.png) | ![AXIOM Light Mode](docs/preview-light.png) |
+| ![AXIOM Light Mode](docs/preview-light.png) | ![AXIOM Dark Mode](docs/preview-dark.png) |
+
+### Live Financial News & Market Pulse
+
+![AXIOM Live Financial News & Market Pulse](docs/preview-news.png)
 
 ---
 
 ## Key Capabilities
 
-- **Zero-Lag Interactive Valuation:** Fetches historical financials once per ticker and runs all 5Y/10Y projections, bottom-up WACC updates, EV-to-Equity bridges, and 5×5 sensitivity matrices client-side in TypeScript.
-- **Bank & NBFC Accounting Guardrail:** Automatically detects `Financial Services` institutions (e.g., `HDFCBANK.NS`) where standard Free Cash Flow to Firm breaks down, switching to a **Residual Income (Excess Return)** model.
-- **Inline-Editable Schedules:** Override any projected Revenue, EBIT, D&A, CapEx, or ΔNWC cell directly in the forecast table, with automatic handling and flagging (`Est.`) for patchy NSE/BSE statement line items.
-- **Live Formula Excel Export (`.xlsx`):** Generates a formatted three-sheet workbook (`Assumptions`, `DCF_Model`, `Sensitivity_Matrix`) powered by live Excel formulas (`=NPV(...)`, `=SUM(...)`, cross-sheet cell references) rather than hardcoded values.
-- **Zero-Friction Sharing:** Persists workspace state in `localStorage` and encodes active tickers and assumptions into shareable URL links (`?t=RELIANCE.NS&g=...`).
+- **Multi-Asset Workspaces:** Seamless single-line switching between **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (with interactive Step-Up SIP & Lump-Sum wealth compounding calculator and 5×5 maturity matrix), and **Crypto** (Market Cap, FDV, supply dilution, and ATH drawdown scenario calculator) with isolated watchlists and state.
+- **Zero-Lag DCF & Residual Income Engine:** Client-side 5Y/10Y projections, bottom-up WACC modeling with live Sovereign 10Y yields, automatic Bank & NBFC accounting guardrails (`Residual Income` / Excess Return), inline-editable schedule overrides, interactive 5×5 sensitivity matrices, and formula-driven three-sheet `.xlsx` exports.
+- **Editorial Live Financial News & Market Pulse:** 68%/32% zero-thumbnail news wire with 6px color-coded semantic borders, persistent custom tag pinning (`localStorage`), clickable ticker chips, and market-wide **Top Gainers** / **Top Losers** dynamically synced to active regional and asset-class filters (`India / NSE`, `Global Markets`, `Crypto`, `All Stories`).
+- **Institutional Terminal UX:** Universal `"Search markets..."` command bar (`Alt+A` / `⌘K` / `/`) searching across all four asset classes, **`Pro`** Mode (default) / **Learner Mode** toggle with plain-English tooltips (zero text underlines), split-zone watchlists (click ticker to switch, click sparkline or price to expand interactive price history charts), and elevated Light Mode (default) + Discord-inspired neutral charcoal Dark Mode (`#141416` / `#1D1D21`) with circular View Transitions animation.
 
 ---
 
@@ -33,11 +36,15 @@
 
 | Layer | Stack / Endpoint | Responsibility |
 | :--- | :--- | :--- |
-| **Frontend** (`src/`) | React 19, TypeScript, Vite, Tailwind v4, Motion, NumberFlow | Multi-column bento terminal, adaptive Dark/Light themes, interactive SVG charts, URL state sync, and 5 offline seed equities |
-| `GET /api/search?q=` | Vercel Function (`yahoo-finance2`) | Live autocomplete across NSE, BSE, and global exchanges |
+| **Frontend** (`src/`) | React 19, TypeScript, Vite, Tailwind v4, Motion, NumberFlow | Four isolated asset workspaces, adaptive Light/Dark themes, interactive SVG trajectory & price charts, URL state sync, and offline seed datasets |
+| `GET /api/search?q=&scope=` | Vercel Function (`yahoo-finance2`) | Cross-market and workspace-scoped autocomplete across NSE, BSE, global exchanges, funds, and crypto |
 | `GET /api/ticker/[symbol]` | Vercel Function (`yahoo-finance2`) | Live quote, beta, capital structure, and 4–5Y `fundamentalsTimeSeries` with FX normalization & HTTP caching |
 | `GET /api/chart/[symbol]` | Vercel Function (`yahoo-finance2`) | Historical OHLCV candles (`1D` to `MAX`) for the interactive Price History modal |
-| `POST /api/export-xlsx` | Vercel Function (`exceljs`) | Streams a styled, formula-driven `.xlsx` valuation model |
+| `GET /api/mf` | Vercel Function (`api.mfapi.in` + `yahoo-finance2`) | Indian AMFI Mutual Fund search, Direct/Regular NAV history, 1Y/3Y/5Y CAGRs, and global fund/ETF quotes |
+| `GET /api/crypto/[symbol]` | Vercel Function (`yahoo-finance2`) | Crypto spot price, Market Cap, FDV, circulating/max supply, 24h volume, ATH drawdown, and sparkline |
+| `GET /api/news` | Vercel Function (`yahoo-finance2` + RSS) | Real-time financial headlines across India, Global, Crypto, and asset-specific contextual feeds |
+| `GET /api/movers` | Vercel Function (`yahoo-finance2`) | Category-synced market-wide Top Gainers & Losers (Yahoo screeners, Nifty 50/Next 50 basket, top-22 crypto universe) + watchlist quotes |
+| `POST /api/export-xlsx` | Vercel Function (`exceljs`) | Streams a styled, formula-driven `.xlsx` valuation workbook |
 | `GET /api/health` | Vercel Function | Lightweight runtime health check |
 
 ---
@@ -78,11 +85,11 @@ $$\text{Intrinsic Equity Value} = \text{Current Book Value} + \sum_{t=1}^{n} \fr
 git clone https://github.com/vismayxy-oss/axiom.git
 cd axiom
 npm install
-npx vercel dev
+npm run dev
 ```
 
 ---
 
 ## Disclaimer
 
-Market prices and financial statements are sourced from public Yahoo Finance endpoints for educational and analytical purposes only. Nothing in this application constitutes investment advice.
+Market prices, mutual fund NAVs, crypto metrics, news feeds, and financial statements are sourced from public Yahoo Finance, AMFI (`api.mfapi.in`), and RSS endpoints for educational and analytical purposes only. Nothing in this application constitutes investment advice.

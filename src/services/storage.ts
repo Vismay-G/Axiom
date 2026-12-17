@@ -1,16 +1,30 @@
 import type {
+  AssetWorkspace,
+  CryptoAssumptions,
+  CryptoProfile,
   DcfAssumptions,
+  MutualFundProfile,
   ScheduleOverrides,
+  SipAssumptions,
   ThemeMode,
   TickerProfile,
   WaccInputs,
 } from '../types/valuation';
 
-const STORAGE_KEY = 'axiom_dcf_terminal_v1';
+const GLOBAL_PREFS_KEY = 'axiom_dcf_terminal_v1';
+export const WATCHLIST_IN_KEY = 'axiom_watchlist_in';
+export const WATCHLIST_GLOBAL_KEY = 'axiom_watchlist_global';
+export const WATCHLIST_MF_KEY = 'axiom_watchlist_mf';
+export const WATCHLIST_CRYPTO_KEY = 'axiom_watchlist_crypto';
 
-export interface PersistedState {
+export interface GlobalPrefsState {
   theme: ThemeMode;
+  isProMode: boolean;
   learnMode: boolean;
+  activeWorkspace: AssetWorkspace;
+}
+
+export interface EquityWorkspaceState {
   activeSymbol: string;
   customTickers: TickerProfile[];
   removedSeedSymbols: string[];
@@ -19,28 +33,87 @@ export interface PersistedState {
   overridesBySymbol: Record<string, ScheduleOverrides>;
 }
 
-const DEFAULT_PERSISTED: PersistedState = {
+export interface MutualFundWorkspaceState {
+  activeId: string;
+  customFunds: MutualFundProfile[];
+  removedSeedIds: string[];
+  sipById: Record<string, SipAssumptions>;
+}
+
+export interface CryptoWorkspaceState {
+  activeSymbol: string;
+  customTokens: CryptoProfile[];
+  removedSeedSymbols: string[];
+  assumptionsBySymbol: Record<string, CryptoAssumptions>;
+}
+
+const VALID_WORKSPACES: ReadonlySet<AssetWorkspace> = new Set([
+  'indian_stocks',
+  'global_stocks',
+  'mutual_funds',
+  'crypto',
+]);
+
+const DEFAULT_PREFS: GlobalPrefsState = {
   theme: 'light',
+  isProMode: true,
   learnMode: false,
-  activeSymbol: 'RELIANCE.NS',
-  customTickers: [],
-  removedSeedSymbols: [],
-  assumptionsBySymbol: {},
-  waccBySymbol: {},
-  overridesBySymbol: {},
+  activeWorkspace: 'indian_stocks',
 };
 
-export function loadPersistedState(): PersistedState {
+export function loadGlobalPrefs(): GlobalPrefsState {
   try {
     const raw =
-      localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(GLOBAL_PREFS_KEY) ??
       localStorage.getItem('aether_dcf_terminal_v1');
-    if (!raw) return { ...DEFAULT_PERSISTED };
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    if (!raw) return { ...DEFAULT_PREFS };
+    const parsed = JSON.parse(raw) as Partial<GlobalPrefsState>;
+    const isProMode =
+      typeof parsed.isProMode === 'boolean'
+        ? parsed.isProMode
+        : typeof parsed.learnMode === 'boolean'
+          ? !parsed.learnMode
+          : true;
     return {
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
-      learnMode: Boolean(parsed.learnMode),
-      activeSymbol: parsed.activeSymbol || DEFAULT_PERSISTED.activeSymbol,
+      isProMode,
+      learnMode: !isProMode,
+      activeWorkspace:
+        parsed.activeWorkspace && VALID_WORKSPACES.has(parsed.activeWorkspace)
+          ? parsed.activeWorkspace
+          : 'indian_stocks',
+    };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+export function saveGlobalPrefs(prefs: GlobalPrefsState): void {
+  try {
+    localStorage.setItem(GLOBAL_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore quota errors gracefully
+  }
+}
+
+export function loadEquityWorkspace(
+  storageKey: string,
+  defaultSymbol: string,
+): EquityWorkspaceState {
+  const fallback: EquityWorkspaceState = {
+    activeSymbol: defaultSymbol,
+    customTickers: [],
+    removedSeedSymbols: [],
+    assumptionsBySymbol: {},
+    waccBySymbol: {},
+    overridesBySymbol: {},
+  };
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<EquityWorkspaceState>;
+    return {
+      activeSymbol: parsed.activeSymbol || defaultSymbol,
       customTickers: Array.isArray(parsed.customTickers) ? parsed.customTickers : [],
       removedSeedSymbols: Array.isArray(parsed.removedSeedSymbols)
         ? parsed.removedSeedSymbols
@@ -50,22 +123,97 @@ export function loadPersistedState(): PersistedState {
       overridesBySymbol: parsed.overridesBySymbol || {},
     };
   } catch {
-    return { ...DEFAULT_PERSISTED };
+    return fallback;
   }
 }
 
-export function savePersistedState(state: PersistedState): void {
+export function saveEquityWorkspace(
+  storageKey: string,
+  state: EquityWorkspaceState,
+): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(storageKey, JSON.stringify(state));
   } catch {
-    // Ignore quota errors gracefully
+    // Ignore quota errors
+  }
+}
+
+export function loadMutualFundWorkspace(
+  defaultId: string,
+): MutualFundWorkspaceState {
+  const fallback: MutualFundWorkspaceState = {
+    activeId: defaultId,
+    customFunds: [],
+    removedSeedIds: [],
+    sipById: {},
+  };
+  try {
+    const raw = localStorage.getItem(WATCHLIST_MF_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<MutualFundWorkspaceState>;
+    return {
+      activeId: parsed.activeId || defaultId,
+      customFunds: Array.isArray(parsed.customFunds) ? parsed.customFunds : [],
+      removedSeedIds: Array.isArray(parsed.removedSeedIds)
+        ? parsed.removedSeedIds
+        : [],
+      sipById: parsed.sipById || {},
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveMutualFundWorkspace(state: MutualFundWorkspaceState): void {
+  try {
+    localStorage.setItem(WATCHLIST_MF_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function loadCryptoWorkspace(
+  defaultSymbol: string,
+): CryptoWorkspaceState {
+  const fallback: CryptoWorkspaceState = {
+    activeSymbol: defaultSymbol,
+    customTokens: [],
+    removedSeedSymbols: [],
+    assumptionsBySymbol: {},
+  };
+  try {
+    const raw = localStorage.getItem(WATCHLIST_CRYPTO_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<CryptoWorkspaceState>;
+    return {
+      activeSymbol: parsed.activeSymbol || defaultSymbol,
+      customTokens: Array.isArray(parsed.customTokens) ? parsed.customTokens : [],
+      removedSeedSymbols: Array.isArray(parsed.removedSeedSymbols)
+        ? parsed.removedSeedSymbols
+        : [],
+      assumptionsBySymbol: parsed.assumptionsBySymbol || {},
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveCryptoWorkspace(state: CryptoWorkspaceState): void {
+  try {
+    localStorage.setItem(WATCHLIST_CRYPTO_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore quota errors
   }
 }
 
 export function clearPersistedState(): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(GLOBAL_PREFS_KEY);
     localStorage.removeItem('aether_dcf_terminal_v1');
+    localStorage.removeItem(WATCHLIST_IN_KEY);
+    localStorage.removeItem(WATCHLIST_GLOBAL_KEY);
+    localStorage.removeItem(WATCHLIST_MF_KEY);
+    localStorage.removeItem(WATCHLIST_CRYPTO_KEY);
   } catch {
     // Ignore
   }

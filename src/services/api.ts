@@ -1,7 +1,15 @@
+import { getSeedCrypto, SEED_CRYPTO_TOKENS } from '../data/seedCrypto';
+import { getSeedMutualFund, SEED_MUTUAL_FUNDS } from '../data/seedMutualFunds';
 import { getSeedTicker, SEED_TICKERS } from '../data/seedTickers';
 import type {
   ChartRange,
+  CryptoProfile,
   DcfAssumptions,
+  MoversResponse,
+  MutualFundProfile,
+  MutualFundSearchItem,
+  NewsCategory,
+  NewsItem,
   PriceChartResponse,
   ScheduleOverrides,
   SearchQuote,
@@ -38,16 +46,19 @@ async function fetchWithColdStart(
   }
 }
 
+export type SearchScope = 'in' | 'global' | 'mf' | 'crypto' | 'all';
+
 export async function searchTickers(
   query: string,
-  options?: ApiRequestOptions,
+  options?: ApiRequestOptions & { scope?: SearchScope },
 ): Promise<SearchQuote[]> {
   const clean = query.trim();
   if (!clean) return [];
+  const scope = options?.scope || 'all';
 
   try {
     const res = await fetchWithColdStart(
-      `/api/search?q=${encodeURIComponent(clean)}`,
+      `/api/search?q=${encodeURIComponent(clean)}&scope=${encodeURIComponent(scope)}`,
       { method: 'GET', headers: { Accept: 'application/json' } },
       options,
     );
@@ -66,11 +77,29 @@ export async function searchTickers(
   }
 
   const upper = clean.toUpperCase();
-  return SEED_TICKERS.filter(
-    (t) =>
+  if (scope === 'crypto') {
+    return SEED_CRYPTO_TOKENS.filter(
+      (t) =>
+        t.symbol.toUpperCase().includes(upper) ||
+        t.name.toUpperCase().includes(upper),
+    ).map((t) => ({
+      symbol: t.symbol,
+      name: t.name,
+      exchange: 'CRYPTO',
+      quoteType: 'CRYPTOCURRENCY',
+    }));
+  }
+
+  return SEED_TICKERS.filter((t) => {
+    const matches =
       t.symbol.toUpperCase().includes(upper) ||
-      t.name.toUpperCase().includes(upper),
-  ).map((t) => ({
+      t.name.toUpperCase().includes(upper);
+    if (!matches) return false;
+    const isIn = t.symbol.endsWith('.NS') || t.symbol.endsWith('.BO');
+    if (scope === 'in') return isIn;
+    if (scope === 'global') return !isIn;
+    return true;
+  }).map((t) => ({
     symbol: t.symbol,
     name: t.name,
     exchange: t.exchange,
@@ -218,7 +247,202 @@ export async function fetchPriceChart(
     };
   }
 
+  const seedCrypto = getSeedCrypto(clean);
+  if (seedCrypto) {
+    const base = seedCrypto.spotPrice;
+    const pts = Math.max(seedCrypto.sparkline.length, 16);
+    const spark =
+      seedCrypto.sparkline.length >= 2
+        ? seedCrypto.sparkline
+        : Array.from({ length: pts }, (_, i) => base * (0.95 + (i / (pts - 1)) * 0.05));
+    const quotes = spark.map((price, i) => {
+      const close = Number(price.toFixed(price < 1 ? 4 : 2));
+      const d = new Date(Date.now() - (spark.length - 1 - i) * 86_400_000 * 7);
+      return {
+        date: d.toISOString(),
+        open: Number((close * 0.992).toFixed(price < 1 ? 4 : 2)),
+        high: Number((close * 1.018).toFixed(price < 1 ? 4 : 2)),
+        low: Number((close * 0.982).toFixed(price < 1 ? 4 : 2)),
+        close,
+        volume: seedCrypto.volume24h || 1_000_000,
+      };
+    });
+    quotes[quotes.length - 1].close = base;
+    return {
+      meta: {
+        symbol: seedCrypto.symbol,
+        currency: seedCrypto.currency,
+        currencySymbol: seedCrypto.currencySymbol,
+        regularMarketPrice: base,
+        previousClose: quotes[0].close,
+        dayHigh: base * 1.02,
+        dayLow: base * 0.98,
+        fiftyTwoWeekHigh: seedCrypto.week52High,
+        fiftyTwoWeekLow: seedCrypto.week52Low,
+      },
+      quotes,
+    };
+  }
+
   throw new Error(`Unable to load price chart for ${clean}.`);
+}
+
+export async function searchMutualFunds(
+  query: string,
+  options?: ApiRequestOptions,
+): Promise<MutualFundSearchItem[]> {
+  const clean = query.trim();
+  if (!clean) return [];
+
+  try {
+    const res = await fetchWithColdStart(
+      `/api/mf?q=${encodeURIComponent(clean)}`,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      options,
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { items?: MutualFundSearchItem[] };
+      if (Array.isArray(data?.items)) {
+        return data.items;
+      }
+    }
+  } catch {
+    // Offline fallback below
+  }
+
+  const upper = clean.toUpperCase();
+  return SEED_MUTUAL_FUNDS.filter(
+    (f) =>
+      f.name.toUpperCase().includes(upper) ||
+      f.symbol.toUpperCase().includes(upper) ||
+      f.amc.toUpperCase().includes(upper),
+  ).map((f) => ({
+    id: f.id,
+    source: f.source,
+    schemeCode: f.schemeCode,
+    symbol: f.symbol,
+    name: f.name,
+    sublabel: `${f.amc} · ${f.plan}`,
+    plan: f.plan,
+  }));
+}
+
+export async function fetchMutualFundDetail(
+  idOrSymbol: string,
+  options?: ApiRequestOptions,
+): Promise<MutualFundProfile> {
+  const clean = idOrSymbol.trim();
+  const upper = clean.toUpperCase();
+  const param = upper.startsWith('AMFI:')
+    ? `code=${encodeURIComponent(clean.slice(5))}`
+    : /^\d{4,10}$/.test(clean)
+      ? `code=${encodeURIComponent(clean)}`
+      : `symbol=${encodeURIComponent(upper)}`;
+
+  try {
+    const res = await fetchWithColdStart(
+      `/api/mf?${param}`,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      options,
+    );
+    if (res.ok) {
+      const data = (await res.json()) as MutualFundProfile;
+      if (data && data.id) {
+        return data;
+      }
+    }
+  } catch {
+    // Seed fallback below
+  }
+
+  const seed = getSeedMutualFund(clean) || getSeedMutualFund(`AMFI:${clean}`);
+  if (seed) return seed;
+
+  throw new Error(
+    `Unable to load mutual fund data for "${clean}". Try an AMFI scheme name or ticker like SPY, VFIAX, or NIFTYBEES.NS.`,
+  );
+}
+
+export async function fetchLiveCrypto(
+  symbol: string,
+  options?: ApiRequestOptions,
+): Promise<CryptoProfile> {
+  const clean = symbol.trim().toUpperCase();
+  const normalized = clean.includes('-') ? clean : `${clean}-USD`;
+
+  try {
+    const res = await fetchWithColdStart(
+      `/api/crypto/${encodeURIComponent(normalized)}`,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      options,
+    );
+    if (res.ok) {
+      const data = (await res.json()) as CryptoProfile;
+      if (data && data.symbol) {
+        return data;
+      }
+    }
+  } catch {
+    // Seed fallback below
+  }
+
+  const seed = getSeedCrypto(normalized) || getSeedCrypto(clean);
+  if (seed) return seed;
+
+  throw new Error(
+    `Unable to load crypto metrics for "${normalized}". Try pairs like BTC-USD, ETH-USD, SOL-USD, or ADA-USD.`,
+  );
+}
+
+export async function fetchFinancialNews(
+  params: {
+    category?: NewsCategory;
+    symbol?: string;
+    q?: string;
+    refresh?: boolean;
+  },
+  options?: ApiRequestOptions,
+): Promise<{ items: NewsItem[]; fetchedAt: string }> {
+  const qs = new URLSearchParams();
+  if (params.category) qs.set('category', params.category);
+  if (params.symbol) qs.set('symbol', params.symbol);
+  if (params.q) qs.set('q', params.q);
+  if (params.refresh) qs.set('refresh', '1');
+
+  const res = await fetchWithColdStart(
+    `/api/news?${qs.toString()}`,
+    { method: 'GET', headers: { Accept: 'application/json' } },
+    options,
+  );
+  if (!res.ok) {
+    throw new Error('Unable to fetch live market news right now.');
+  }
+  const data = (await res.json()) as { items?: NewsItem[]; fetchedAt?: string };
+  return {
+    items: Array.isArray(data?.items) ? data.items : [],
+    fetchedAt: data?.fetchedAt || new Date().toISOString(),
+  };
+}
+
+export async function fetchMarketMovers(
+  symbols: string[] = [],
+  refresh = false,
+  category = 'all',
+): Promise<MoversResponse> {
+  const qs = new URLSearchParams();
+  if (category) qs.set('category', category);
+  if (symbols.length > 0) qs.set('symbols', symbols.join(','));
+  if (refresh) qs.set('refresh', '1');
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+
+  const res = await fetch(`/api/movers${suffix}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error('Unable to fetch live market movers.');
+  }
+  return (await res.json()) as MoversResponse;
 }
 
 export async function checkBackendHealth(): Promise<{

@@ -93,12 +93,12 @@ export function TermLabel({
             e.stopPropagation();
           },
         })}
-        className={`inline-flex items-center text-inherit transition-opacity ${
-          hoverOnly ? 'cursor-pointer' : 'cursor-help'
-        } ${
-          learnMode
-            ? 'underline decoration-dotted underline-offset-4 decoration-current/55 hover:decoration-current'
-            : ''
+        className={`inline-flex items-center text-inherit no-underline decoration-transparent ${
+          hoverOnly
+            ? 'cursor-pointer'
+            : learnMode
+              ? 'cursor-help rounded px-1 -mx-1 transition-colors hover:bg-black/5 [[data-theme=dark]_&]:hover:bg-white/10'
+              : 'cursor-help transition-opacity'
         } ${className}`}
       >
         {children ?? term}

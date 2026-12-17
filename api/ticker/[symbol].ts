@@ -1,7 +1,7 @@
 import YahooFinance from 'yahoo-finance2';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
-const TICKER_REGEX = /^[A-Z0-9.\-]{1,12}$/;
+const TICKER_REGEX = /^[A-Z0-9.\-]{1,18}$/;
 
 const SPOT_TTL_MS = 15 * 60 * 1000;
 const FUNDAMENTALS_TTL_MS = 24 * 60 * 60 * 1000;

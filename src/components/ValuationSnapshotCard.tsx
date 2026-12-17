@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { formatCompactScale } from '../engine/valuation';
 import type { TickerProfile, ValuationResult } from '../types/valuation';
@@ -8,12 +9,14 @@ interface ValuationSnapshotCardProps {
   ticker: TickerProfile;
   valuation: ValuationResult;
   rippleActive?: boolean;
+  onOpenPriceChart?: (ticker: TickerProfile) => void;
 }
 
 export function ValuationSnapshotCard({
   ticker,
   valuation,
   rippleActive = false,
+  onOpenPriceChart,
 }: ValuationSnapshotCardProps) {
   const sym = ticker.currencySymbol;
   const unit = ticker.unitLabel;
@@ -87,16 +90,40 @@ export function ValuationSnapshotCard({
           </div>
         </div>
 
-        <div className="shrink-0 text-right">
-          <div className="micro-label">Current Spot</div>
-          <div className="mt-1 font-mono text-base font-semibold text-[var(--ink-secondary)]">
-            {sym}
-            {ticker.spotPrice.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+        {onOpenPriceChart ? (
+          <button
+            type="button"
+            onClick={() => onOpenPriceChart(ticker)}
+            title={`Expand ${ticker.symbol} price history chart`}
+            className="group shrink-0 cursor-pointer rounded-xl border border-transparent px-2.5 py-1.5 text-right transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+          >
+            <div className="micro-label flex items-center justify-end gap-1">
+              <span>Current Spot</span>
+              <ArrowUpRight
+                className="h-3 w-3 text-[var(--ink-muted)] opacity-55 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink-primary)] group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-0.5 font-mono text-base font-semibold text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]">
+              {sym}
+              {ticker.spotPrice.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </div>
+          </button>
+        ) : (
+          <div className="shrink-0 text-right">
+            <div className="micro-label">Current Spot</div>
+            <div className="mt-1 font-mono text-base font-semibold text-[var(--ink-secondary)]">
+              {sym}
+              {ticker.spotPrice.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </motion.div>
 
       {/* Secondary KPI Pills */}

@@ -1,4 +1,4 @@
-import { Loader2, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { ArrowUpRight, Loader2, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { isEtfOrFund } from '../engine/valuation';
@@ -13,6 +13,7 @@ interface PriceHistoryModalProps {
   ticker: TickerProfile | null;
   fairValuePerShare: number | null;
   onClose: () => void;
+  onOpenAsset?: (symbol: string) => void;
 }
 
 const RANGES: ChartRange[] = ['1D', '1W', '1M', '6M', '1Y', '5Y', 'MAX'];
@@ -21,6 +22,7 @@ export function PriceHistoryModal({
   ticker,
   fairValuePerShare,
   onClose,
+  onOpenAsset,
 }: PriceHistoryModalProps) {
   const [range, setRange] = useState<ChartRange>('1Y');
   const [chartData, setChartData] = useState<PriceChartResponse | null>(null);
@@ -197,6 +199,20 @@ export function PriceHistoryModal({
                     <span className="rounded-full bg-[var(--accent-solid-bg)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-solid-ink)]">
                       ETF / FUND
                     </span>
+                  ) : null}
+                  {onOpenAsset ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sym = ticker.symbol;
+                        onClose();
+                        onOpenAsset(sym);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-solid-bg)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-solid-ink)] transition-opacity hover:opacity-90"
+                    >
+                      <span>Open Model</span>
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
                   ) : null}
                 </div>
                 <p className="mt-0.5 text-sm text-[var(--ink-secondary)]">

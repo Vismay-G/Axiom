@@ -6,22 +6,24 @@
     --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Obsidian Dark Mode Palette (Final — Preserved) */
-    --bg-canvas: #050505;
-    --bg-panel: #0c0c0f;
-    --bg-surface: #121214;
-    --bg-surface-2: #161619;
-    --bg-hover: #1a1a1d;
-    --border-hairline: #27272a;
-    --border-strong: #3f3f46;
+    /* Discord-Inspired Neutral Charcoal Dark Mode Palette (Zero Blue) */
+    --bg-canvas: #141416;
+    --bg-header: #18181b;
+    --bg-panel: #1d1d21;
+    --bg-surface: #25252a;
+    --bg-surface-2: #2a2a30;
+    --bg-hover: #2c2c32;
+    --border-divider: #27272a;
+    --border-hairline: #2a2a30;
+    --border-strong: #323238;
 
-    --ink-primary: #fafafa;
-    --ink-secondary: #d4d4d8;
+    --ink-primary: #f4f4f5;
+    --ink-secondary: #a1a1aa;
     --ink-muted: #a1a1aa;
 
     --accent-solid-bg: #ffffff;
-    --accent-solid-ink: #000000;
-    --grid-line: #1f1f23;
+    --accent-solid-ink: #111113;
+    --grid-line: #2a2a30;
 
     --pos-color: #22c55e;
     --pos-ink: #86efac;
@@ -36,15 +38,15 @@
     --chart-fcff: #10b981;
     --chart-fcff-area: rgba(16, 185, 129, 0.18);
     --chart-pv: #a1a1aa;
-    --chart-cumpv: #52525b;
+    --chart-cumpv: #71717a;
 
     --card-shadow: none;
-    --scrollbar-track: #050505;
-    --scrollbar-thumb: #2e2e32;
-    --slider-track: #1a1a1d;
+    --scrollbar-track: #141416;
+    --scrollbar-thumb: #323238;
+    --slider-track: #25252a;
     --slider-fill: #ffffff;
     --slider-thumb-bg: #ffffff;
-    --slider-thumb-border: #050505;
+    --slider-thumb-border: #141416;
     --slider-halo: rgba(255, 255, 255, 0.22);
   }
 
@@ -56,10 +58,12 @@
 
     /* Crisp Elevated Light Mode (Zero Blue) */
     --bg-canvas: #f2f4f7;
+    --bg-header: #ffffff;
     --bg-panel: #ffffff;
     --bg-surface: #f8fafc;
     --bg-surface-2: #f1f5f9;
     --bg-hover: #f1f5f9;
+    --border-divider: #e4e7ec;
     --border-hairline: #e4e7ec;
     --border-strong: #cbd5e1;
 
@@ -110,7 +114,23 @@
     color: var(--ink-primary);
     font-family: var(--font-sans);
     overflow-x: hidden;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
+}
+
+/* Circular View Transitions API Ripple Reveal */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 .font-sans {

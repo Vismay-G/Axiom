@@ -1,7 +1,9 @@
 import YahooFinance from 'yahoo-finance2';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
-const TICKER_REGEX = /^[A-Z0-9.\-]{1,12}$/;
+const TICKER_REGEX = /^[A-Z0-9.\-]{1,18}$/;
+
+type SearchScope = 'in' | 'global' | 'mf' | 'crypto' | 'all';
 
 interface CachedEntry {
   expiresAt: number;
@@ -36,6 +38,11 @@ function mapExchange(raw: string, symbol: string): string {
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().slice(0, 64);
+  const rawScope = (url.searchParams.get('scope') || 'all').toLowerCase();
+  const scope: SearchScope =
+    rawScope === 'in' || rawScope === 'global' || rawScope === 'mf' || rawScope === 'crypto'
+      ? rawScope
+      : 'all';
 
   if (!q) {
     return new Response(JSON.stringify({ quotes: [] }), {
@@ -47,7 +54,7 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
-  const cacheKey = q.toLowerCase();
+  const cacheKey = `${scope}:${q.toLowerCase()}`;
   const cached = searchCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return new Response(JSON.stringify({ quotes: cached.quotes }), {
@@ -60,7 +67,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   try {
-    const res = await yf.search(q, { quotesCount: 10, newsCount: 0 });
+    const res = await yf.search(q, { quotesCount: 15, newsCount: 0 });
     const rawQuotes = (Array.isArray(res?.quotes) ? res.quotes : []) as unknown as Array<
       Record<string, unknown>
     >;
@@ -74,11 +81,33 @@ export async function GET(request: Request): Promise<Response> {
         const exchange = mapExchange(String(item.exchange || ''), symbol);
         return { symbol, name, exchange, quoteType };
       })
-      .filter(
-        (item) =>
-          TICKER_REGEX.test(item.symbol) &&
-          (item.quoteType === 'EQUITY' || item.quoteType === 'ETF'),
-      )
+      .filter((item) => {
+        if (!TICKER_REGEX.test(item.symbol)) return false;
+        const isIndian = item.symbol.endsWith('.NS') || item.symbol.endsWith('.BO');
+        if (scope === 'in') {
+          return isIndian && (item.quoteType === 'EQUITY' || item.quoteType === 'ETF');
+        }
+        if (scope === 'global') {
+          return !isIndian && (item.quoteType === 'EQUITY' || item.quoteType === 'ETF');
+        }
+        if (scope === 'mf') {
+          return (
+            item.quoteType === 'ETF' ||
+            item.quoteType === 'MUTUALFUND' ||
+            item.symbol.includes('BEES.NS') ||
+            item.symbol.includes('ETF')
+          );
+        }
+        if (scope === 'crypto') {
+          return item.quoteType === 'CRYPTOCURRENCY' || item.symbol.endsWith('-USD');
+        }
+        return (
+          item.quoteType === 'EQUITY' ||
+          item.quoteType === 'ETF' ||
+          item.quoteType === 'MUTUALFUND' ||
+          item.quoteType === 'CRYPTOCURRENCY'
+        );
+      })
       .slice(0, 10);
 
     if (quotes.length > 0) {

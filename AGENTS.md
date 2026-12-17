@@ -25,8 +25,13 @@ For every release pushed to GitHub and deployed to production:
    ```
 ## Design & Theme Guardrails (Strict)
 
-- **Light Mode Default:** Light Mode is the default theme for new sessions (with Dark Mode's obsidian palette still locked untouched when toggled).
-- **Dark Mode is Locked:** Never alter Dark Mode's obsidian surface colors, borders, or contrast palette. Only apply typography, layout, or motion improvements unless explicitly requested.
+- **Light Mode Default:** Light Mode is the default theme for new sessions (with Dark Mode's neutral charcoal palette available when toggled).
+- **Dark Mode Palette (Discord-Inspired Neutral Charcoal, Zero Blue):**
+  - App Canvas Background: `#141416`
+  - Top Header & Left Icon Rail: `#18181B` with `#27272A` dividers
+  - Primary Cards & Panels: `#1D1D21` with `#2A2A30` borders
+  - Elevated Sub-Cards, Inputs & Hover Rows: `#25252A` with `#323238` borders
+  - Primary Text: `#F4F4F5`, Secondary / Muted Text: `#A1A1AA`
 - **Zero-Blue Light Mode:** Never use blue anywhere in Light Mode (no blue charts, sliders, active pills, borders, badges, or sensitivity tiles).
   - Canvas `#F2F4F7`, elevated pure-white `#FFFFFF` `rounded-3xl` cards, high-contrast charcoal ink.
   - Matte obsidian black (`#111113`) with crisp white text for all primary buttons, active tabs/pills, sliders, and active selections.
@@ -37,9 +42,10 @@ For every release pushed to GitHub and deployed to production:
 
 - **Interactive Priority & Contrast:** Clicking buttons/segmented controls must always switch state immediately—never let `TermPopover` intercept clicks (use hover-only with delay on interactive controls). `TermPopover` triggers must use `text-inherit` so active dark pills never lose hover contrast.
 - **Clear Commerce Terminology:** Keep row labels and diagnostics accessible (e.g., `EBIT (1 - t) [NOPAT]`, `Free Cash Flow (FCFF)`, `PV Factor (PVF @ WACC)`, `Perpetuity Check (g < WACC)`, `Industry Model Check`), keeping standard institutional abbreviations in brackets.
-- **Zero-Cost ($0) Architecture:** Axiom Copilot, Learn Mode, and the Zero-Jargon Scorecard must remain 100% deterministic and client-side with zero paid LLM API calls. Market data uses `yahoo-finance2` via Vercel serverless routes (`api/`).
+- **Zero-Cost ($0) Architecture:** Axiom Copilot, Learn Mode, Mutual Fund SIP Projector, Crypto Scenario Engine, and Zero-Jargon Scorecards must remain 100% deterministic and client-side with zero paid LLM API calls. Market data uses `yahoo-finance2` (`api/search.ts`, `api/ticker/[symbol].ts`, `api/chart/[symbol].ts`, `api/crypto/[symbol].ts`), free keyless `api.mfapi.in` (`api/mf.ts`), and `yahoo-finance2` + public RSS feeds (`api/news.ts`).
+- **Four Isolated Asset-Class Workspaces:** Keep state, watchlists (`axiom_watchlist_in`, `axiom_watchlist_global`, `axiom_watchlist_mf`, `axiom_watchlist_crypto`), search scopes, and valuation/projection engines strictly isolated across **Indian Stocks**, **Foreign Stocks**, **Mutual Funds**, and **Crypto** so formulas and tickers never cross-contaminate.
 - **Valuation & Export Guardrails:**
   - Auto-route operating companies to FCFF (`CORPORATE CASH FLOW`), Banks/NBFCs to Residual Income (`BANK EQUITY MODEL`), and ETFs/Funds to the non-DCF banner (`ETF / FUND (NO DCF)`).
   - Normalize all global currencies (NSE/BSE, US, JPY, CAD, etc.) to consistent per-share quote units before feeding the DCF engine and Valuation Football Field.
   - Keep `.xlsx` exports formula-driven and Microsoft Excel Protected-View-safe.
-  - Keep crypto valuation out of scope until explicitly planned for a future major release.
+  - Keep Crypto valuation anchored to transparent Market Cap, FDV, Circulating/Max Supply, Liquidity, and ATH Drawdown scenario analysis.

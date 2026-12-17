@@ -1,13 +1,23 @@
 import { RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { AssetHeadlinesCard } from './components/AssetHeadlinesCard';
 import { AssumptionsWaccCard } from './components/AssumptionsWaccCard';
 import { CopilotDrawer } from './components/CopilotDrawer';
+import { CryptoWorkspace } from './components/CryptoWorkspace';
 import { DiagnosticsStrip } from './components/DiagnosticsStrip';
 import { EvEquityBridgeCard } from './components/EvEquityBridgeCard';
 import { FormulaPreviewModal } from './components/FormulaPreviewModal';
+import {
+  GlobalSearchModal,
+  type GlobalLiveMatch,
+  type GlobalSavedAsset,
+} from './components/GlobalSearchModal';
 import { HeroTrajectoryChart } from './components/HeroTrajectoryChart';
 import { LeftIconRail } from './components/LeftIconRail';
+import { MarketNewsView, type NewsPriceChartTarget } from './components/MarketNewsView';
+import { MutualFundWorkspace } from './components/MutualFundWorkspace';
 import { PeerMultiplesCard } from './components/PeerMultiplesCard';
 import { PriceHistoryModal } from './components/PriceHistoryModal';
 import { ScheduleTableCard } from './components/ScheduleTableCard';
@@ -18,108 +28,193 @@ import { SovereignYieldsCard } from './components/SovereignYieldsCard';
 import { TopCommandBar } from './components/TopCommandBar';
 import { TrackedEquitiesCard } from './components/TrackedEquitiesCard';
 import { ValuationSnapshotCard } from './components/ValuationSnapshotCard';
-import { SEED_TICKERS } from './data/seedTickers';
+import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
 import { LearnContext } from './context/LearnContext';
+import { SEED_CRYPTO_TOKENS } from './data/seedCrypto';
+import { SEED_MUTUAL_FUNDS } from './data/seedMutualFunds';
+import {
+  SEED_GLOBAL_TICKERS,
+  SEED_INDIAN_TICKERS,
+} from './data/seedTickers';
+import { formatTokenPrice, formatUsdCompact } from './engine/crypto';
 import { buildOverrideKey } from './engine/dcf';
 import { evaluateTicker, isEtfOrFund } from './engine/valuation';
 import {
   checkBackendHealth,
   exportWorkbookXlsx,
+  fetchLiveCrypto,
   fetchLiveTicker,
+  fetchMutualFundDetail,
 } from './services/api';
 import { buildShareUrl, parseShareUrl } from './services/shareUrl';
 import {
   clearPersistedState,
-  loadPersistedState,
-  savePersistedState,
+  loadCryptoWorkspace,
+  loadEquityWorkspace,
+  loadGlobalPrefs,
+  loadMutualFundWorkspace,
+  saveCryptoWorkspace,
+  saveEquityWorkspace,
+  saveGlobalPrefs,
+  saveMutualFundWorkspace,
+  WATCHLIST_GLOBAL_KEY,
+  WATCHLIST_IN_KEY,
+  type CryptoWorkspaceState,
+  type EquityWorkspaceState,
+  type MutualFundWorkspaceState,
 } from './services/storage';
 import type {
   AppTab,
+  AssetWorkspace,
+  CryptoAssumptions,
+  CryptoProfile,
   DcfAssumptions,
+  MutualFundProfile,
   OverrideField,
-  ScheduleOverrides,
+  SipAssumptions,
   ThemeMode,
   TickerProfile,
   WaccInputs,
 } from './types/valuation';
 
+type UndoToastState =
+  | { kind: 'indian_stocks' | 'global_stocks'; ticker: TickerProfile; wasActive: boolean }
+  | { kind: 'mutual_funds'; fund: MutualFundProfile; wasActive: boolean }
+  | { kind: 'crypto'; token: CryptoProfile; wasActive: boolean };
+
+function deriveEquityList(
+  seeds: TickerProfile[],
+  customTickers: TickerProfile[],
+  removedSeedSymbols: string[],
+): TickerProfile[] {
+  const removedSet = new Set(removedSeedSymbols.map((s) => s.toUpperCase()));
+  const map = new Map<string, TickerProfile>();
+  seeds.forEach((t) => {
+    if (!removedSet.has(t.symbol.toUpperCase())) {
+      map.set(t.symbol.toUpperCase(), t);
+    }
+  });
+  customTickers.forEach((t) => map.set(t.symbol.toUpperCase(), t));
+  const list = Array.from(map.values());
+  return list.length > 0 ? list : [seeds[0]];
+}
+
+function isIndianSymbol(symbol: string): boolean {
+  const upper = symbol.toUpperCase();
+  return upper.endsWith('.NS') || upper.endsWith('.BO');
+}
+
 export function App() {
-  const initialPersisted = useMemo(() => loadPersistedState(), []);
+  const initialPrefs = useMemo(() => loadGlobalPrefs(), []);
   const initialShared = useMemo(() => parseShareUrl(window.location.search), []);
 
-  const [theme, setTheme] = useState<ThemeMode>(initialPersisted.theme);
-  const [learnMode, setLearnMode] = useState<boolean>(initialPersisted.learnMode);
+  const initialInState = useMemo(
+    () => loadEquityWorkspace(WATCHLIST_IN_KEY, SEED_INDIAN_TICKERS[0].symbol),
+    [],
+  );
+  const initialGlobalState = useMemo(
+    () => loadEquityWorkspace(WATCHLIST_GLOBAL_KEY, SEED_GLOBAL_TICKERS[0].symbol),
+    [],
+  );
+  const initialMfState = useMemo(
+    () => loadMutualFundWorkspace(SEED_MUTUAL_FUNDS[0].id),
+    [],
+  );
+  const initialCryptoState = useMemo(
+    () => loadCryptoWorkspace(SEED_CRYPTO_TOKENS[0].symbol),
+    [],
+  );
+
+  const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
+  const [isProMode, setIsProMode] = useState<boolean>(initialPrefs.isProMode);
+  const learnMode = !isProMode;
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
-  const [customTickers, setCustomTickers] = useState<TickerProfile[]>(
-    initialPersisted.customTickers,
-  );
-  const [removedSeedSymbols, setRemovedSeedSymbols] = useState<string[]>(
-    initialPersisted.removedSeedSymbols,
-  );
-
-  const allTickers = useMemo(() => {
-    const removedSet = new Set(removedSeedSymbols.map((s) => s.toUpperCase()));
-    const map = new Map<string, TickerProfile>();
-    SEED_TICKERS.forEach((t) => {
-      if (!removedSet.has(t.symbol.toUpperCase())) {
-        map.set(t.symbol.toUpperCase(), t);
-      }
-    });
-    customTickers.forEach((t) => map.set(t.symbol.toUpperCase(), t));
-    const list = Array.from(map.values());
-    return list.length > 0 ? list : [SEED_TICKERS[0]];
-  }, [customTickers, removedSeedSymbols]);
-
-  const resolvedInitialSymbol = useMemo(() => {
-    const candidate = initialShared?.symbol || initialPersisted.activeSymbol;
-    const exists = allTickers.some(
-      (t) => t.symbol.toUpperCase() === candidate.toUpperCase(),
-    );
-    return exists ? candidate.toUpperCase() : SEED_TICKERS[0].symbol;
-  }, [allTickers, initialPersisted.activeSymbol, initialShared?.symbol]);
-
-  const [activeSymbol, setActiveSymbol] = useState<string>(resolvedInitialSymbol);
-
-  const [assumptionsBySymbol, setAssumptionsBySymbol] = useState<
-    Record<string, DcfAssumptions>
-  >(() => {
-    const base = { ...initialPersisted.assumptionsBySymbol };
-    if (initialShared?.assumptionsPatch) {
-      const targetSym = resolvedInitialSymbol;
-      const tickerObj =
-        SEED_TICKERS.find((t) => t.symbol === targetSym) || SEED_TICKERS[0];
-      base[targetSym] = {
-        ...tickerObj.defaultAssumptions,
-        ...(base[targetSym] || {}),
-        ...initialShared.assumptionsPatch,
-      };
+  const [activeWorkspace, setActiveWorkspace] = useState<AssetWorkspace>(() => {
+    if (initialShared?.symbol) {
+      return isIndianSymbol(initialShared.symbol) ? 'indian_stocks' : 'global_stocks';
     }
-    return base;
+    return initialPrefs.activeWorkspace;
   });
 
-  const [waccBySymbol, setWaccBySymbol] = useState<Record<string, WaccInputs>>(
-    () => {
-      const base = { ...initialPersisted.waccBySymbol };
-      if (initialShared?.waccPatch) {
-        const targetSym = resolvedInitialSymbol;
-        const tickerObj =
-          SEED_TICKERS.find((t) => t.symbol === targetSym) || SEED_TICKERS[0];
-        base[targetSym] = {
-          ...tickerObj.defaultWacc,
-          ...(base[targetSym] || {}),
-          ...initialShared.waccPatch,
-        };
-      }
-      return base;
-    },
-  );
+  // 1. Isolated Indian Stocks State
+  const [inState, setInState] = useState<EquityWorkspaceState>(() => {
+    if (initialShared?.symbol && isIndianSymbol(initialShared.symbol)) {
+      const targetSym = initialShared.symbol.toUpperCase();
+      const seed =
+        SEED_INDIAN_TICKERS.find((t) => t.symbol.toUpperCase() === targetSym) ||
+        SEED_INDIAN_TICKERS[0];
+      return {
+        ...initialInState,
+        activeSymbol: targetSym,
+        assumptionsBySymbol: initialShared.assumptionsPatch
+          ? {
+              ...initialInState.assumptionsBySymbol,
+              [targetSym]: {
+                ...seed.defaultAssumptions,
+                ...(initialInState.assumptionsBySymbol[targetSym] || {}),
+                ...initialShared.assumptionsPatch,
+              },
+            }
+          : initialInState.assumptionsBySymbol,
+        waccBySymbol: initialShared.waccPatch
+          ? {
+              ...initialInState.waccBySymbol,
+              [targetSym]: {
+                ...seed.defaultWacc,
+                ...(initialInState.waccBySymbol[targetSym] || {}),
+                ...initialShared.waccPatch,
+              },
+            }
+          : initialInState.waccBySymbol,
+      };
+    }
+    return initialInState;
+  });
 
-  const [overridesBySymbol, setOverridesBySymbol] = useState<
-    Record<string, ScheduleOverrides>
-  >(initialPersisted.overridesBySymbol);
+  // 2. Isolated Foreign/Global Stocks State
+  const [globalState, setGlobalState] = useState<EquityWorkspaceState>(() => {
+    if (initialShared?.symbol && !isIndianSymbol(initialShared.symbol)) {
+      const targetSym = initialShared.symbol.toUpperCase();
+      const seed =
+        SEED_GLOBAL_TICKERS.find((t) => t.symbol.toUpperCase() === targetSym) ||
+        SEED_GLOBAL_TICKERS[0];
+      return {
+        ...initialGlobalState,
+        activeSymbol: targetSym,
+        assumptionsBySymbol: initialShared.assumptionsPatch
+          ? {
+              ...initialGlobalState.assumptionsBySymbol,
+              [targetSym]: {
+                ...seed.defaultAssumptions,
+                ...(initialGlobalState.assumptionsBySymbol[targetSym] || {}),
+                ...initialShared.assumptionsPatch,
+              },
+            }
+          : initialGlobalState.assumptionsBySymbol,
+        waccBySymbol: initialShared.waccPatch
+          ? {
+              ...initialGlobalState.waccBySymbol,
+              [targetSym]: {
+                ...seed.defaultWacc,
+                ...(initialGlobalState.waccBySymbol[targetSym] || {}),
+                ...initialShared.waccPatch,
+              },
+            }
+          : initialGlobalState.waccBySymbol,
+      };
+    }
+    return initialGlobalState;
+  });
 
+  // 3. Isolated Mutual Funds State
+  const [mfState, setMfState] = useState<MutualFundWorkspaceState>(initialMfState);
+
+  // 4. Isolated Crypto State
+  const [cryptoState, setCryptoState] = useState<CryptoWorkspaceState>(initialCryptoState);
+
+  // Modal & UI state
   const [searchOpen, setSearchOpen] = useState(false);
-  // Default collapsed below 2xl (1536px) so 1280px & 1440px screens keep all 3 columns unobstructed
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1536 : false,
   );
@@ -131,53 +226,94 @@ export function App() {
   const [isWakingEngine, setIsWakingEngine] = useState(false);
   const [rippleYearIndex, setRippleYearIndex] = useState<number | null>(null);
   const rippleTimerRef = useRef<number | null>(null);
-  const [undoToast, setUndoToast] = useState<{
-    ticker: TickerProfile;
-    wasActive: boolean;
-  } | null>(null);
+  const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const undoTimerRef = useRef<number | null>(null);
   const [backendStatus, setBackendStatus] = useState<{
     online: boolean;
     latencyMs: number | null;
   }>({ online: false, latencyMs: null });
 
-  const activeTicker = useMemo(
+  // Persist global prefs and each isolated workspace separately
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    saveGlobalPrefs({ theme, isProMode, learnMode, activeWorkspace });
+  }, [theme, isProMode, learnMode, activeWorkspace]);
+
+  useEffect(() => {
+    saveEquityWorkspace(WATCHLIST_IN_KEY, inState);
+  }, [inState]);
+
+  useEffect(() => {
+    saveEquityWorkspace(WATCHLIST_GLOBAL_KEY, globalState);
+  }, [globalState]);
+
+  useEffect(() => {
+    saveMutualFundWorkspace(mfState);
+  }, [mfState]);
+
+  useEffect(() => {
+    saveCryptoWorkspace(cryptoState);
+  }, [cryptoState]);
+
+  // Derived equity workspace context (for Indian Stocks or Foreign Stocks)
+  const isGlobalEquity = activeWorkspace === 'global_stocks';
+  const currentEqState = isGlobalEquity ? globalState : inState;
+  const setCurrentEqState = isGlobalEquity ? setGlobalState : setInState;
+  const currentEqSeeds = isGlobalEquity ? SEED_GLOBAL_TICKERS : SEED_INDIAN_TICKERS;
+
+  const inTickers = useMemo(
     () =>
-      allTickers.find((t) => t.symbol.toUpperCase() === activeSymbol.toUpperCase()) ||
-      allTickers[0] ||
-      SEED_TICKERS[0],
-    [allTickers, activeSymbol],
+      deriveEquityList(
+        SEED_INDIAN_TICKERS,
+        inState.customTickers,
+        inState.removedSeedSymbols,
+      ),
+    [inState.customTickers, inState.removedSeedSymbols],
+  );
+  const globalTickers = useMemo(
+    () =>
+      deriveEquityList(
+        SEED_GLOBAL_TICKERS,
+        globalState.customTickers,
+        globalState.removedSeedSymbols,
+      ),
+    [globalState.customTickers, globalState.removedSeedSymbols],
   );
 
-  const allTickersRef = useRef<TickerProfile[]>(allTickers);
-  useEffect(() => {
-    allTickersRef.current = allTickers;
-  }, [allTickers]);
+  const allTickers = isGlobalEquity ? globalTickers : inTickers;
 
-  const activeSymbolRef = useRef<string>(activeSymbol);
-  useEffect(() => {
-    activeSymbolRef.current = activeSymbol;
-  }, [activeSymbol]);
+  const activeTicker = useMemo(
+    () =>
+      allTickers.find(
+        (t) => t.symbol.toUpperCase() === currentEqState.activeSymbol.toUpperCase(),
+      ) ||
+      allTickers[0] ||
+      currentEqSeeds[0],
+    [allTickers, currentEqState.activeSymbol, currentEqSeeds],
+  );
 
   const activeAssumptions = useMemo<DcfAssumptions>(
     () => ({
       ...activeTicker.defaultAssumptions,
-      ...(assumptionsBySymbol[activeTicker.symbol] || {}),
+      ...(currentEqState.assumptionsBySymbol[activeTicker.symbol] || {}),
     }),
-    [activeTicker, assumptionsBySymbol],
+    [activeTicker, currentEqState.assumptionsBySymbol],
   );
 
   const activeWacc = useMemo<WaccInputs>(
     () => ({
       ...activeTicker.defaultWacc,
-      ...(waccBySymbol[activeTicker.symbol] || {}),
+      ...(currentEqState.waccBySymbol[activeTicker.symbol] || {}),
     }),
-    [activeTicker, waccBySymbol],
+    [activeTicker, currentEqState.waccBySymbol],
   );
 
-  const activeOverrides = useMemo<ScheduleOverrides>(
-    () => overridesBySymbol[activeTicker.symbol] || {},
-    [activeTicker.symbol, overridesBySymbol],
+  const activeOverrides = useMemo(
+    () => currentEqState.overridesBySymbol[activeTicker.symbol] || {},
+    [activeTicker.symbol, currentEqState.overridesBySymbol],
   );
 
   const valuation = useMemo(
@@ -191,80 +327,104 @@ export function App() {
     [activeTicker, activeAssumptions, activeWacc, activeOverrides],
   );
 
-  // Sync theme attribute to <html>
+  // Refs for rapid removal stale-closure safety across all 4 workspaces
+  const inTickersRef = useRef<TickerProfile[]>(inTickers);
+  const globalTickersRef = useRef<TickerProfile[]>(globalTickers);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    inTickersRef.current = inTickers;
+  }, [inTickers]);
+  useEffect(() => {
+    globalTickersRef.current = globalTickers;
+  }, [globalTickers]);
 
-  // Persist zero-friction state to localStorage
-  useEffect(() => {
-    savePersistedState({
-      theme,
-      learnMode,
-      activeSymbol,
-      customTickers,
-      removedSeedSymbols,
-      assumptionsBySymbol,
-      waccBySymbol,
-      overridesBySymbol,
+  const mfList = useMemo(() => {
+    const removedSet = new Set(mfState.removedSeedIds.map((s) => s.toUpperCase()));
+    const map = new Map<string, MutualFundProfile>();
+    SEED_MUTUAL_FUNDS.forEach((f) => {
+      if (!removedSet.has(f.id.toUpperCase())) {
+        map.set(f.id.toUpperCase(), f);
+      }
     });
-  }, [
-    theme,
-    learnMode,
-    activeSymbol,
-    customTickers,
-    removedSeedSymbols,
-    assumptionsBySymbol,
-    waccBySymbol,
-    overridesBySymbol,
-  ]);
+    mfState.customFunds.forEach((f) => map.set(f.id.toUpperCase(), f));
+    const list = Array.from(map.values());
+    return list.length > 0 ? list : [SEED_MUTUAL_FUNDS[0]];
+  }, [mfState.customFunds, mfState.removedSeedIds]);
 
-  // If URL requested a non-seed ticker not yet loaded, fetch it live on mount
+  const mfListRef = useRef<MutualFundProfile[]>(mfList);
   useEffect(() => {
-    if (
-      initialShared?.symbol &&
-      !allTickers.some(
-        (t) => t.symbol.toUpperCase() === initialShared.symbol!.toUpperCase(),
-      )
-    ) {
-      void fetchLiveTicker(initialShared.symbol, {
-        onColdStart: setIsWakingEngine,
+    mfListRef.current = mfList;
+  }, [mfList]);
+
+  const cryptoList = useMemo(() => {
+    const removedSet = new Set(
+      cryptoState.removedSeedSymbols.map((s) => s.toUpperCase()),
+    );
+    const map = new Map<string, CryptoProfile>();
+    SEED_CRYPTO_TOKENS.forEach((t) => {
+      if (!removedSet.has(t.symbol.toUpperCase())) {
+        map.set(t.symbol.toUpperCase(), t);
+      }
+    });
+    cryptoState.customTokens.forEach((t) => map.set(t.symbol.toUpperCase(), t));
+    const list = Array.from(map.values());
+    return list.length > 0 ? list : [SEED_CRYPTO_TOKENS[0]];
+  }, [cryptoState.customTokens, cryptoState.removedSeedSymbols]);
+
+  const cryptoListRef = useRef<CryptoProfile[]>(cryptoList);
+  useEffect(() => {
+    cryptoListRef.current = cryptoList;
+  }, [cryptoList]);
+
+  // Shared URL live-fetch on mount if non-seed
+  useEffect(() => {
+    if (!initialShared?.symbol) return;
+    const symUpper = initialShared.symbol.toUpperCase();
+    const isIn = isIndianSymbol(symUpper);
+    const list = isIn ? inTickers : globalTickers;
+    if (list.some((t) => t.symbol.toUpperCase() === symUpper)) return;
+
+    const setter = isIn ? setInState : setGlobalState;
+    void fetchLiveTicker(symUpper, { onColdStart: setIsWakingEngine })
+      .then(({ ticker }) => {
+        setter((prev) => ({
+          ...prev,
+          activeSymbol: ticker.symbol,
+          customTickers: [
+            ticker,
+            ...prev.customTickers.filter(
+              (t) => t.symbol.toUpperCase() !== ticker.symbol.toUpperCase(),
+            ),
+          ],
+          assumptionsBySymbol: initialShared.assumptionsPatch
+            ? {
+                ...prev.assumptionsBySymbol,
+                [ticker.symbol]: {
+                  ...ticker.defaultAssumptions,
+                  ...initialShared.assumptionsPatch,
+                },
+              }
+            : prev.assumptionsBySymbol,
+          waccBySymbol: initialShared.waccPatch
+            ? {
+                ...prev.waccBySymbol,
+                [ticker.symbol]: {
+                  ...ticker.defaultWacc,
+                  ...initialShared.waccPatch,
+                },
+              }
+            : prev.waccBySymbol,
+        }));
       })
-        .then(({ ticker }) => {
-          setCustomTickers((prev) => [ticker, ...prev]);
-          setActiveSymbol(ticker.symbol);
-          if (initialShared.assumptionsPatch) {
-            setAssumptionsBySymbol((prev) => ({
-              ...prev,
-              [ticker.symbol]: {
-                ...ticker.defaultAssumptions,
-                ...initialShared.assumptionsPatch,
-              },
-            }));
-          }
-          if (initialShared.waccPatch) {
-            setWaccBySymbol((prev) => ({
-              ...prev,
-              [ticker.symbol]: {
-                ...ticker.defaultWacc,
-                ...initialShared.waccPatch,
-              },
-            }));
-          }
-        })
-        .catch(() => {
-          // Ignore if offline
-        });
-    }
+      .catch(() => {
+        // Ignore offline
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Background health ping (non-blocking)
   useEffect(() => {
     void checkBackendHealth().then(setBackendStatus);
   }, []);
 
-  // Global keyboard shortcuts: '/' or 'Cmd/Ctrl + K' opens search modal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -274,54 +434,81 @@ export function App() {
           target.tagName === 'TEXTAREA' ||
           target.isContentEditable);
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (
+        ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') ||
+        (e.altKey && e.key.toLowerCase() === 'a')
+      ) {
         e.preventDefault();
-        setSearchOpen((prev) => !prev);
-      } else if (e.key === '/' && !isTyping && !searchOpen) {
+        setGlobalSearchOpen((prev) => !prev);
+      } else if (e.key === '/' && !isTyping && !searchOpen && !globalSearchOpen) {
         e.preventDefault();
-        setSearchOpen(true);
+        setGlobalSearchOpen(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen]);
+  }, [searchOpen, globalSearchOpen]);
 
+  const scheduleUndoHide = useCallback(() => {
+    if (undoTimerRef.current) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+    undoTimerRef.current = window.setTimeout(() => {
+      setUndoToast(null);
+    }, 4000);
+  }, []);
+
+  // Equity updaters scoped cleanly to currentEqState
   const updateAssumptions = useCallback(
     (patch: Partial<DcfAssumptions>) => {
-      setAssumptionsBySymbol((prev) => ({
+      const sym = activeTicker.symbol;
+      const def = activeTicker.defaultAssumptions;
+      setCurrentEqState((prev) => ({
         ...prev,
-        [activeTicker.symbol]: {
-          ...activeTicker.defaultAssumptions,
-          ...(prev[activeTicker.symbol] || {}),
-          ...patch,
+        assumptionsBySymbol: {
+          ...prev.assumptionsBySymbol,
+          [sym]: {
+            ...def,
+            ...(prev.assumptionsBySymbol[sym] || {}),
+            ...patch,
+          },
         },
       }));
     },
-    [activeTicker],
+    [activeTicker, setCurrentEqState],
   );
 
   const updateWacc = useCallback(
     (patch: Partial<WaccInputs>) => {
-      setWaccBySymbol((prev) => ({
+      const sym = activeTicker.symbol;
+      const def = activeTicker.defaultWacc;
+      setCurrentEqState((prev) => ({
         ...prev,
-        [activeTicker.symbol]: {
-          ...activeTicker.defaultWacc,
-          ...(prev[activeTicker.symbol] || {}),
-          ...patch,
+        waccBySymbol: {
+          ...prev.waccBySymbol,
+          [sym]: {
+            ...def,
+            ...(prev.waccBySymbol[sym] || {}),
+            ...patch,
+          },
         },
       }));
     },
-    [activeTicker],
+    [activeTicker, setCurrentEqState],
   );
 
   const handleSetOverride = useCallback(
     (yearIndex: number, field: OverrideField, value: number) => {
+      const sym = activeTicker.symbol;
       const key = buildOverrideKey(yearIndex, field);
-      setOverridesBySymbol((prev) => ({
+      setCurrentEqState((prev) => ({
         ...prev,
-        [activeTicker.symbol]: {
-          ...(prev[activeTicker.symbol] || {}),
-          [key]: value,
+        overridesBySymbol: {
+          ...prev.overridesBySymbol,
+          [sym]: {
+            ...(prev.overridesBySymbol[sym] || {}),
+            [key]: value,
+          },
         },
       }));
       setRippleYearIndex(yearIndex);
@@ -332,136 +519,313 @@ export function App() {
         setRippleYearIndex(null);
       }, 650);
     },
-    [activeTicker.symbol],
+    [activeTicker.symbol, setCurrentEqState],
   );
 
   const handleResetOverrides = useCallback(() => {
-    setOverridesBySymbol((prev) => {
-      const next = { ...prev };
-      delete next[activeTicker.symbol];
-      return next;
+    const sym = activeTicker.symbol;
+    setCurrentEqState((prev) => {
+      const next = { ...prev.overridesBySymbol };
+      delete next[sym];
+      return { ...prev, overridesBySymbol: next };
     });
-  }, [activeTicker.symbol]);
+  }, [activeTicker.symbol, setCurrentEqState]);
 
   const handleResetTickerDefaults = useCallback(() => {
-    setAssumptionsBySymbol((prev) => {
-      const next = { ...prev };
-      delete next[activeTicker.symbol];
-      return next;
+    const sym = activeTicker.symbol;
+    setCurrentEqState((prev) => {
+      const nextAssump = { ...prev.assumptionsBySymbol };
+      const nextWacc = { ...prev.waccBySymbol };
+      const nextOvr = { ...prev.overridesBySymbol };
+      delete nextAssump[sym];
+      delete nextWacc[sym];
+      delete nextOvr[sym];
+      return {
+        ...prev,
+        assumptionsBySymbol: nextAssump,
+        waccBySymbol: nextWacc,
+        overridesBySymbol: nextOvr,
+      };
     });
-    setWaccBySymbol((prev) => {
-      const next = { ...prev };
-      delete next[activeTicker.symbol];
-      return next;
-    });
-    handleResetOverrides();
-  }, [activeTicker.symbol, handleResetOverrides]);
+  }, [activeTicker.symbol, setCurrentEqState]);
 
-  const handleResetAll = useCallback(() => {
-    clearPersistedState();
-    setTheme('light');
-    setLearnMode(false);
-    setCustomTickers([]);
-    setRemovedSeedSymbols([]);
-    setAssumptionsBySymbol({});
-    setWaccBySymbol({});
-    setOverridesBySymbol({});
-    setActiveSymbol(SEED_TICKERS[0].symbol);
-    setUndoToast(null);
-    if (window.location.search) {
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-  }, []);
+  const handleRemoveEquity = useCallback(
+    (target: TickerProfile): boolean => {
+      const kind = isGlobalEquity ? 'global_stocks' : 'indian_stocks';
+      const ref = isGlobalEquity ? globalTickersRef : inTickersRef;
+      const seeds = isGlobalEquity ? SEED_GLOBAL_TICKERS : SEED_INDIAN_TICKERS;
+      const setter = isGlobalEquity ? setGlobalState : setInState;
 
-  const handleRemoveTicker = useCallback((target: TickerProfile): boolean => {
-    const currentTickers = allTickersRef.current;
-    if (currentTickers.length <= 1) return false;
-    const symUpper = target.symbol.toUpperCase();
-    if (!currentTickers.some((t) => t.symbol.toUpperCase() === symUpper)) {
-      return false;
-    }
+      const currentList = ref.current;
+      if (currentList.length <= 1) return false;
+      const symUpper = target.symbol.toUpperCase();
+      if (!currentList.some((t) => t.symbol.toUpperCase() === symUpper)) {
+        return false;
+      }
 
-    const remaining = currentTickers.filter(
-      (t) => t.symbol.toUpperCase() !== symUpper,
-    );
-    if (remaining.length === 0) return false;
-
-    allTickersRef.current = remaining;
-    const wasActive = activeSymbolRef.current.toUpperCase() === symUpper;
-    if (wasActive) {
-      activeSymbolRef.current = remaining[0].symbol;
-    }
-
-    if (SEED_TICKERS.some((s) => s.symbol.toUpperCase() === symUpper)) {
-      setRemovedSeedSymbols((prev) =>
-        prev.includes(symUpper) ? prev : [...prev, symUpper],
+      const remaining = currentList.filter(
+        (t) => t.symbol.toUpperCase() !== symUpper,
       );
-    }
-    setCustomTickers((prev) =>
-      prev.filter((t) => t.symbol.toUpperCase() !== symUpper),
-    );
+      if (remaining.length === 0) return false;
 
-    setActiveSymbol((prevActive) =>
-      prevActive.toUpperCase() === symUpper ? remaining[0].symbol : prevActive,
-    );
+      ref.current = remaining;
+      let wasActive = false;
 
-    setUndoToast({ ticker: target, wasActive });
-    if (undoTimerRef.current) {
-      window.clearTimeout(undoTimerRef.current);
-    }
-    undoTimerRef.current = window.setTimeout(() => {
-      setUndoToast(null);
-    }, 4000);
+      setter((prev) => {
+        wasActive = prev.activeSymbol.toUpperCase() === symUpper;
+        const isSeed = seeds.some((s) => s.symbol.toUpperCase() === symUpper);
+        return {
+          ...prev,
+          activeSymbol: wasActive ? remaining[0].symbol : prev.activeSymbol,
+          removedSeedSymbols: isSeed
+            ? prev.removedSeedSymbols.includes(symUpper)
+              ? prev.removedSeedSymbols
+              : [...prev.removedSeedSymbols, symUpper]
+            : prev.removedSeedSymbols,
+          customTickers: prev.customTickers.filter(
+            (t) => t.symbol.toUpperCase() !== symUpper,
+          ),
+        };
+      });
 
-    return true;
+      setUndoToast({ kind, ticker: target, wasActive });
+      scheduleUndoHide();
+      return true;
+    },
+    [isGlobalEquity, scheduleUndoHide],
+  );
+
+  const handleLookupLiveTicker = useCallback(
+    async (symbol: string) => {
+      const { ticker } = await fetchLiveTicker(symbol, {
+        onColdStart: setIsWakingEngine,
+      });
+      const symUpper = ticker.symbol.toUpperCase();
+      const targetIsIn = isIndianSymbol(symUpper);
+      const setter = targetIsIn ? setInState : setGlobalState;
+
+      if (targetIsIn && activeWorkspace !== 'indian_stocks') {
+        setActiveWorkspace('indian_stocks');
+      } else if (!targetIsIn && activeWorkspace !== 'global_stocks') {
+        setActiveWorkspace('global_stocks');
+      }
+
+      setter((prev) => ({
+        ...prev,
+        activeSymbol: ticker.symbol,
+        removedSeedSymbols: prev.removedSeedSymbols.filter(
+          (s) => s.toUpperCase() !== symUpper,
+        ),
+        customTickers: [
+          ticker,
+          ...prev.customTickers.filter(
+            (t) => t.symbol.toUpperCase() !== symUpper,
+          ),
+        ],
+      }));
+    },
+    [activeWorkspace],
+  );
+
+  // Mutual Fund handlers (isolated)
+  const handleAddOrUpdateFund = useCallback((fund: MutualFundProfile) => {
+    const key = fund.id.toUpperCase();
+    setMfState((prev) => ({
+      ...prev,
+      removedSeedIds: prev.removedSeedIds.filter((id) => id.toUpperCase() !== key),
+      customFunds: [
+        fund,
+        ...prev.customFunds.filter((f) => f.id.toUpperCase() !== key),
+      ],
+    }));
   }, []);
+
+  const handleRemoveFund = useCallback(
+    (target: MutualFundProfile): boolean => {
+      const current = mfListRef.current;
+      if (current.length <= 1) return false;
+      const key = target.id.toUpperCase();
+      if (!current.some((f) => f.id.toUpperCase() === key)) return false;
+
+      const remaining = current.filter((f) => f.id.toUpperCase() !== key);
+      if (remaining.length === 0) return false;
+
+      mfListRef.current = remaining;
+      let wasActive = false;
+
+      setMfState((prev) => {
+        wasActive = prev.activeId.toUpperCase() === key;
+        const isSeed = SEED_MUTUAL_FUNDS.some((s) => s.id.toUpperCase() === key);
+        return {
+          ...prev,
+          activeId: wasActive ? remaining[0].id : prev.activeId,
+          removedSeedIds: isSeed
+            ? prev.removedSeedIds.includes(key)
+              ? prev.removedSeedIds
+              : [...prev.removedSeedIds, key]
+            : prev.removedSeedIds,
+          customFunds: prev.customFunds.filter((f) => f.id.toUpperCase() !== key),
+        };
+      });
+
+      setUndoToast({ kind: 'mutual_funds', fund: target, wasActive });
+      scheduleUndoHide();
+      return true;
+    },
+    [scheduleUndoHide],
+  );
+
+  // Crypto handlers (isolated)
+  const handleAddOrUpdateToken = useCallback((token: CryptoProfile) => {
+    const key = token.symbol.toUpperCase();
+    setCryptoState((prev) => ({
+      ...prev,
+      removedSeedSymbols: prev.removedSeedSymbols.filter(
+        (s) => s.toUpperCase() !== key,
+      ),
+      customTokens: [
+        token,
+        ...prev.customTokens.filter((t) => t.symbol.toUpperCase() !== key),
+      ],
+    }));
+  }, []);
+
+  const handleRemoveToken = useCallback(
+    (target: CryptoProfile): boolean => {
+      const current = cryptoListRef.current;
+      if (current.length <= 1) return false;
+      const key = target.symbol.toUpperCase();
+      if (!current.some((t) => t.symbol.toUpperCase() === key)) return false;
+
+      const remaining = current.filter((t) => t.symbol.toUpperCase() !== key);
+      if (remaining.length === 0) return false;
+
+      cryptoListRef.current = remaining;
+      let wasActive = false;
+
+      setCryptoState((prev) => {
+        wasActive = prev.activeSymbol.toUpperCase() === key;
+        const isSeed = SEED_CRYPTO_TOKENS.some((s) => s.symbol.toUpperCase() === key);
+        return {
+          ...prev,
+          activeSymbol: wasActive ? remaining[0].symbol : prev.activeSymbol,
+          removedSeedSymbols: isSeed
+            ? prev.removedSeedSymbols.includes(key)
+              ? prev.removedSeedSymbols
+              : [...prev.removedSeedSymbols, key]
+            : prev.removedSeedSymbols,
+          customTokens: prev.customTokens.filter(
+            (t) => t.symbol.toUpperCase() !== key,
+          ),
+        };
+      });
+
+      setUndoToast({ kind: 'crypto', token: target, wasActive });
+      scheduleUndoHide();
+      return true;
+    },
+    [scheduleUndoHide],
+  );
 
   const handleUndoRemove = useCallback(() => {
     if (!undoToast) return;
-    const { ticker, wasActive } = undoToast;
-    const symUpper = ticker.symbol.toUpperCase();
-    const isSeed = SEED_TICKERS.some((s) => s.symbol.toUpperCase() === symUpper);
 
-    if (isSeed) {
-      setRemovedSeedSymbols((prev) =>
-        prev.filter((s) => s.toUpperCase() !== symUpper),
-      );
-    } else {
-      setCustomTickers((prev) => {
-        const filtered = prev.filter((t) => t.symbol.toUpperCase() !== symUpper);
-        return [ticker, ...filtered];
-      });
+    if (undoToast.kind === 'indian_stocks' || undoToast.kind === 'global_stocks') {
+      const { ticker, wasActive, kind } = undoToast;
+      const symUpper = ticker.symbol.toUpperCase();
+      const seeds =
+        kind === 'indian_stocks' ? SEED_INDIAN_TICKERS : SEED_GLOBAL_TICKERS;
+      const setter = kind === 'indian_stocks' ? setInState : setGlobalState;
+      const isSeed = seeds.some((s) => s.symbol.toUpperCase() === symUpper);
+
+      setter((prev) => ({
+        ...prev,
+        activeSymbol: wasActive ? ticker.symbol : prev.activeSymbol,
+        removedSeedSymbols: isSeed
+          ? prev.removedSeedSymbols.filter((s) => s.toUpperCase() !== symUpper)
+          : prev.removedSeedSymbols,
+        customTickers: isSeed
+          ? prev.customTickers
+          : [
+              ticker,
+              ...prev.customTickers.filter(
+                (t) => t.symbol.toUpperCase() !== symUpper,
+              ),
+            ],
+      }));
+    } else if (undoToast.kind === 'mutual_funds') {
+      const { fund, wasActive } = undoToast;
+      const key = fund.id.toUpperCase();
+      const isSeed = SEED_MUTUAL_FUNDS.some((s) => s.id.toUpperCase() === key);
+      setMfState((prev) => ({
+        ...prev,
+        activeId: wasActive ? fund.id : prev.activeId,
+        removedSeedIds: isSeed
+          ? prev.removedSeedIds.filter((s) => s.toUpperCase() !== key)
+          : prev.removedSeedIds,
+        customFunds: isSeed
+          ? prev.customFunds
+          : [fund, ...prev.customFunds.filter((f) => f.id.toUpperCase() !== key)],
+      }));
+    } else if (undoToast.kind === 'crypto') {
+      const { token, wasActive } = undoToast;
+      const key = token.symbol.toUpperCase();
+      const isSeed = SEED_CRYPTO_TOKENS.some((s) => s.symbol.toUpperCase() === key);
+      setCryptoState((prev) => ({
+        ...prev,
+        activeSymbol: wasActive ? token.symbol : prev.activeSymbol,
+        removedSeedSymbols: isSeed
+          ? prev.removedSeedSymbols.filter((s) => s.toUpperCase() !== key)
+          : prev.removedSeedSymbols,
+        customTokens: isSeed
+          ? prev.customTokens
+          : [token, ...prev.customTokens.filter((t) => t.symbol.toUpperCase() !== key)],
+      }));
     }
 
-    if (wasActive) {
-      setActiveSymbol(ticker.symbol);
-    }
     if (undoTimerRef.current) {
       window.clearTimeout(undoTimerRef.current);
     }
     setUndoToast(null);
   }, [undoToast]);
 
-  const handleRestoreSeedDefaults = useCallback(() => {
-    setRemovedSeedSymbols([]);
+  const handleResetAll = useCallback(() => {
+    clearPersistedState();
+    setTheme('light');
+    setIsProMode(true);
+    setActiveWorkspace('indian_stocks');
+    setInState({
+      activeSymbol: SEED_INDIAN_TICKERS[0].symbol,
+      customTickers: [],
+      removedSeedSymbols: [],
+      assumptionsBySymbol: {},
+      waccBySymbol: {},
+      overridesBySymbol: {},
+    });
+    setGlobalState({
+      activeSymbol: SEED_GLOBAL_TICKERS[0].symbol,
+      customTickers: [],
+      removedSeedSymbols: [],
+      assumptionsBySymbol: {},
+      waccBySymbol: {},
+      overridesBySymbol: {},
+    });
+    setMfState({
+      activeId: SEED_MUTUAL_FUNDS[0].id,
+      customFunds: [],
+      removedSeedIds: [],
+      sipById: {},
+    });
+    setCryptoState({
+      activeSymbol: SEED_CRYPTO_TOKENS[0].symbol,
+      customTokens: [],
+      removedSeedSymbols: [],
+      assumptionsBySymbol: {},
+    });
     setUndoToast(null);
-  }, []);
-
-  const handleLookupLiveTicker = useCallback(async (symbol: string) => {
-    const { ticker } = await fetchLiveTicker(symbol, {
-      onColdStart: setIsWakingEngine,
-    });
-    const symUpper = ticker.symbol.toUpperCase();
-    setRemovedSeedSymbols((prev) =>
-      prev.filter((s) => s.toUpperCase() !== symUpper),
-    );
-    setCustomTickers((prev) => {
-      const filtered = prev.filter(
-        (t) => t.symbol.toUpperCase() !== symUpper,
-      );
-      return [ticker, ...filtered];
-    });
-    setActiveSymbol(ticker.symbol);
+    if (window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
   }, []);
 
   const handleShareModel = useCallback(async () => {
@@ -476,7 +840,7 @@ export function App() {
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      // Clipboard API fallback ignored if denied
+      // Clipboard fallback ignored
     }
     setShareCopied(true);
     window.setTimeout(() => setShareCopied(false), 2000);
@@ -511,12 +875,22 @@ export function App() {
 
   const totalOverridesCount = useMemo(
     () =>
-      Object.values(overridesBySymbol).reduce(
+      Object.values(inState.overridesBySymbol).reduce(
+        (sum, map) => sum + Object.keys(map).length,
+        0,
+      ) +
+      Object.values(globalState.overridesBySymbol).reduce(
         (sum, map) => sum + Object.keys(map).length,
         0,
       ),
-    [overridesBySymbol],
+    [inState.overridesBySymbol, globalState.overridesBySymbol],
   );
+
+  const totalCustomCount =
+    inState.customTickers.length +
+    globalState.customTickers.length +
+    mfState.customFunds.length +
+    cryptoState.customTokens.length;
 
   const learnCtxValue = useMemo(
     () => ({
@@ -529,222 +903,694 @@ export function App() {
     [learnMode, activeTicker, activeAssumptions, activeWacc, valuation],
   );
 
+  const activeFund = useMemo(
+    () =>
+      mfList.find((f) => f.id.toUpperCase() === mfState.activeId.toUpperCase()) ||
+      mfList[0],
+    [mfList, mfState.activeId],
+  );
+
+  const activeCrypto = useMemo(
+    () =>
+      cryptoList.find(
+        (t) => t.symbol.toUpperCase() === cryptoState.activeSymbol.toUpperCase(),
+      ) || cryptoList[0],
+    [cryptoList, cryptoState.activeSymbol],
+  );
+
+  const breadcrumbSymbol =
+    activeWorkspace === 'mutual_funds'
+      ? activeFund.source === 'amfi'
+        ? activeFund.amc.split(' ')[0].toUpperCase()
+        : activeFund.symbol
+      : activeWorkspace === 'crypto'
+        ? activeCrypto.symbol
+        : activeTicker.symbol;
+
+  const breadcrumbBadge =
+    activeWorkspace === 'mutual_funds'
+      ? activeFund.plan.toUpperCase()
+      : activeWorkspace === 'crypto'
+        ? 'CRYPTO'
+        : activeTicker.exchange;
+
+  const isEquityWorkspace =
+    activeTab === 'dcf' &&
+    (activeWorkspace === 'indian_stocks' || activeWorkspace === 'global_stocks');
+
+  const undoLabel = undoToast
+    ? undoToast.kind === 'mutual_funds'
+      ? undoToast.fund.name.slice(0, 26)
+      : undoToast.kind === 'crypto'
+        ? undoToast.token.symbol
+        : undoToast.ticker.symbol
+    : '';
+
+  const combinedWatchlistSymbols = useMemo(() => {
+    const syms = [
+      ...inTickers.map((t) => t.symbol),
+      ...globalTickers.map((t) => t.symbol),
+      ...cryptoList.map((t) => t.symbol),
+    ];
+    return Array.from(new Set(syms));
+  }, [inTickers, globalTickers, cryptoList]);
+
+  const handleNavigateFromNews = useCallback(
+    (symbol: string) => {
+      const upper = symbol.toUpperCase();
+      setActiveTab('dcf');
+      if (upper.endsWith('-USD')) {
+        setActiveWorkspace('crypto');
+        const exists = cryptoList.some((c) => c.symbol.toUpperCase() === upper);
+        if (exists) {
+          setCryptoState((prev) => ({ ...prev, activeSymbol: upper }));
+        } else {
+          void fetchLiveCrypto(upper, { onColdStart: setIsWakingEngine })
+            .then((token) => {
+              handleAddOrUpdateToken(token);
+              setCryptoState((prev) => ({ ...prev, activeSymbol: token.symbol }));
+            })
+            .catch(() => {
+              // Keep current workspace gracefully
+            });
+        }
+        return;
+      }
+
+      if (isIndianSymbol(upper)) {
+        setActiveWorkspace('indian_stocks');
+        const exists = inTickers.some((t) => t.symbol.toUpperCase() === upper);
+        if (exists) {
+          setInState((prev) => ({ ...prev, activeSymbol: upper }));
+        } else {
+          void handleLookupLiveTicker(upper).catch(() => {});
+        }
+        return;
+      }
+
+      setActiveWorkspace('global_stocks');
+      const exists = globalTickers.some((t) => t.symbol.toUpperCase() === upper);
+      if (exists) {
+        setGlobalState((prev) => ({ ...prev, activeSymbol: upper }));
+      } else {
+        void handleLookupLiveTicker(upper).catch(() => {});
+      }
+    },
+    [
+      cryptoList,
+      inTickers,
+      globalTickers,
+      handleAddOrUpdateToken,
+      handleLookupLiveTicker,
+    ],
+  );
+
+  const handleOpenNewsPriceChart = useCallback(
+    (target: NewsPriceChartTarget) => {
+      const upper = target.symbol.toUpperCase();
+      const matchedEquity = [...inTickers, ...globalTickers].find(
+        (t) => t.symbol.toUpperCase() === upper,
+      );
+      if (matchedEquity) {
+        setChartModalTicker(matchedEquity);
+        return;
+      }
+
+      const matchedCrypto = cryptoList.find(
+        (c) => c.symbol.toUpperCase() === upper,
+      );
+      if (matchedCrypto) {
+        setChartModalTicker({
+          ...SEED_GLOBAL_TICKERS[0],
+          symbol: matchedCrypto.symbol,
+          name: matchedCrypto.name,
+          exchange: 'CRYPTO',
+          currency: matchedCrypto.currency,
+          currencySymbol: matchedCrypto.currencySymbol,
+          spotPrice: matchedCrypto.spotPrice,
+          dayChangePct: matchedCrypto.dayChangePct,
+          week52High: matchedCrypto.week52High,
+          week52Low: matchedCrypto.week52Low,
+        });
+        return;
+      }
+
+      const isIn = upper.endsWith('.NS') || upper.endsWith('.BO');
+      const isCrypto = upper.endsWith('-USD');
+      const currencySymbol =
+        target.currencySymbol || (isIn ? '₹' : '$');
+      const spot = target.price ?? 0;
+
+      setChartModalTicker({
+        ...SEED_GLOBAL_TICKERS[0],
+        symbol: upper,
+        name: target.name || upper,
+        exchange: target.exchange || (isCrypto ? 'CRYPTO' : isIn ? 'NSE/BSE' : 'GLOBAL'),
+        currency: isIn ? 'INR' : 'USD',
+        currencySymbol,
+        spotPrice: spot,
+        dayChangePct: target.dayChangePct ?? 0,
+        week52High: spot > 0 ? spot * 1.15 : 100,
+        week52Low: spot > 0 ? spot * 0.85 : 50,
+      });
+    },
+    [inTickers, globalTickers, cryptoList],
+  );
+
+  const handleToggleTheme = useCallback(
+    (event?: MouseEvent<HTMLButtonElement>) => {
+      const nextTheme: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+      };
+
+      if (prefersReducedMotion || typeof doc.startViewTransition !== 'function') {
+        setTheme(nextTheme);
+        return;
+      }
+
+      const rect = event?.currentTarget?.getBoundingClientRect();
+      const x =
+        event && event.clientX > 0
+          ? event.clientX
+          : rect
+            ? rect.left + rect.width / 2
+            : window.innerWidth / 2;
+      const y =
+        event && event.clientY > 0
+          ? event.clientY
+          : rect
+            ? rect.top + rect.height / 2
+            : 28;
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      );
+
+      const transition = doc.startViewTransition(() => {
+        flushSync(() => {
+          setTheme(nextTheme);
+        });
+        document.documentElement.dataset.theme = nextTheme;
+      });
+
+      void transition.ready
+        .then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${endRadius}px at ${x}px ${y}px)`,
+              ],
+            },
+            {
+              duration: 420,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              pseudoElement: '::view-transition-new(root)',
+            },
+          );
+        })
+        .catch(() => {
+          // Ignore aborted transitions
+        });
+    },
+    [theme],
+  );
+
+  const globalSavedAssets = useMemo<GlobalSavedAsset[]>(() => {
+    const items: GlobalSavedAsset[] = [];
+    inTickers.forEach((t) => {
+      items.push({
+        id: t.symbol,
+        symbol: t.symbol,
+        name: t.name,
+        workspace: 'indian_stocks',
+        badge: t.exchange || 'NSE',
+        sublabel: t.sector,
+        priceText: `${t.currencySymbol}${t.spotPrice.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`,
+        dayChangePct: t.dayChangePct,
+      });
+    });
+    globalTickers.forEach((t) => {
+      items.push({
+        id: t.symbol,
+        symbol: t.symbol,
+        name: t.name,
+        workspace: 'global_stocks',
+        badge: t.exchange || 'GLOBAL',
+        sublabel: t.sector,
+        priceText: `${t.currencySymbol}${t.spotPrice.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`,
+        dayChangePct: t.dayChangePct,
+      });
+    });
+    mfList.forEach((f) => {
+      items.push({
+        id: f.id,
+        symbol: f.source === 'amfi' ? `AMFI:${f.schemeCode}` : f.symbol,
+        name: f.name,
+        workspace: 'mutual_funds',
+        badge: f.plan.toUpperCase(),
+        sublabel: f.amc,
+        priceText: `${f.currencySymbol}${f.latestNav.toFixed(2)}`,
+        dayChangePct: f.dayChangePct,
+      });
+    });
+    cryptoList.forEach((c) => {
+      items.push({
+        id: c.symbol,
+        symbol: c.symbol,
+        name: c.name,
+        workspace: 'crypto',
+        badge: 'CRYPTO',
+        sublabel: `MCap ${formatUsdCompact(c.marketCap)}`,
+        priceText: formatTokenPrice(c.spotPrice),
+        dayChangePct: c.dayChangePct,
+      });
+    });
+    return items;
+  }, [inTickers, globalTickers, mfList, cryptoList]);
+
+  const handleSelectGlobalSaved = useCallback((item: GlobalSavedAsset) => {
+    setActiveTab('dcf');
+    setActiveWorkspace(item.workspace);
+    if (item.workspace === 'indian_stocks') {
+      setInState((prev) => ({ ...prev, activeSymbol: item.id }));
+    } else if (item.workspace === 'global_stocks') {
+      setGlobalState((prev) => ({ ...prev, activeSymbol: item.id }));
+    } else if (item.workspace === 'mutual_funds') {
+      setMfState((prev) => ({ ...prev, activeId: item.id }));
+    } else {
+      setCryptoState((prev) => ({ ...prev, activeSymbol: item.id }));
+    }
+  }, []);
+
+  const handleSelectGlobalLive = useCallback(
+    async (match: GlobalLiveMatch) => {
+      if (match.workspace === 'crypto') {
+        const token = await fetchLiveCrypto(match.symbol, {
+          onColdStart: setIsWakingEngine,
+        });
+        handleAddOrUpdateToken(token);
+        setCryptoState((prev) => ({ ...prev, activeSymbol: token.symbol }));
+        setActiveWorkspace('crypto');
+        setActiveTab('dcf');
+        return;
+      }
+
+      if (match.workspace === 'mutual_funds') {
+        const detail = await fetchMutualFundDetail(match.id, {
+          onColdStart: setIsWakingEngine,
+        });
+        handleAddOrUpdateFund(detail);
+        setMfState((prev) => ({ ...prev, activeId: detail.id }));
+        setActiveWorkspace('mutual_funds');
+        setActiveTab('dcf');
+        return;
+      }
+
+      await handleLookupLiveTicker(match.symbol);
+      setActiveTab('dcf');
+    },
+    [handleAddOrUpdateToken, handleAddOrUpdateFund, handleLookupLiveTicker],
+  );
+
   return (
     <MotionConfig reducedMotion="user">
       <LearnContext.Provider value={learnCtxValue}>
-      <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200">
-        <TopCommandBar
-          activeTicker={activeTicker}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          learnMode={learnMode}
-          onToggleLearnMode={() => setLearnMode((prev) => !prev)}
-          onOpenSearch={() => setSearchOpen(true)}
-        onShareModel={handleShareModel}
-        shareCopied={shareCopied}
-        onExportXlsx={handleExportXlsx}
-        isExporting={isExporting}
-        copilotOpen={copilotOpen}
-        onToggleCopilot={() => setCopilotOpen((prev) => !prev)}
-        isWakingEngine={isWakingEngine}
-      />
+        <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-300">
+          <TopCommandBar
+            activeTicker={activeTicker}
+            activeTab={activeTab}
+            activeWorkspace={activeWorkspace}
+            breadcrumbSymbol={breadcrumbSymbol}
+            breadcrumbBadge={breadcrumbBadge}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            isProMode={isProMode}
+            onToggleProMode={() => setIsProMode((prev) => !prev)}
+            onSelectTab={setActiveTab}
+            onOpenSearch={() => setGlobalSearchOpen(true)}
+            onShareModel={handleShareModel}
+            shareCopied={shareCopied}
+            onExportXlsx={handleExportXlsx}
+            isExporting={isExporting}
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen((prev) => !prev)}
+            isWakingEngine={isWakingEngine}
+          />
 
-      <div className="flex flex-1 overflow-x-hidden">
-        <LeftIconRail
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          onOpenSettings={() => setSettingsOpen(true)}
-          backendOnline={backendStatus.online}
-          latencyMs={backendStatus.latencyMs}
-          isWakingEngine={isWakingEngine}
-        />
+          <div className="flex flex-1 overflow-x-hidden">
+            <LeftIconRail
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              onOpenSettings={() => setSettingsOpen(true)}
+              backendOnline={backendStatus.online}
+              latencyMs={backendStatus.latencyMs}
+              isWakingEngine={isWakingEngine}
+            />
 
-        {/* Modular Tab Router (v1: DCF Engine; v2 slots reserved for Portfolio & News) */}
-        <main className="min-w-0 flex-1 overflow-y-auto p-3">
-          {activeTab === 'dcf' ? (
-            <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(265px,23fr)_minmax(0,45fr)_minmax(0,32fr)]">
-              {/* Column 1 (~22%) */}
-              <div className="flex min-w-0 flex-col gap-3 lg:col-span-4 xl:col-span-1">
-                <TrackedEquitiesCard
-                  tickers={allTickers}
-                  activeSymbol={activeTicker.symbol}
-                  onSelectTicker={(sym) => setActiveSymbol(sym)}
-                  onRemoveTicker={handleRemoveTicker}
-                  onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
-                  onOpenSearch={() => setSearchOpen(true)}
+            <div className="flex min-w-0 flex-1 flex-col">
+              {activeTab === 'dcf' ? (
+                <WorkspaceSwitcher
+                  activeWorkspace={activeWorkspace}
+                  onSelectWorkspace={setActiveWorkspace}
                 />
+              ) : null}
 
-                <AssumptionsWaccCard
-                  assumptions={activeAssumptions}
-                  waccInputs={activeWacc}
-                  defaultAssumptions={activeTicker.defaultAssumptions}
-                  defaultWacc={activeTicker.defaultWacc}
-                  methodology={valuation.methodology}
-                  onChangeAssumptions={updateAssumptions}
-                  onChangeWacc={updateWacc}
-                  onResetTickerDefaults={handleResetTickerDefaults}
-                />
+              <main className="min-w-0 flex-1 overflow-y-auto p-3">
+                {activeTab === 'news' ? (
+                  <MarketNewsView
+                    watchlistSymbols={combinedWatchlistSymbols}
+                    onNavigateToAsset={handleNavigateFromNews}
+                    onOpenPriceChart={handleOpenNewsPriceChart}
+                  />
+                ) : activeWorkspace === 'mutual_funds' ? (
+                  <MutualFundWorkspace
+                    activeId={mfState.activeId}
+                    customFunds={mfState.customFunds}
+                    removedSeedIds={mfState.removedSeedIds}
+                    sipById={mfState.sipById}
+                    onSelectFund={(id) =>
+                      setMfState((prev) => ({ ...prev, activeId: id }))
+                    }
+                    onAddOrUpdateFund={handleAddOrUpdateFund}
+                    onRemoveFund={handleRemoveFund}
+                    onRestoreDefaults={() => {
+                      setMfState((prev) => ({ ...prev, removedSeedIds: [] }));
+                      setUndoToast(null);
+                    }}
+                    onUpdateSip={(id, patch) =>
+                      setMfState((prev) => ({
+                        ...prev,
+                        sipById: {
+                          ...prev.sipById,
+                          [id]: {
+                            ...(prev.sipById[id] || {}),
+                            ...patch,
+                          } as SipAssumptions,
+                        },
+                      }))
+                    }
+                    onResetSip={(id) =>
+                      setMfState((prev) => {
+                        const next = { ...prev.sipById };
+                        delete next[id];
+                        return { ...prev, sipById: next };
+                      })
+                    }
+                    searchOpen={searchOpen}
+                    onSetSearchOpen={setSearchOpen}
+                  />
+                ) : activeWorkspace === 'crypto' ? (
+                  <CryptoWorkspace
+                    activeSymbol={cryptoState.activeSymbol}
+                    customTokens={cryptoState.customTokens}
+                    removedSeedSymbols={cryptoState.removedSeedSymbols}
+                    assumptionsBySymbol={cryptoState.assumptionsBySymbol}
+                    onSelectToken={(sym) =>
+                      setCryptoState((prev) => ({ ...prev, activeSymbol: sym }))
+                    }
+                    onAddOrUpdateToken={handleAddOrUpdateToken}
+                    onRemoveToken={handleRemoveToken}
+                    onRestoreDefaults={() => {
+                      setCryptoState((prev) => ({ ...prev, removedSeedSymbols: [] }));
+                      setUndoToast(null);
+                    }}
+                    onUpdateAssumptions={(sym, patch) =>
+                      setCryptoState((prev) => ({
+                        ...prev,
+                        assumptionsBySymbol: {
+                          ...prev.assumptionsBySymbol,
+                          [sym]: {
+                            ...(prev.assumptionsBySymbol[sym] || {}),
+                            ...patch,
+                          } as CryptoAssumptions,
+                        },
+                      }))
+                    }
+                    onResetAssumptions={(sym) =>
+                      setCryptoState((prev) => {
+                        const next = { ...prev.assumptionsBySymbol };
+                        delete next[sym];
+                        return { ...prev, assumptionsBySymbol: next };
+                      })
+                    }
+                    onOpenPriceChart={(token) =>
+                      setChartModalTicker({
+                        ...SEED_GLOBAL_TICKERS[0],
+                        symbol: token.symbol,
+                        name: token.name,
+                        exchange: 'CRYPTO',
+                        currency: token.currency,
+                        currencySymbol: token.currencySymbol,
+                        spotPrice: token.spotPrice,
+                        dayChangePct: token.dayChangePct,
+                        week52High: token.week52High,
+                        week52Low: token.week52Low,
+                      })
+                    }
+                    searchOpen={searchOpen}
+                    onSetSearchOpen={setSearchOpen}
+                  />
+                ) : (
+                  <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(265px,23fr)_minmax(0,45fr)_minmax(0,32fr)]">
+                    {/* Column 1 */}
+                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-4 xl:col-span-1">
+                      <TrackedEquitiesCard
+                        subtitle={
+                          isGlobalEquity
+                            ? 'US & Global Equities'
+                            : 'NSE / BSE Equities'
+                        }
+                        title="Watchlist"
+                        tickers={allTickers}
+                        activeSymbol={activeTicker.symbol}
+                        onSelectTicker={(sym) =>
+                          setCurrentEqState((prev) => ({
+                            ...prev,
+                            activeSymbol: sym,
+                          }))
+                        }
+                        onRemoveTicker={handleRemoveEquity}
+                        onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
+                        onOpenSearch={() => setSearchOpen(true)}
+                      />
 
-                <EvEquityBridgeCard
-                  ticker={activeTicker}
-                  bridge={valuation.bridge}
-                  methodology={valuation.methodology}
-                />
-              </div>
+                      <AssumptionsWaccCard
+                        assumptions={activeAssumptions}
+                        waccInputs={activeWacc}
+                        defaultAssumptions={activeTicker.defaultAssumptions}
+                        defaultWacc={activeTicker.defaultWacc}
+                        methodology={valuation.methodology}
+                        onChangeAssumptions={updateAssumptions}
+                        onChangeWacc={updateWacc}
+                        onResetTickerDefaults={handleResetTickerDefaults}
+                      />
 
-              {/* Column 2 (~46%) */}
-              <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-1">
-                <DiagnosticsStrip
-                  diagnostics={valuation.diagnostics}
-                  assumptions={activeAssumptions}
-                  effectiveDiscountRate={valuation.effectiveDiscountRate}
-                  isEtf={isEtfOrFund(activeTicker)}
-                />
+                      <EvEquityBridgeCard
+                        ticker={activeTicker}
+                        bridge={valuation.bridge}
+                        methodology={valuation.methodology}
+                      />
+                    </div>
 
-                <HeroTrajectoryChart
-                  ticker={activeTicker}
-                  rows={valuation.rows}
-                  horizonYears={activeAssumptions.horizonYears}
-                  methodology={valuation.methodology}
-                  onChangeHorizon={(horizonYears) =>
-                    updateAssumptions({ horizonYears })
-                  }
-                />
+                    {/* Column 2 */}
+                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-1">
+                      <DiagnosticsStrip
+                        diagnostics={valuation.diagnostics}
+                        assumptions={activeAssumptions}
+                        effectiveDiscountRate={valuation.effectiveDiscountRate}
+                        isEtf={isEtfOrFund(activeTicker)}
+                      />
 
-                {/* Full-width 5x5 Sensitivity Matrix */}
-                <SensitivityMatrixCard
-                  ticker={activeTicker}
-                  matrix={valuation.sensitivity}
-                  methodology={valuation.methodology}
-                  onSnapCoordinates={(wacc, terminalGrowth) =>
-                    updateAssumptions({
-                      terminalMethod: 'gordon',
-                      terminalGrowth,
-                      useCustomWacc: true,
-                      waccOverride: wacc,
-                    })
-                  }
-                />
+                      <HeroTrajectoryChart
+                        ticker={activeTicker}
+                        rows={valuation.rows}
+                        horizonYears={activeAssumptions.horizonYears}
+                        methodology={valuation.methodology}
+                        onChangeHorizon={(horizonYears) =>
+                          updateAssumptions({ horizonYears })
+                        }
+                      />
 
-                {/* Stacked full-width Global Benchmark Yields */}
-                <SovereignYieldsCard
-                  currentRiskFreeRate={activeWacc.riskFreeRate}
-                  onSelectRiskFreeRate={(yield10Y) => {
-                    updateAssumptions({ useCustomWacc: false });
-                    updateWacc({ riskFreeRate: yield10Y });
-                  }}
-                />
-              </div>
+                      <SensitivityMatrixCard
+                        ticker={activeTicker}
+                        matrix={valuation.sensitivity}
+                        methodology={valuation.methodology}
+                        onSnapCoordinates={(wacc, terminalGrowth) =>
+                          updateAssumptions({
+                            terminalMethod: 'gordon',
+                            terminalGrowth,
+                            useCustomWacc: true,
+                            waccOverride: wacc,
+                          })
+                        }
+                      />
 
-              {/* Column 3 (~32%) */}
-              <div className="flex min-w-0 flex-col gap-3 lg:col-span-12 xl:col-span-1">
-                <ValuationSnapshotCard
-                  ticker={activeTicker}
-                  valuation={valuation}
-                  rippleActive={rippleYearIndex !== null}
-                />
+                      <SovereignYieldsCard
+                        currentRiskFreeRate={activeWacc.riskFreeRate}
+                        onSelectRiskFreeRate={(yield10Y) => {
+                          updateAssumptions({ useCustomWacc: false });
+                          updateWacc({ riskFreeRate: yield10Y });
+                        }}
+                      />
+                    </div>
 
-                <ScheduleTableCard
-                  ticker={activeTicker}
-                  rows={valuation.rows}
-                  methodology={valuation.methodology}
-                  overrides={activeOverrides}
-                  rippleYearIndex={rippleYearIndex}
-                  onSetOverride={handleSetOverride}
-                  onResetOverrides={handleResetOverrides}
-                />
+                    {/* Column 3 */}
+                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-12 xl:col-span-1">
+                      <ValuationSnapshotCard
+                        ticker={activeTicker}
+                        valuation={valuation}
+                        rippleActive={rippleYearIndex !== null}
+                        onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
+                      />
 
-                <PeerMultiplesCard
-                  ticker={activeTicker}
-                  methodology={valuation.methodology}
-                />
-              </div>
+                      <AssetHeadlinesCard
+                        symbol={activeTicker.symbol}
+                        query={activeTicker.name}
+                      />
+
+                      <ScheduleTableCard
+                        ticker={activeTicker}
+                        rows={valuation.rows}
+                        methodology={valuation.methodology}
+                        overrides={activeOverrides}
+                        rippleYearIndex={rippleYearIndex}
+                        onSetOverride={handleSetOverride}
+                        onResetOverrides={handleResetOverrides}
+                      />
+
+                      <PeerMultiplesCard
+                        ticker={activeTicker}
+                        methodology={valuation.methodology}
+                      />
+                    </div>
+                  </div>
+                )}
+              </main>
             </div>
+
+            <GlobalSearchModal
+            open={globalSearchOpen}
+            onClose={() => setGlobalSearchOpen(false)}
+            savedItems={globalSavedAssets}
+            onSelectSaved={handleSelectGlobalSaved}
+            onSelectLive={handleSelectGlobalLive}
+          />
+
+          {isEquityWorkspace ? (
+              <CopilotDrawer
+                open={copilotOpen}
+                onClose={() => setCopilotOpen(false)}
+                ticker={activeTicker}
+                assumptions={activeAssumptions}
+                waccInputs={activeWacc}
+                overrides={activeOverrides}
+                valuation={valuation}
+                onApplyPatch={updateAssumptions}
+                onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
+              />
+            ) : null}
+          </div>
+
+          <PriceHistoryModal
+            ticker={chartModalTicker}
+            fairValuePerShare={
+              chartModalTicker &&
+              isEquityWorkspace &&
+              chartModalTicker.symbol === activeTicker.symbol
+                ? valuation.bridge.intrinsicPerShare
+                : null
+            }
+            onClose={() => setChartModalTicker(null)}
+            onOpenAsset={activeTab === 'news' ? handleNavigateFromNews : undefined}
+          />
+
+          <GlobalSearchModal
+            open={globalSearchOpen}
+            onClose={() => setGlobalSearchOpen(false)}
+            savedItems={globalSavedAssets}
+            onSelectSaved={handleSelectGlobalSaved}
+            onSelectLive={handleSelectGlobalLive}
+          />
+
+          {isEquityWorkspace ? (
+            <SearchModal
+              open={searchOpen}
+              onClose={() => setSearchOpen(false)}
+              scope={isGlobalEquity ? 'global' : 'in'}
+              tickers={allTickers}
+              activeSymbol={activeTicker.symbol}
+              hasRemovedSeeds={currentEqState.removedSeedSymbols.length > 0}
+              onRestoreDefaults={() => {
+                setCurrentEqState((prev) => ({
+                  ...prev,
+                  removedSeedSymbols: [],
+                }));
+                setUndoToast(null);
+              }}
+              onSelectExisting={(sym) =>
+                setCurrentEqState((prev) => ({ ...prev, activeSymbol: sym }))
+              }
+              onLookupLiveTicker={handleLookupLiveTicker}
+            />
           ) : null}
-        </main>
 
-        {/* Far-Right Collapsible Axiom Copilot Drawer */}
-        <CopilotDrawer
-          open={copilotOpen}
-          onClose={() => setCopilotOpen(false)}
-          ticker={activeTicker}
-          assumptions={activeAssumptions}
-          waccInputs={activeWacc}
-          overrides={activeOverrides}
-          valuation={valuation}
-          onApplyPatch={updateAssumptions}
-          onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
-        />
-      </div>
+          <AnimatePresence>
+            {undoToast ? (
+              <motion.div
+                key="watchlist-undo-toast"
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 shadow-2xl"
+              >
+                <span className="font-mono text-xs text-[var(--ink-secondary)]">
+                  Removed{' '}
+                  <strong className="text-[var(--ink-primary)]">
+                    {undoLabel}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleUndoRemove}
+                  className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-solid-bg)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Undo</span>
+                </button>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
-      {/* Modals */}
-      <PriceHistoryModal
-        ticker={chartModalTicker}
-        fairValuePerShare={
-          chartModalTicker && chartModalTicker.symbol === activeTicker.symbol
-            ? valuation.bridge.intrinsicPerShare
-            : null
-        }
-        onClose={() => setChartModalTicker(null)}
-      />
-      <SearchModal
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        tickers={allTickers}
-        activeSymbol={activeTicker.symbol}
-        hasRemovedSeeds={removedSeedSymbols.length > 0}
-        onRestoreDefaults={handleRestoreSeedDefaults}
-        onSelectExisting={(sym) => setActiveSymbol(sym)}
-        onLookupLiveTicker={handleLookupLiveTicker}
-      />
+          <FormulaPreviewModal
+            open={formulaModalOpen}
+            onClose={() => setFormulaModalOpen(false)}
+            ticker={activeTicker}
+            assumptions={activeAssumptions}
+            waccInputs={activeWacc}
+            valuation={valuation}
+          />
 
-      {/* Watchlist Undo Removal Floating Toast (4s) */}
-      <AnimatePresence>
-        {undoToast ? (
-          <motion.div
-            key="watchlist-undo-toast"
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-            className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 shadow-2xl"
-          >
-            <span className="font-mono text-xs text-[var(--ink-secondary)]">
-              Removed{' '}
-              <strong className="text-[var(--ink-primary)]">
-                {undoToast.ticker.symbol}
-              </strong>
-            </span>
-            <button
-              type="button"
-              onClick={handleUndoRemove}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-solid-bg)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Undo</span>
-            </button>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-
-      <FormulaPreviewModal
-        open={formulaModalOpen}
-        onClose={() => setFormulaModalOpen(false)}
-        ticker={activeTicker}
-        assumptions={activeAssumptions}
-        waccInputs={activeWacc}
-        valuation={valuation}
-      />
-
-      <SettingsResetModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onResetAll={handleResetAll}
-        customTickerCount={customTickers.length}
-        overrideCount={totalOverridesCount}
-      />
-      </div>
-    </LearnContext.Provider>
+          <SettingsResetModal
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            onResetAll={handleResetAll}
+            customTickerCount={totalCustomCount}
+            overrideCount={totalOverridesCount}
+          />
+        </div>
+      </LearnContext.Provider>
     </MotionConfig>
   );
 }

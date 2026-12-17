@@ -1,7 +1,7 @@
 import YahooFinance from 'yahoo-finance2';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
-const TICKER_REGEX = /^[A-Z0-9.\-]{1,12}$/;
+const TICKER_REGEX = /^[A-Z0-9.\-]{1,18}$/;
 
 type ChartRange = '1D' | '1W' | '1M' | '6M' | '1Y' | '5Y' | 'MAX';
 const VALID_RANGES = new Set<ChartRange>(['1D', '1W', '1M', '6M', '1Y', '5Y', 'MAX']);

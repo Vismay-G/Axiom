@@ -1,0 +1,105 @@
+import { X } from 'lucide-react';
+import { motion, useIsPresent } from 'motion/react';
+import { useState, type ReactNode } from 'react';
+
+interface WatchlistRowShellProps {
+  isActive: boolean;
+  canRemove: boolean;
+  removeLabel: string;
+  ringLayoutId: string;
+  onSelect: () => void;
+  onRemove: () => boolean | void;
+  children: (isExiting: boolean) => ReactNode;
+}
+
+/**
+ * Two-layer collapsing watchlist wrapper that guarantees non-overlapping,
+ * non-bouncing exits and immediate pointer-events lock on rapid removals.
+ */
+export function WatchlistRowShell({
+  isActive,
+  canRemove,
+  removeLabel,
+  ringLayoutId,
+  onSelect,
+  onRemove,
+  children,
+}: WatchlistRowShellProps) {
+  const isPresent = useIsPresent();
+  const [isRemoving, setIsRemoving] = useState(false);
+  const isExiting = !isPresent || isRemoving;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: 'auto' }}
+      exit={{
+        opacity: 0,
+        height: 0,
+        paddingTop: 0,
+        paddingBottom: 0,
+        transition: { duration: 0.18, ease: 'easeOut' },
+      }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      className={`overflow-hidden px-1.5 pt-1.5 pb-1 last:pb-0 ${
+        isExiting ? 'pointer-events-none' : ''
+      }`}
+    >
+      <div
+        role="button"
+        tabIndex={isExiting ? -1 : 0}
+        onClick={() => {
+          if (!isExiting) onSelect();
+        }}
+        onKeyDown={(e) => {
+          if (isExiting) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        className={`group relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left transition-[colors,transform] duration-150 hover:-translate-y-0.5 ${
+          isActive
+            ? 'bg-[var(--bg-hover)]'
+            : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]'
+        }`}
+      >
+        {isActive && !isExiting ? (
+          <motion.span
+            layoutId={ringLayoutId}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-[var(--accent-solid-bg)] opacity-85"
+          />
+        ) : (
+          <span className="pointer-events-none absolute inset-0 rounded-2xl border border-transparent" />
+        )}
+
+        {canRemove ? (
+          <button
+            type="button"
+            disabled={isExiting}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isExiting) return;
+              const accepted = onRemove();
+              if (accepted !== false) {
+                setIsRemoving(true);
+              }
+            }}
+            title="Remove from watchlist"
+            aria-label={removeLabel}
+            className={`absolute -right-1.5 -top-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--ink-muted)] shadow-sm transition-all duration-150 hover:border-[var(--neg-border)] hover:bg-[var(--neg-bg)] hover:text-[var(--neg-color)] ${
+              isExiting
+                ? 'pointer-events-none opacity-0'
+                : 'opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-75'
+            }`}
+          >
+            <X className="h-3 w-3" />
+          </button>
+        ) : null}
+
+        {children(isExiting)}
+      </div>
+    </motion.div>
+  );
+}

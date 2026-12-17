@@ -5,7 +5,11 @@ import { isFinancialInstitution, runResidualIncomeModel } from '../residualIncom
 import { evaluateTicker, formatCompactScale, isEtfOrFund } from '../valuation';
 import { buildEntryScorecard } from '../explainer';
 import { GLOSSARY } from '../../data/glossary';
+import { getSeedMutualFund } from '../../data/seedMutualFunds';
+import { getSeedCrypto } from '../../data/seedCrypto';
 import { computeBottomUpWacc } from '../wacc';
+import { defaultSipAssumptions, evaluateSipProjection } from '../mutualFund';
+import { defaultCryptoAssumptions, evaluateCryptoScenario } from '../crypto';
 
 describe('AETHER // DCF Valuation Engine', () => {
   it('computes bottom-up WACC accurately', () => {
@@ -109,5 +113,29 @@ describe('AETHER // DCF Valuation Engine', () => {
       });
       expect(live.length).toBeGreaterThan(0);
     }
+  });
+
+  it('projects Step-Up SIP & Lump-Sum wealth and 5x5 maturity matrix for Mutual Funds', () => {
+    const ppfas = getSeedMutualFund('AMFI:122639')!;
+    const sip = defaultSipAssumptions(ppfas);
+    const res = evaluateSipProjection(ppfas, sip);
+    expect(res.yearlySeries).toHaveLength(sip.horizonYears);
+    expect(res.finalCorpus).toBeGreaterThan(res.totalInvested);
+    expect(res.wealthMultiple).toBeGreaterThan(1.5);
+    expect(res.matrix).toHaveLength(5);
+    expect(res.matrix[0]).toHaveLength(5);
+    expect(res.whatsGood.length).toBeGreaterThan(0);
+  });
+
+  it('evaluates Crypto Market Cap & Supply Dilution scenario and 5x5 matrix', () => {
+    const btc = getSeedCrypto('BTC-USD')!;
+    const base = defaultCryptoAssumptions(btc);
+    const res = evaluateCryptoScenario(btc, base);
+    expect(res.impliedPrice).toBeGreaterThan(btc.spotPrice);
+    expect(res.upsidePct).toBeGreaterThan(0);
+    expect(res.circulatingPct).toBeGreaterThan(90);
+    expect(res.matrix).toHaveLength(5);
+    expect(res.matrix[0]).toHaveLength(5);
+    expect(res.whatsGood.length).toBeGreaterThan(0);
   });
 });

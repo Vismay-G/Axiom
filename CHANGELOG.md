@@ -4,6 +4,32 @@ All notable changes to **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH
 
 ---
 
+## [2.0.0] — 2026-12-17
+
+Major architectural release introducing four completely isolated asset-class workspaces, a Live Financial News & Market Pulse terminal, unified cross-market search, and an upgraded Light/Dark visual system.
+
+### Added
+- **Four Isolated Asset-Class Workspaces (`WorkspaceSwitcher.tsx`, `src/services/storage.ts`, `src/App.tsx`):**
+  - **Indian Stocks (`axiom_watchlist_in`):** Dedicated NSE/BSE Watchlist (`RELIANCE.NS`, `TCS.NS`, `HDFCBANK.NS`), India-scoped ticker search, Corporate FCFF & Bank Residual Income engines, WACC builder, EV-to-Equity bridge, 5×5 sensitivity matrix, and Zero-Jargon Scorecard.
+  - **Foreign Stocks (`axiom_watchlist_global`):** Isolated US/Global Watchlist (`AAPL`, `MSFT`, `NVDA`, `7267.T`), global ticker search (excluding `.NS`/`.BO`), and FX-normalized DCF / Residual Income instance.
+  - **Mutual Funds (`api/mf.ts`, `src/engine/mutualFund.ts`, `MutualFundWorkspace.tsx`, `axiom_watchlist_mf`):** `api.mfapi.in` integration for Indian AMFI schemes (Direct & Regular plans) plus `yahoo-finance2` for global ETFs/funds (`NIFTYBEES.NS`, `SPY`, `VFIAX`), 1Y/3Y/5Y CAGR KPIs, interactive Step-Up SIP & Lump-Sum wealth projector with expandable compounding curve, 5×5 Horizon × Return % maturity matrix, and Zero-Jargon Fund Scorecard.
+  - **Crypto (`api/crypto/[symbol].ts`, `src/engine/crypto.ts`, `CryptoWorkspace.tsx`, `axiom_watchlist_crypto`):** `yahoo-finance2` crypto valuation (`BTC-USD`, `ETH-USD`, `SOL-USD`, `BNB-USD`), Market Cap, FDV, Circulating vs. Max Supply %, 24h Volume, ATH drawdown, Conservative/Base/Bull Market Cap & Supply Dilution sliders, 5×5 sensitivity matrix, and Zero-Jargon Tokenomics Scorecard.
+- **Live Financial News & Category-Synced Market Pulse (`api/news.ts`, `api/movers.ts`, `MarketNewsView.tsx`, `AssetHeadlinesCard.tsx`):**
+  - Real-time news aggregation from `yahoo-finance2` and public RSS feeds (Economic Times, Mint Markets, Yahoo Finance RSS, Cointelegraph) with `s-maxage=300` CDN caching and a contextual **Latest Headlines** strip at the bottom of every active workspace.
+  - 68%/32% editorial feed with `6px` semantic left accent borders, multi-toggle `Live Distribution` topic bars, persistent custom keyword/topic tag pinning (`axiom_news_custom_tags`), and non-truncated inline search filtering.
+  - Market-wide **Top Gainers** & **Top Losers** synced dynamically to `All Stories`, `India / NSE` (24-stock Nifty basket), `Global Markets` (Yahoo `day_gainers`/`day_losers` screeners), `Crypto` (22-pair liquid universe), and `Corporate & Earnings`.
+- **Universal Cross-Market Search & Expanded Chart Modals (`GlobalSearchModal.tsx`, `HeroTrajectoryChart.tsx`, `PriceHistoryModal.tsx`):**
+  - Top `"Search markets..."` bar (`Alt+A`, `⌘K`, `/`) with the muted line-drawn AXIOM `A · A` shortcut pill searches across all four asset classes and navigates straight to the target workspace.
+  - Added an **Expanded Trajectory Modal** on `Cash Flow & Present Value` (and `Invested Capital vs. Projected Corpus`), plus clickable Current Spot / NAV boxes across workspaces.
+
+### Changed
+- **Discord-Inspired Neutral Charcoal Dark Mode & Circular Theme Ripple (`src/index.css`, `src/App.tsx`, `TopCommandBar.tsx`, `LeftIconRail.tsx`):** Updated Dark Mode surfaces (`#141416` canvas, `#18181B` header/rail with `#27272A` dividers, `#1D1D21` primary cards, `#25252A` elevated sub-cards) and added a circular View Transitions API ripple reveal on theme toggle.
+- **`Pro` / Learner Mode Toggle & Header Alignment (`TopCommandBar.tsx`, `WorkspaceSwitcher.tsx`, `storage.ts`):** Replaced `Learn` with the default-ON `Pro` toggle (OFF activates Learner Mode with zero text underlines), removed the `$0 FEED` badge, and aligned all four workspace tabs on a single horizontal baseline.
+- **Split-Zone Watchlist & Market Pulse Rows (`TrackedEquitiesCard.tsx`, `MutualFundWatchlistCard.tsx`, `CryptoWatchlistCard.tsx`, `MarketNewsView.tsx`):** Clicking the left ticker/name zone switches or opens the asset only; clicking the right sparkline/price zone opens the expanded chart modal.
+- **Shared Two-Layer Watchlist Collapse & Dev API Bridge (`WatchlistRowShell.tsx`, `vite.config.ts`):** Unified smooth `AnimatePresence` two-layer exit mechanics across all watchlists and added dev-only `/api/*` SSR middleware.
+
+---
+
 ## [1.0.3] — 2026-12-17
 
 Patch release adding custom AXIOM browser favicons, Apple Touch icon, and matching in-app header brand logo.

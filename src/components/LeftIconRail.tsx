@@ -31,25 +31,19 @@ export function LeftIconRail({
     disabled?: boolean;
     badge?: string;
   }[] = [
-    { id: 'dcf', label: 'DCF Engine', icon: Calculator },
+    { id: 'dcf', label: 'Valuation Terminal', icon: Calculator },
+    { id: 'news', label: 'Live Market News', icon: Newspaper },
     {
       id: 'portfolio',
-      label: 'Portfolio Optimizer (v2 Coming Soon)',
+      label: 'Portfolio Optimizer (Coming Soon)',
       icon: Briefcase,
       disabled: true,
-      badge: 'v2',
-    },
-    {
-      id: 'news',
-      label: 'Live Market News (v2 Coming Soon)',
-      icon: Newspaper,
-      disabled: true,
-      badge: 'v2',
+      badge: 'Soon',
     },
   ];
 
   return (
-    <aside className="hidden w-16 shrink-0 flex-col items-center justify-between border-r border-[var(--border-hairline)] bg-[var(--bg-panel)] py-4 sm:flex">
+    <aside className="hidden w-16 shrink-0 flex-col items-center justify-between border-r border-[var(--border-divider)] bg-[var(--bg-header)] py-4 transition-colors duration-300 sm:flex">
       <div className="flex flex-col items-center gap-3">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -104,7 +98,7 @@ export function LeftIconRail({
       {/* Bottom Footer: Version Tag + Pulsing Status Dot + Vertical Mono Indicator */}
       <div className="flex flex-col items-center gap-2.5">
         <span className="font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
-          v1.0.3
+          v2.0.0
         </span>
 
         <span

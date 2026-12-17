@@ -1,4 +1,5 @@
 export type AppTab = 'dcf' | 'portfolio' | 'news';
+export type AssetWorkspace = 'indian_stocks' | 'global_stocks' | 'mutual_funds' | 'crypto';
 export type ThemeMode = 'dark' | 'light';
 
 export interface SearchQuote {
@@ -274,4 +275,187 @@ export interface EntryScorecard {
   whatsBad: string[];
   blocks: PlainEnglishBlock[];
   disclaimer: string;
+}
+
+/* ── Mutual Funds & SIP Projector ─────────────────────────────────────── */
+
+export type MutualFundPlan = 'Direct' | 'Regular' | 'ETF' | 'Global Fund';
+
+export interface MutualFundNavPoint {
+  date: string;
+  nav: number;
+}
+
+export interface MutualFundProfile {
+  id: string; // e.g. "AMFI:122639" or "SPY"
+  source: 'amfi' | 'yahoo';
+  schemeCode?: string;
+  symbol: string;
+  name: string;
+  amc: string;
+  category: string;
+  plan: MutualFundPlan;
+  currency: 'INR' | 'USD' | string;
+  currencySymbol: string;
+  latestNav: number;
+  navDate: string;
+  dayChangePct: number;
+  cagr1Y: number | null;
+  cagr3Y: number | null;
+  cagr5Y: number | null;
+  history: MutualFundNavPoint[];
+  isSeed?: boolean;
+}
+
+export interface MutualFundSearchItem {
+  id: string;
+  source: 'amfi' | 'yahoo';
+  symbol: string;
+  schemeCode?: string;
+  name: string;
+  sublabel: string;
+  plan: MutualFundPlan;
+}
+
+export interface SipAssumptions {
+  monthlySip: number;
+  initialLumpSum: number;
+  annualStepUpPct: number;
+  horizonYears: number;
+  expectedCagrPct: number;
+}
+
+export interface SipYearlyPoint {
+  year: number;
+  label: string;
+  invested: number;
+  corpus: number;
+  wealthGained: number;
+}
+
+export interface SipMatrixCell {
+  horizonYears: number;
+  cagrPct: number;
+  finalCorpus: number;
+  wealthGained: number;
+  isCurrent: boolean;
+}
+
+export interface SipProjectionResult {
+  totalInvested: number;
+  wealthGained: number;
+  finalCorpus: number;
+  wealthMultiple: number;
+  yearlySeries: SipYearlyPoint[];
+  horizonAxis: number[];
+  cagrAxis: number[];
+  matrix: SipMatrixCell[][];
+  whatsGood: string[];
+  whatsBad: string[];
+}
+
+/* ── Crypto Valuation & Scenarios ─────────────────────────────────────── */
+
+export type CryptoScenarioId = 'conservative' | 'base' | 'bull';
+
+export interface CryptoProfile {
+  symbol: string; // e.g. "BTC-USD"
+  name: string;
+  exchange: string;
+  currency: string;
+  currencySymbol: string;
+  spotPrice: number;
+  dayChangePct: number;
+  marketCap: number;
+  fdv: number;
+  circulatingSupply: number;
+  maxSupply: number | null; // null if uncapped
+  volume24h: number;
+  athPrice: number;
+  drawdownFromAthPct: number; // negative % e.g. -24.5
+  week52High: number;
+  week52Low: number;
+  sparkline: number[];
+  isSeed?: boolean;
+  lastUpdated?: string;
+}
+
+export interface CryptoAssumptions {
+  scenario: CryptoScenarioId;
+  targetMarketCapUsd: number; // in USD billions
+  supplyDilutionPct: number; // % of locked supply unlocked (or extra inflation %)
+}
+
+export interface CryptoMatrixCell {
+  targetMarketCapUsd: number; // USD billions
+  supplyDilutionPct: number;
+  impliedPrice: number;
+  upsidePct: number;
+  isCurrent: boolean;
+}
+
+export interface CryptoValuationResult {
+  impliedPrice: number;
+  upsidePct: number;
+  impliedFdv: number;
+  effectiveSupply: number;
+  dilutionDragPct: number;
+  circulatingPct: number | null;
+  fdvToMcap: number;
+  volumeToMcapPct: number;
+  mcapAxis: number[]; // USD billions
+  dilutionAxis: number[]; // %
+  matrix: CryptoMatrixCell[][];
+  whatsGood: string[];
+  whatsBad: string[];
+}
+
+/* ── Live Financial News ──────────────────────────────────────────────── */
+
+export type NewsCategory = 'all' | 'india' | 'global' | 'crypto';
+
+export type NewsTopic =
+  | 'EARNINGS'
+  | 'MACRO'
+  | 'MARKET RISK'
+  | 'CRYPTO'
+  | 'CORPORATE';
+
+export interface NewsMetricCallout {
+  value: string;
+  label: string;
+}
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  url: string;
+  publisher: string;
+  publishedAt: string;
+  category: Exclude<NewsCategory, 'all'>;
+  snippet?: string;
+  topic?: NewsTopic;
+  metrics?: NewsMetricCallout[];
+  readMinutes?: number;
+  mentionedTickers?: string[];
+  relatedTickers?: string[];
+}
+
+export interface MarketMoverItem {
+  symbol: string;
+  name: string;
+  workspace: AssetWorkspace;
+  price: number;
+  currencySymbol: string;
+  dayChangePct: number;
+  sparkline: number[];
+}
+
+export interface MoversResponse {
+  gainers: MarketMoverItem[];
+  losers: MarketMoverItem[];
+  quotesBySymbol: Record<string, MarketMoverItem>;
+  fetchedAt: string;
+  category?: string;
+  segmentLabel?: string;
 }

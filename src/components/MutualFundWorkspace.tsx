@@ -1,0 +1,1219 @@
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  LineChart,
+  RotateCcw,
+  ShieldAlert,
+  ThumbsDown,
+  ThumbsUp,
+  X,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SEED_MUTUAL_FUNDS } from '../data/seedMutualFunds';
+import {
+  defaultSipAssumptions,
+  evaluateSipProjection,
+  formatFundCurrency,
+} from '../engine/mutualFund';
+import { fetchMutualFundDetail, searchMutualFunds } from '../services/api';
+import type { MutualFundProfile, SipAssumptions } from '../types/valuation';
+import { AssetHeadlinesCard } from './AssetHeadlinesCard';
+import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
+import { MutualFundWatchlistCard } from './MutualFundWatchlistCard';
+
+interface MutualFundWorkspaceProps {
+  activeId: string;
+  customFunds: MutualFundProfile[];
+  removedSeedIds: string[];
+  sipById: Record<string, SipAssumptions>;
+  onSelectFund: (id: string) => void;
+  onAddOrUpdateFund: (fund: MutualFundProfile) => void;
+  onRemoveFund: (fund: MutualFundProfile) => boolean | void;
+  onRestoreDefaults: () => void;
+  onUpdateSip: (id: string, patch: Partial<SipAssumptions>) => void;
+  onResetSip: (id: string) => void;
+  searchOpen: boolean;
+  onSetSearchOpen: (open: boolean) => void;
+}
+
+function sliderBg(val: number, min: number, max: number): string {
+  const pct = Math.min(100, Math.max(0, ((val - min) / Math.max(1e-6, max - min)) * 100));
+  return `linear-gradient(to right, var(--slider-fill) ${pct}%, var(--slider-track) ${pct}%)`;
+}
+
+export function MutualFundWorkspace({
+  activeId,
+  customFunds,
+  removedSeedIds,
+  sipById,
+  onSelectFund,
+  onAddOrUpdateFund,
+  onRemoveFund,
+  onRestoreDefaults,
+  onUpdateSip,
+  onResetSip,
+  searchOpen,
+  onSetSearchOpen,
+}: MutualFundWorkspaceProps) {
+  const [hoverYearIdx, setHoverYearIdx] = useState<number | null>(null);
+  const [navModalFund, setNavModalFund] = useState<MutualFundProfile | null>(null);
+  const [wealthModalOpen, setWealthModalOpen] = useState(false);
+  const [wealthModalHoverIdx, setWealthModalHoverIdx] = useState<number | null>(null);
+  const refreshedIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!navModalFund && !wealthModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNavModalFund(null);
+        setWealthModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navModalFund, wealthModalOpen]);
+
+  const allFunds = useMemo(() => {
+    const removedSet = new Set(removedSeedIds.map((s) => s.toUpperCase()));
+    const map = new Map<string, MutualFundProfile>();
+    SEED_MUTUAL_FUNDS.forEach((f) => {
+      if (!removedSet.has(f.id.toUpperCase())) {
+        map.set(f.id.toUpperCase(), f);
+      }
+    });
+    customFunds.forEach((f) => map.set(f.id.toUpperCase(), f));
+    const list = Array.from(map.values());
+    return list.length > 0 ? list : [SEED_MUTUAL_FUNDS[0]];
+  }, [customFunds, removedSeedIds]);
+
+  const activeFund = useMemo(
+    () =>
+      allFunds.find((f) => f.id.toUpperCase() === activeId.toUpperCase()) ||
+      allFunds[0] ||
+      SEED_MUTUAL_FUNDS[0],
+    [allFunds, activeId],
+  );
+
+  // Background refresh active seed fund with live MFapi / Yahoo NAV once per session
+  useEffect(() => {
+    const key = activeFund.id.toUpperCase();
+    if (!activeFund.isSeed || refreshedIdsRef.current.has(key)) return;
+    refreshedIdsRef.current.add(key);
+    let cancelled = false;
+    void fetchMutualFundDetail(activeFund.id)
+      .then((live) => {
+        if (!cancelled && live && live.latestNav > 0) {
+          onAddOrUpdateFund({ ...live, isSeed: true });
+        }
+      })
+      .catch(() => {
+        // Keep offline seed fallback gracefully
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFund.id, activeFund.isSeed, onAddOrUpdateFund]);
+
+  const defaultSip = useMemo(() => defaultSipAssumptions(activeFund), [activeFund]);
+  const activeSip = useMemo<SipAssumptions>(
+    () => ({
+      ...defaultSip,
+      ...(sipById[activeFund.id] || {}),
+    }),
+    [defaultSip, sipById, activeFund.id],
+  );
+
+  const projection = useMemo(
+    () => evaluateSipProjection(activeFund, activeSip),
+    [activeFund, activeSip],
+  );
+
+  const isInr = activeFund.currency === 'INR';
+  const sym = activeFund.currencySymbol;
+  const sipMin = isInr ? 500 : 50;
+  const sipMax = isInr ? 100000 : 5000;
+  const sipStep = isInr ? 500 : 50;
+  const lumpMax = isInr ? 2500000 : 100000;
+  const lumpStep = isInr ? 25000 : 1000;
+
+  const handleSearchRemote = useCallback(async (q: string): Promise<AssetSearchMatch[]> => {
+    const matches = await searchMutualFunds(q);
+    return matches.map((m) => ({
+      id: m.id,
+      symbol: m.symbol,
+      name: m.name,
+      sublabel: m.sublabel,
+      badge: m.plan,
+    }));
+  }, []);
+
+  const handleSelectRemote = useCallback(
+    async (match: AssetSearchMatch) => {
+      const detail = await fetchMutualFundDetail(match.id);
+      onAddOrUpdateFund(detail);
+      onSelectFund(detail.id);
+    },
+    [onAddOrUpdateFund, onSelectFund],
+  );
+
+  // Build SVG wealth trajectory path coordinates
+  const chartGeom = useMemo(() => {
+    const series = projection.yearlySeries;
+    const w = 620;
+    const h = 210;
+    const padL = 12;
+    const padR = 12;
+    const padT = 16;
+    const padB = 26;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const maxVal = Math.max(1, ...series.map((s) => s.corpus));
+
+    const pts = series.map((s, idx) => {
+      const x =
+        series.length <= 1
+          ? padL + plotW / 2
+          : padL + (idx / (series.length - 1)) * plotW;
+      const yCorpus = padT + plotH - (s.corpus / maxVal) * plotH;
+      const yInvested = padT + plotH - (s.invested / maxVal) * plotH;
+      return { ...s, x, yCorpus, yInvested };
+    });
+
+    const corpusPath = pts
+      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yCorpus.toFixed(1)}`)
+      .join(' ');
+    const investedPath = pts
+      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yInvested.toFixed(1)}`)
+      .join(' ');
+    const areaPath =
+      pts.length > 0
+        ? `${corpusPath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+        : '';
+
+    return { w, h, padT, plotH, pts, corpusPath, investedPath, areaPath };
+  }, [projection.yearlySeries]);
+
+  const activePoint =
+    hoverYearIdx !== null && chartGeom.pts[hoverYearIdx]
+      ? chartGeom.pts[hoverYearIdx]
+      : chartGeom.pts[chartGeom.pts.length - 1];
+
+  const isPositive = activeFund.dayChangePct >= 0;
+
+  return (
+    <>
+      <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(265px,23fr)_minmax(0,45fr)_minmax(0,32fr)]">
+        {/* Column 1: Watchlist + SIP & Lump-Sum Sliders */}
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-4 xl:col-span-1">
+          <MutualFundWatchlistCard
+            funds={allFunds}
+            activeId={activeFund.id}
+            onSelectFund={onSelectFund}
+            onOpenNavChart={(fund) => setNavModalFund(fund)}
+            onRemoveFund={onRemoveFund}
+            onOpenSearch={() => onSetSearchOpen(true)}
+          />
+
+          <section className="axiom-card rounded-3xl p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <span className="micro-label">Wealth Projector</span>
+                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                  SIP & Lump-Sum Inputs
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onResetSip(activeFund.id)}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Defaults</span>
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Monthly SIP */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Monthly SIP
+                  </span>
+                  <span className="font-mono font-bold text-[var(--ink-primary)]">
+                    {formatFundCurrency(activeSip.monthlySip, activeFund.currency, sym)}/mo
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="aether-slider w-full"
+                  min={sipMin}
+                  max={sipMax}
+                  step={sipStep}
+                  value={Math.min(sipMax, Math.max(sipMin, activeSip.monthlySip))}
+                  style={{
+                    background: sliderBg(activeSip.monthlySip, sipMin, sipMax),
+                  }}
+                  onChange={(e) =>
+                    onUpdateSip(activeFund.id, { monthlySip: Number(e.target.value) })
+                  }
+                />
+              </div>
+
+              {/* Initial Lump Sum */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Initial Lump Sum
+                  </span>
+                  <span className="font-mono font-bold text-[var(--ink-primary)]">
+                    {formatFundCurrency(activeSip.initialLumpSum, activeFund.currency, sym)}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="aether-slider w-full"
+                  min={0}
+                  max={lumpMax}
+                  step={lumpStep}
+                  value={Math.min(lumpMax, Math.max(0, activeSip.initialLumpSum))}
+                  style={{
+                    background: sliderBg(activeSip.initialLumpSum, 0, lumpMax),
+                  }}
+                  onChange={(e) =>
+                    onUpdateSip(activeFund.id, { initialLumpSum: Number(e.target.value) })
+                  }
+                />
+              </div>
+
+              {/* Annual Step-Up % */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Annual Step-Up SIP
+                  </span>
+                  <span className="font-mono font-bold text-[var(--ink-primary)]">
+                    {activeSip.annualStepUpPct.toFixed(0)}% / yr
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="aether-slider w-full"
+                  min={0}
+                  max={25}
+                  step={1}
+                  value={activeSip.annualStepUpPct}
+                  style={{
+                    background: sliderBg(activeSip.annualStepUpPct, 0, 25),
+                  }}
+                  onChange={(e) =>
+                    onUpdateSip(activeFund.id, { annualStepUpPct: Number(e.target.value) })
+                  }
+                />
+              </div>
+
+              {/* Horizon */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Investment Horizon
+                  </span>
+                  <span className="font-mono font-bold text-[var(--ink-primary)]">
+                    {activeSip.horizonYears} Years
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="aether-slider w-full"
+                  min={1}
+                  max={25}
+                  step={1}
+                  value={activeSip.horizonYears}
+                  style={{
+                    background: sliderBg(activeSip.horizonYears, 1, 25),
+                  }}
+                  onChange={(e) =>
+                    onUpdateSip(activeFund.id, { horizonYears: Number(e.target.value) })
+                  }
+                />
+              </div>
+
+              {/* Expected CAGR */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Expected CAGR
+                  </span>
+                  <span className="font-mono font-bold text-[var(--ink-primary)]">
+                    {activeSip.expectedCagrPct.toFixed(1)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="aether-slider w-full"
+                  min={6}
+                  max={20}
+                  step={0.5}
+                  value={activeSip.expectedCagrPct}
+                  style={{
+                    background: sliderBg(activeSip.expectedCagrPct, 6, 20),
+                  }}
+                  onChange={(e) =>
+                    onUpdateSip(activeFund.id, { expectedCagrPct: Number(e.target.value) })
+                  }
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {activeFund.cagr3Y !== null ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSip(activeFund.id, {
+                          expectedCagrPct: Math.min(20, Math.max(6, activeFund.cagr3Y!)),
+                        })
+                      }
+                      className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                    >
+                      Match 3Y ({activeFund.cagr3Y.toFixed(1)}%)
+                    </button>
+                  ) : null}
+                  {activeFund.cagr5Y !== null ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSip(activeFund.id, {
+                          expectedCagrPct: Math.min(20, Math.max(6, activeFund.cagr5Y!)),
+                        })
+                      }
+                      className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                    >
+                      Match 5Y ({activeFund.cagr5Y.toFixed(1)}%)
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Column 2: Fund KPIs + Trajectory Chart + 5x5 Matrix */}
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-1">
+          {/* Fund KPI Strip */}
+          <section className="axiom-card rounded-3xl p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="micro-label">{activeFund.amc}</span>
+                  <span
+                    className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold"
+                    style={{
+                      color:
+                        activeFund.plan === 'Regular'
+                          ? 'var(--neg-ink)'
+                          : 'var(--pos-ink)',
+                      backgroundColor:
+                        activeFund.plan === 'Regular'
+                          ? 'var(--neg-bg)'
+                          : 'var(--pos-bg)',
+                      borderColor:
+                        activeFund.plan === 'Regular'
+                          ? 'var(--neg-border)'
+                          : 'var(--pos-border)',
+                    }}
+                  >
+                    {activeFund.plan} Plan
+                  </span>
+                </div>
+                <h1 className="mt-1 text-base font-bold text-[var(--ink-primary)]">
+                  {activeFund.name}
+                </h1>
+                <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                  {activeFund.category} · NAV as of {activeFund.navDate}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setNavModalFund(activeFund)}
+                title={`Expand ${activeFund.name} NAV chart`}
+                className="group shrink-0 cursor-pointer rounded-2xl border border-transparent px-2.5 py-1 text-right transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+              >
+                <div className="flex items-center justify-end gap-1 font-mono text-xl font-bold text-[var(--ink-primary)]">
+                  <span>
+                    {sym}
+                    {activeFund.latestNav.toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 text-[var(--ink-muted)] opacity-50 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink-primary)] group-hover:opacity-100"
+                    aria-hidden="true"
+                  />
+                </div>
+                <span
+                  className="mt-1 inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                  style={{
+                    color: isPositive ? 'var(--pos-ink)' : 'var(--neg-ink)',
+                    backgroundColor: isPositive ? 'var(--pos-bg)' : 'var(--neg-bg)',
+                    borderColor: isPositive
+                      ? 'var(--pos-border)'
+                      : 'var(--neg-border)',
+                  }}
+                >
+                  {isPositive ? '▲' : '▼'} {Math.abs(activeFund.dayChangePct).toFixed(2)}%
+                </span>
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {[
+                { label: '1Y CAGR', val: activeFund.cagr1Y },
+                { label: '3Y CAGR', val: activeFund.cagr3Y },
+                { label: '5Y CAGR', val: activeFund.cagr5Y },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="axiom-subcard flex items-center justify-between rounded-2xl px-3 py-2"
+                >
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                    {item.label}
+                  </span>
+                  <span
+                    className="font-mono text-xs font-bold"
+                    style={{
+                      color:
+                        item.val === null
+                          ? 'var(--ink-muted)'
+                          : item.val >= 0
+                            ? 'var(--pos-ink)'
+                            : 'var(--neg-ink)',
+                    }}
+                  >
+                    {item.val !== null ? `${item.val.toFixed(1)}%` : 'N/A'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Wealth Compounding Trajectory Chart */}
+          <section className="axiom-card group rounded-3xl p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setWealthModalOpen(true)}
+                title="Expand Wealth Compounding Trajectory"
+                className="cursor-pointer text-left"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="micro-label">Step-Up Compounding Curve</span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 text-[var(--ink-muted)] opacity-55 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink-primary)] group-hover:opacity-100"
+                    aria-hidden="true"
+                  />
+                </div>
+                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                  Invested Capital vs. Projected Corpus
+                </h2>
+              </button>
+              {activePoint ? (
+                <div className="flex items-center gap-3 font-mono text-xs">
+                  <span className="text-[var(--ink-muted)]">
+                    {activePoint.label}:{' '}
+                    <strong className="text-[var(--ink-primary)]">
+                      {formatFundCurrency(activePoint.corpus, activeFund.currency, sym)}
+                    </strong>
+                  </span>
+                  <span style={{ color: 'var(--pos-ink)' }}>
+                    +{formatFundCurrency(activePoint.wealthGained, activeFund.currency, sym)}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setWealthModalOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setWealthModalOpen(true);
+                }
+              }}
+              title="Click to expand Compounding Curve"
+              className="group/chart relative cursor-pointer overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 transition-colors hover:border-[var(--border-strong)]"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)]/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-muted)] opacity-0 backdrop-blur-sm transition-opacity group-hover/chart:opacity-100"
+              >
+                <span>Expand</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </span>
+              <svg
+                viewBox={`0 0 ${chartGeom.w} ${chartGeom.h}`}
+                className="h-52 w-full"
+                onMouseLeave={() => setHoverYearIdx(null)}
+              >
+                <defs>
+                  <linearGradient id="mf-corpus-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--chart-fcff)" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="var(--chart-fcff)" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+
+                {[0.25, 0.5, 0.75].map((frac) => {
+                  const y = chartGeom.padT + chartGeom.plotH * frac;
+                  return (
+                    <line
+                      key={frac}
+                      x1={12}
+                      x2={chartGeom.w - 12}
+                      y1={y}
+                      y2={y}
+                      stroke="var(--grid-line)"
+                      strokeDasharray="3 4"
+                    />
+                  );
+                })}
+
+                {chartGeom.areaPath ? (
+                  <path d={chartGeom.areaPath} fill="url(#mf-corpus-grad)" />
+                ) : null}
+
+                {chartGeom.investedPath ? (
+                  <path
+                    d={chartGeom.investedPath}
+                    fill="none"
+                    stroke="var(--ink-muted)"
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                  />
+                ) : null}
+
+                {chartGeom.corpusPath ? (
+                  <path
+                    d={chartGeom.corpusPath}
+                    fill="none"
+                    stroke="var(--chart-fcff)"
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ) : null}
+
+                {chartGeom.pts.map((pt, idx) => (
+                  <g key={pt.year}>
+                    <rect
+                      x={pt.x - 14}
+                      y={chartGeom.padT}
+                      width={28}
+                      height={chartGeom.plotH}
+                      fill="transparent"
+                      onMouseEnter={() => setHoverYearIdx(idx)}
+                    />
+                    <circle
+                      cx={pt.x}
+                      cy={pt.yCorpus}
+                      r={hoverYearIdx === idx ? 5 : 3}
+                      fill="var(--chart-fcff)"
+                      stroke="var(--bg-panel)"
+                      strokeWidth={1.5}
+                    />
+                    {chartGeom.pts.length <= 12 || idx % 2 === 0 || idx === chartGeom.pts.length - 1 ? (
+                      <text
+                        x={pt.x}
+                        y={chartGeom.h - 6}
+                        textAnchor="middle"
+                        className="fill-[var(--ink-muted)] font-mono text-[10px]"
+                      >
+                        {pt.label}
+                      </text>
+                    ) : null}
+                  </g>
+                ))}
+              </svg>
+
+              <div className="mt-2 flex items-center justify-between px-1 font-mono text-[11px] text-[var(--ink-muted)]">
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block h-2 w-2 rounded-full bg-[var(--chart-fcff)]" />
+                  Projected Corpus
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[var(--ink-muted)]" />
+                  Total Invested
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* 5x5 Horizon x Return % Maturity Matrix */}
+          <section className="axiom-card rounded-3xl p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="micro-label">5×5 Maturity Sensitivity</span>
+                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                  Return % (CAGR) vs. Horizon (Years)
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                Click tile to snap
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-separate border-spacing-1.5 font-mono text-xs">
+                <thead>
+                  <tr>
+                    <th className="px-2 py-1 text-left text-[10px] font-semibold text-[var(--ink-muted)]">
+                      CAGR \ YRS
+                    </th>
+                    {projection.horizonAxis.map((h) => (
+                      <th
+                        key={h}
+                        className="px-2 py-1 text-center text-[11px] font-semibold text-[var(--ink-secondary)]"
+                      >
+                        {h}Y
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {projection.matrix.map((row, rIdx) => (
+                    <tr key={projection.cagrAxis[rIdx]}>
+                      <td className="px-2 py-1 text-[11px] font-semibold text-[var(--ink-secondary)]">
+                        {projection.cagrAxis[rIdx].toFixed(1)}%
+                      </td>
+                      {row.map((cell) => (
+                        <td key={`${cell.cagrPct}-${cell.horizonYears}`}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateSip(activeFund.id, {
+                                horizonYears: cell.horizonYears,
+                                expectedCagrPct: cell.cagrPct,
+                              })
+                            }
+                            className={`flex w-full flex-col items-center rounded-2xl px-2 py-2 transition-transform hover:scale-[1.03] ${
+                              cell.isCurrent
+                                ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)] shadow-sm'
+                                : 'border border-[var(--pos-border)] bg-[var(--pos-bg)] text-[var(--pos-ink)]'
+                            }`}
+                          >
+                            <span className="text-[11px] font-bold">
+                              {formatFundCurrency(cell.finalCorpus, activeFund.currency, sym)}
+                            </span>
+                            <span className="text-[9.5px] opacity-80">
+                              +{formatFundCurrency(cell.wealthGained, activeFund.currency, sym)}
+                            </span>
+                          </button>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        {/* Column 3: Corpus Summary + Fund Scorecard + Asset Headlines */}
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-12 xl:col-span-1">
+          <section className="axiom-card rounded-3xl p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="micro-label">Projected Maturity</span>
+                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                  Corpus Breakdown
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNavModalFund(activeFund)}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                <LineChart className="h-3 w-3" />
+                <span>NAV Chart</span>
+              </button>
+            </div>
+
+            <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+              <div className="font-mono text-[11px] text-[var(--ink-muted)]">
+                FINAL CORPUS ({activeSip.horizonYears}Y @ {activeSip.expectedCagrPct.toFixed(1)}%)
+              </div>
+              <div className="mt-1 font-mono text-2xl font-bold text-[var(--ink-primary)]">
+                {formatFundCurrency(projection.finalCorpus, activeFund.currency, sym)}
+              </div>
+              <div
+                className="mt-1 font-mono text-xs font-semibold"
+                style={{ color: 'var(--pos-ink)' }}
+              >
+                {projection.wealthMultiple.toFixed(2)}× total invested capital
+              </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2 font-mono">
+              <div className="axiom-subcard rounded-2xl p-3">
+                <span className="text-[10px] text-[var(--ink-muted)]">TOTAL INVESTED</span>
+                <div className="mt-1 text-sm font-bold text-[var(--ink-primary)]">
+                  {formatFundCurrency(projection.totalInvested, activeFund.currency, sym)}
+                </div>
+              </div>
+              <div className="axiom-subcard rounded-2xl p-3">
+                <span className="text-[10px] text-[var(--ink-muted)]">WEALTH GAINED</span>
+                <div className="mt-1 text-sm font-bold" style={{ color: 'var(--pos-ink)' }}>
+                  +{formatFundCurrency(projection.wealthGained, activeFund.currency, sym)}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <AssetHeadlinesCard
+            symbol={activeFund.symbol}
+            query={activeFund.amc || activeFund.name}
+          />
+
+          {/* Zero-Jargon Fund Scorecard */}
+          <section className="axiom-card rounded-3xl p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <span className="micro-label">Zero-Jargon Audit</span>
+                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                  Fund Scorecard
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)]">
+                {activeFund.plan === 'Regular' ? (
+                  <ShieldAlert className="h-3 w-3 text-[var(--neg-color)]" />
+                ) : (
+                  <CheckCircle2 className="h-3 w-3 text-[var(--pos-color)]" />
+                )}
+                <span>{activeFund.plan}</span>
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              <div
+                className="rounded-2xl border p-3"
+                style={{
+                  borderColor: 'var(--pos-border)',
+                  backgroundColor: 'var(--pos-bg)',
+                }}
+              >
+                <div
+                  className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold"
+                  style={{ color: 'var(--pos-ink)' }}
+                >
+                  <ThumbsUp className="h-3.5 w-3.5" />
+                  <span>What&apos;s Good</span>
+                </div>
+                <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ink-primary)]">
+                  {projection.whatsGood.map((line, i) => (
+                    <li key={i}>• {line}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div
+                className="rounded-2xl border p-3"
+                style={{
+                  borderColor: 'var(--neg-border)',
+                  backgroundColor: 'var(--neg-bg)',
+                }}
+              >
+                <div
+                  className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold"
+                  style={{ color: 'var(--neg-ink)' }}
+                >
+                  <ThumbsDown className="h-3.5 w-3.5" />
+                  <span>What&apos;s Bad / Watch Out</span>
+                </div>
+                <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ink-primary)]">
+                  {projection.whatsBad.map((line, i) => (
+                    <li key={i}>• {line}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* Mutual Fund Search Modal */}
+      <AssetSearchModal
+        open={searchOpen}
+        onClose={() => onSetSearchOpen(false)}
+        placeholder="Search Indian AMFI schemes (Parag Parikh, Nifty 50) or ETFs (SPY, VFIAX)..."
+        liveSectionLabel="AMFI India & Global Fund Matches"
+        savedSectionLabel="Tracked Mutual Funds & ETFs"
+        savedItems={allFunds.map((f) => ({
+          id: f.id,
+          symbol: f.source === 'amfi' ? `AMFI:${f.schemeCode}` : f.symbol,
+          name: f.name,
+          sublabel: `${f.amc} · ${f.plan}`,
+          priceText: `${f.currencySymbol}${f.latestNav.toFixed(2)}`,
+          dayChangePct: f.dayChangePct,
+        }))}
+        activeId={activeFund.id}
+        hasRemovedSeeds={removedSeedIds.length > 0}
+        onRestoreDefaults={onRestoreDefaults}
+        onSelectSaved={onSelectFund}
+        onSearchRemote={handleSearchRemote}
+        onSelectRemote={handleSelectRemote}
+      />
+
+      {/* Lightweight NAV History Modal */}
+      <AnimatePresence>
+        {navModalFund ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setNavModalFund(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-5 shadow-2xl"
+            >
+              <div className="mb-4 flex items-start justify-between gap-2">
+                <div>
+                  <span className="micro-label">{navModalFund.amc} · Historical NAV</span>
+                  <h3 className="mt-0.5 text-base font-bold text-[var(--ink-primary)]">
+                    {navModalFund.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNavModalFund(null)}
+                  aria-label="Close NAV history chart"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <NavHistorySvg fund={navModalFund} />
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Expanded Wealth Compounding Trajectory Modal */}
+      <AnimatePresence>
+        {wealthModalOpen ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setWealthModalOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-3xl rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-5 shadow-2xl"
+            >
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <div>
+                  <span className="micro-label">
+                    {activeFund.amc} · Step-Up Compounding Trajectory
+                  </span>
+                  <h3 className="mt-0.5 text-base font-bold text-[var(--ink-primary)]">
+                    {activeFund.name} ({activeSip.horizonYears}Y @ {activeSip.expectedCagrPct.toFixed(1)}% CAGR)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWealthModalOpen(false)}
+                  aria-label="Close compounding trajectory modal"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {(() => {
+                const modalPt =
+                  wealthModalHoverIdx !== null && chartGeom.pts[wealthModalHoverIdx]
+                    ? chartGeom.pts[wealthModalHoverIdx]
+                    : chartGeom.pts[chartGeom.pts.length - 1];
+                return modalPt ? (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 font-mono text-xs">
+                    <span className="font-bold text-[var(--ink-primary)]">
+                      {modalPt.label}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="text-[var(--ink-secondary)]">
+                        Invested:{' '}
+                        <strong>
+                          {formatFundCurrency(modalPt.invested, activeFund.currency, sym)}
+                        </strong>
+                      </span>
+                      <span className="text-[var(--ink-primary)]">
+                        Corpus:{' '}
+                        <strong>
+                          {formatFundCurrency(modalPt.corpus, activeFund.currency, sym)}
+                        </strong>
+                      </span>
+                      <span style={{ color: 'var(--pos-ink)' }}>
+                        Gain: +
+                        <strong>
+                          {formatFundCurrency(modalPt.wealthGained, activeFund.currency, sym)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                ) : null;
+              })()}
+
+              <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+                <svg
+                  viewBox={`0 0 ${chartGeom.w} ${chartGeom.h}`}
+                  className="h-72 w-full select-none"
+                  onMouseLeave={() => setWealthModalHoverIdx(null)}
+                >
+                  <defs>
+                    <linearGradient id="mf-corpus-grad-modal" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--chart-fcff)" stopOpacity="0.3" />
+                      <stop offset="100%" stopColor="var(--chart-fcff)" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  {[0.25, 0.5, 0.75].map((frac) => {
+                    const y = chartGeom.padT + chartGeom.plotH * frac;
+                    return (
+                      <line
+                        key={`wm-grid-${frac}`}
+                        x1={12}
+                        x2={chartGeom.w - 12}
+                        y1={y}
+                        y2={y}
+                        stroke="var(--grid-line)"
+                        strokeDasharray="3 4"
+                      />
+                    );
+                  })}
+                  {chartGeom.areaPath ? (
+                    <path d={chartGeom.areaPath} fill="url(#mf-corpus-grad-modal)" />
+                  ) : null}
+                  {chartGeom.investedPath ? (
+                    <path
+                      d={chartGeom.investedPath}
+                      fill="none"
+                      stroke="var(--ink-muted)"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                    />
+                  ) : null}
+                  {chartGeom.corpusPath ? (
+                    <path
+                      d={chartGeom.corpusPath}
+                      fill="none"
+                      stroke="var(--chart-fcff)"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ) : null}
+                  {chartGeom.pts.map((pt, idx) => (
+                    <g key={`wm-${pt.year}`}>
+                      <rect
+                        x={pt.x - 14}
+                        y={chartGeom.padT}
+                        width={28}
+                        height={chartGeom.plotH}
+                        fill="transparent"
+                        onMouseEnter={() => setWealthModalHoverIdx(idx)}
+                      />
+                      <circle
+                        cx={pt.x}
+                        cy={pt.yCorpus}
+                        r={wealthModalHoverIdx === idx ? 5.5 : 3.25}
+                        fill="var(--chart-fcff)"
+                        stroke="var(--bg-panel)"
+                        strokeWidth={1.5}
+                      />
+                      {chartGeom.pts.length <= 12 ||
+                      idx % 2 === 0 ||
+                      idx === chartGeom.pts.length - 1 ? (
+                        <text
+                          x={pt.x}
+                          y={chartGeom.h - 6}
+                          textAnchor="middle"
+                          className="fill-[var(--ink-muted)] font-mono text-[10px]"
+                        >
+                          {pt.label}
+                        </text>
+                      ) : null}
+                    </g>
+                  ))}
+                </svg>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function NavHistorySvg({ fund }: { fund: MutualFundProfile }) {
+  const [navRange, setNavRange] = useState<'1M' | '6M' | '1Y' | '3Y' | 'MAX'>('3Y');
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const pts = useMemo(() => {
+    const all = fund.history;
+    if (all.length < 2) return all;
+    const latestMs = Date.parse(all[all.length - 1].date) || Date.now();
+    const daysMap: Record<typeof navRange, number> = {
+      '1M': 32,
+      '6M': 185,
+      '1Y': 366,
+      '3Y': 3 * 366,
+      MAX: 36500,
+    };
+    const cutoff = latestMs - daysMap[navRange] * 86_400_000;
+    const filtered = all.filter((p) => {
+      const ms = Date.parse(p.date);
+      return !Number.isFinite(ms) || ms >= cutoff;
+    });
+    return filtered.length >= 2 ? filtered : all;
+  }, [fund.history, navRange]);
+
+  if (pts.length < 2) {
+    return (
+      <p className="py-10 text-center text-xs text-[var(--ink-muted)]">
+        Insufficient NAV history points.
+      </p>
+    );
+  }
+  const w = 600;
+  const h = 230;
+  const pad = 16;
+  const navs = pts.map((p) => p.nav);
+  const min = Math.min(...navs);
+  const max = Math.max(...navs);
+  const span = Math.max(1e-6, max - min);
+
+  const coords = pts.map((p, i) => ({
+    ...p,
+    x: pad + (i / (pts.length - 1)) * (w - pad * 2),
+    y: pad + (1 - (p.nav - min) / span) * (h - pad * 2),
+  }));
+  const d = coords
+    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(' ');
+  const area = `${d} L ${coords[coords.length - 1].x.toFixed(1)} ${h - pad} L ${coords[0].x.toFixed(1)} ${h - pad} Z`;
+
+  const startNav = pts[0].nav;
+  const endNav = pts[pts.length - 1].nav;
+  const periodChangePct = startNav > 0 ? ((endNav - startNav) / startNav) * 100 : 0;
+  const activePt =
+    hoverIdx !== null && coords[hoverIdx] ? coords[hoverIdx] : coords[coords.length - 1];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-mono">
+          <span className="text-lg font-bold text-[var(--ink-primary)]">
+            {fund.currencySymbol}
+            {activePt.nav.toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </span>
+          <span className="text-xs text-[var(--ink-muted)]">{activePt.date}</span>
+          <span
+            className="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+            style={{
+              color: periodChangePct >= 0 ? 'var(--pos-ink)' : 'var(--neg-ink)',
+              backgroundColor: periodChangePct >= 0 ? 'var(--pos-bg)' : 'var(--neg-bg)',
+              borderColor:
+                periodChangePct >= 0 ? 'var(--pos-border)' : 'var(--neg-border)',
+            }}
+          >
+            {periodChangePct >= 0 ? '+' : ''}
+            {periodChangePct.toFixed(1)}% ({navRange})
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5 font-mono text-[11px]">
+          {(['1M', '6M', '1Y', '3Y', 'MAX'] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => {
+                setHoverIdx(null);
+                setNavRange(r);
+              }}
+              className={`rounded-full px-2.5 py-1 font-semibold transition-colors ${
+                navRange === r
+                  ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+        <svg
+          viewBox={`0 0 ${w} ${h}`}
+          className="h-56 w-full"
+          onMouseLeave={() => setHoverIdx(null)}
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            setHoverIdx(Math.round(relX * (coords.length - 1)));
+          }}
+        >
+          <defs>
+            <linearGradient id="nav-hist-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart-fcff)" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="var(--chart-fcff)" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+          <path d={area} fill="url(#nav-hist-grad)" />
+          <path d={d} fill="none" stroke="var(--chart-fcff)" strokeWidth={2.3} />
+          {hoverIdx !== null && coords[hoverIdx] ? (
+            <>
+              <line
+                x1={coords[hoverIdx].x}
+                x2={coords[hoverIdx].x}
+                y1={pad}
+                y2={h - pad}
+                stroke="var(--ink-muted)"
+                strokeDasharray="3 3"
+              />
+              <circle
+                cx={coords[hoverIdx].x}
+                cy={coords[hoverIdx].y}
+                r={4.5}
+                fill="var(--chart-fcff)"
+                stroke="var(--bg-panel)"
+                strokeWidth={2}
+              />
+            </>
+          ) : null}
+        </svg>
+        <div className="mt-2 flex items-center justify-between font-mono text-xs text-[var(--ink-muted)]">
+          <span>
+            {pts[0].date} · {fund.currencySymbol}
+            {pts[0].nav.toFixed(2)}
+          </span>
+          <span>
+            {pts[pts.length - 1].date} · {fund.currencySymbol}
+            {pts[pts.length - 1].nav.toFixed(2)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

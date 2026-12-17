@@ -7,6 +7,7 @@ import type { SearchQuote, TickerProfile } from '../types/valuation';
 interface SearchModalProps {
   open: boolean;
   onClose: () => void;
+  scope: 'in' | 'global';
   tickers: TickerProfile[];
   activeSymbol: string;
   hasRemovedSeeds?: boolean;
@@ -18,6 +19,7 @@ interface SearchModalProps {
 export function SearchModal({
   open,
   onClose,
+  scope,
   tickers,
   activeSymbol,
   hasRemovedSeeds = false,
@@ -68,7 +70,7 @@ export function SearchModal({
     setSearching(true);
     const timer = window.setTimeout(async () => {
       try {
-        const quotes = await searchTickers(q);
+        const quotes = await searchTickers(q, { scope });
         if (!cancelled) {
           setLiveQuotes(quotes);
         }
@@ -83,7 +85,7 @@ export function SearchModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, open]);
+  }, [query, open, scope]);
 
   const trimmed = query.trim().toUpperCase();
   const filteredTracked = tickers.filter(
@@ -170,7 +172,11 @@ export function SearchModal({
                     setQuery(e.target.value);
                     setError(null);
                   }}
-                  placeholder="Type company or ticker (Infosys, Tata Motors, NVIDIA, AAPL)..."
+                  placeholder={
+                    scope === 'in'
+                      ? 'Search Indian stocks (RELIANCE.NS, INFY.NS, TATAMOTORS.NS)...'
+                      : 'Search US & global stocks (NVDA, AAPL, 7267.T, ASML)...'
+                  }
                   className="w-full bg-transparent font-mono text-sm text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:outline-none"
                 />
                 {searching ? (
@@ -220,7 +226,7 @@ export function SearchModal({
                   <div className="mb-2 flex items-center justify-between px-1">
                     <span className="micro-label flex items-center gap-1.5">
                       <Globe className="h-3 w-3" />
-                      Global & NSE/BSE Matches
+                      {scope === 'in' ? 'NSE / BSE Live Matches' : 'US & Global Live Matches'}
                     </span>
                     <span className="font-mono text-[10px] text-[var(--ink-muted)]">
                       {remoteQuotes.length} Live
