@@ -61,33 +61,69 @@ jobs:
           # Clean up temporary keystore if created
           rm -f "${{ runner.temp }}/axiom-release.jks"
 
-      - name: Extract SHA-256 certificate fingerprint
+      - name: Verify APK signature & assetlinks.json match
         id: cert
         run: |
           APK_FILE="${{ steps.build.outputs.apk_path }}"
-          SHA256_FINGERPRINT=$(keytool -printcert -jarfile "$APK_FILE" | grep -oE '([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}' | head -n 1 | tr '[:lower:]' '[:upper:]')
+          BUILD_TYPE="${{ steps.build.outputs.build_type }}"
+          SHA256_FINGERPRINT=""
 
-          if [ -z "$SHA256_FINGERPRINT" ]; then
-            APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
-            if [ -n "$APKSIGNER" ]; then
-              RAW_HEX=$("$APKSIGNER" verify --print-certs "$APK_FILE" | grep -i "SHA-256 digest" | head -n 1 | awk -F': ' '{print $2}' | tr '[:lower:]' '[:upper:]')
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            echo "Running apksigner verify --print-certs on ${APK_FILE}..."
+            APKSIGNER_OUT=$("$APKSIGNER" verify --print-certs "$APK_FILE")
+            echo "$APKSIGNER_OUT"
+            RAW_HEX=$(echo "$APKSIGNER_OUT" | grep -i "SHA-256 digest" | head -n 1 | awk -F': ' '{print $2}' | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+            if [ -n "$RAW_HEX" ]; then
               SHA256_FINGERPRINT=$(echo "$RAW_HEX" | sed 's/../&:/g;s/:$//')
             fi
           fi
 
+          if [ -z "$SHA256_FINGERPRINT" ]; then
+            echo "Falling back to keytool -printcert -jarfile..."
+            SHA256_FINGERPRINT=$(keytool -printcert -jarfile "$APK_FILE" | grep -oE '([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}' | head -n 1 | tr '[:lower:]' '[:upper:]')
+          fi
+
+          echo "Extracted APK SHA-256: ${SHA256_FINGERPRINT:-UNAVAILABLE}"
           echo "sha256=${SHA256_FINGERPRINT:-UNAVAILABLE}" >> "$GITHUB_OUTPUT"
+
+          ASSETLINKS_MATCH="skipped (debug build)"
+          if [ "$BUILD_TYPE" = "release" ]; then
+            if [ -z "$SHA256_FINGERPRINT" ]; then
+              echo "ERROR: Could not extract SHA-256 certificate fingerprint from release APK."
+              exit 1
+            fi
+
+            MATCH_FOUND=$(node -e "
+              const fs = require('fs');
+              const data = JSON.parse(fs.readFileSync('public/.well-known/assetlinks.json', 'utf8'));
+              const expected = '$SHA256_FINGERPRINT'.toUpperCase();
+              const ok = Array.isArray(data) && data.some(entry =>
+                entry?.target?.package_name === 'app.axiom.terminal' &&
+                Array.isArray(entry?.target?.sha256_cert_fingerprints) &&
+                entry.target.sha256_cert_fingerprints.some(fp => String(fp).toUpperCase() === expected)
+              );
+              console.log(ok ? 'true' : 'false');
+            ")
+
+            if [ "$MATCH_FOUND" != "true" ]; then
+              echo "ERROR: Release APK SHA-256 (${SHA256_FINGERPRINT}) does NOT match public/.well-known/assetlinks.json!"
+              exit 1
+            fi
+            ASSETLINKS_MATCH="verified match against public/.well-known/assetlinks.json"
+            echo "Verified: APK SHA-256 matches public/.well-known/assetlinks.json."
+          fi
 
           {
             echo "## AXIOM Android TWA Build Summary"
             echo ""
-            echo "- **Build Type:** \`${{ steps.build.outputs.build_type }}\`"
+            echo "- **Build Type:** \`${BUILD_TYPE}\`"
             echo "- **Application ID:** \`app.axiom.terminal\`"
             echo "- **Target Origin:** \`https://axiom-dcf.vercel.app/?source=twa\`"
+            echo "- **AssetLinks Check:** ${ASSETLINKS_MATCH}"
             echo "- **Artifact:** \`Axiom-v3-preview-apk\`"
             echo ""
             echo "### Digital Asset Links SHA-256 Fingerprint"
-            echo "Copy this into \`public/.well-known/assetlinks.json\` to hide the browser URL bar in TWA mode:"
-            echo ""
             echo "\`\`\`text"
             echo "${SHA256_FINGERPRINT:-Could not extract SHA-256 fingerprint}"
             echo "\`\`\`"
