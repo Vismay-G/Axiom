@@ -60,23 +60,39 @@ AXIOM follows strict Semantic Versioning (`vMAJOR.MINOR.PATCH`). See [AGENTS.md]
 
 ### Standard Corporate FCFF Engine (`src/engine/dcf.ts`)
 
-$$\text{NOPAT} = \text{EBIT} \times (1 - \text{Tax Rate})$$
+```math
+\text{NOPAT} = \text{EBIT} \times (1 - \text{Tax Rate})
+```
 
-$$\text{FCFF} = \text{NOPAT} + \text{D\&A} - \text{CapEx} - \Delta\text{NWC}$$
+```math
+\text{FCFF} = \text{NOPAT} + \text{D\&A} - \text{CapEx} - \Delta\text{NWC}
+```
 
-$$\text{WACC} = \left(\frac{E}{D + E}\right)(R_f + \beta \cdot \text{ERP}) + \left(\frac{D}{D + E}\right)K_d(1 - \text{Tax Rate})$$
+```math
+\text{WACC} = \left(\frac{E}{D + E}\right)(R_f + \beta \cdot \text{ERP}) + \left(\frac{D}{D + E}\right)K_d(1 - \text{Tax Rate})
+```
 
-$$\text{Terminal Value (Gordon Growth)} = \frac{\text{FCFF}_n \times (1 + g)}{\text{WACC} - g}$$
+```math
+\text{Terminal Value (Gordon Growth)} = \frac{\text{FCFF}_n \times (1 + g)}{\text{WACC} - g}
+```
 
-$$\text{Equity Value} = \text{Enterprise Value} + \text{Cash \& Equivalents} - \text{Total Debt} - \text{Minority Interest} - \text{Preferred Stock}$$
+```math
+\text{Equity Value} = \text{Enterprise Value} + \text{Cash \& Equivalents} - \text{Total Debt} - \text{Minority Interest} - \text{Preferred Stock}
+```
 
 ### Financial Institutions — Residual Income Engine (`src/engine/residualIncome.ts`)
 
-$$K_e = R_f + \beta \cdot \text{ERP}$$
+```math
+K_e = R_f + \beta \cdot \text{ERP}
+```
 
-$$\text{Excess Return}_t = (\text{ROE} - K_e) \times \text{Beginning Book Value}_t$$
+```math
+\text{Excess Return}_t = (\text{ROE} - K_e) \times \text{Beginning Book Value}_t
+```
 
-$$\text{Intrinsic Equity Value} = \text{Current Book Value} + \sum_{t=1}^{n} \frac{\text{Excess Return}_t}{(1 + K_e)^t} + \text{PV}(\text{Terminal Excess Return})$$
+```math
+\text{Intrinsic Equity Value} = \text{Current Book Value} + \sum_{t=1}^{n} \frac{\text{Excess Return}_t}{(1 + K_e)^t} + \text{PV}(\text{Terminal Excess Return})
+```
 
 ---
 
