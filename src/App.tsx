@@ -124,7 +124,7 @@ function syncThemeColorMeta(mode: ThemeMode) {
   if (typeof document === 'undefined') return;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', mode === 'dark' ? '#141416' : '#F2F4F7');
+    meta.setAttribute('content', mode === 'dark' ? '#18181B' : '#FFFFFF');
   }
 }
 
