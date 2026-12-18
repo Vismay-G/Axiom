@@ -118,6 +118,14 @@ function isIndianSymbol(symbol: string): boolean {
   return upper.endsWith('.NS') || upper.endsWith('.BO');
 }
 
+function syncThemeColorMeta(mode: ThemeMode) {
+  if (typeof document === 'undefined') return;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', mode === 'dark' ? '#18181B' : '#FFFFFF');
+  }
+}
+
 export function App() {
   const initialPrefs = useMemo(() => loadGlobalPrefs(), []);
   const initialShared = useMemo(() => parseShareUrl(window.location.search), []);
@@ -300,6 +308,7 @@ export function App() {
   // Persist global prefs and each isolated workspace separately
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    syncThemeColorMeta(theme);
   }, [theme]);
 
   useEffect(() => {
@@ -1268,6 +1277,7 @@ export function App() {
           setTheme(nextTheme);
         });
         root.dataset.theme = nextTheme;
+        syncThemeColorMeta(nextTheme);
         window.setTimeout(() => {
           root.classList.remove('theme-switching', 'theme-switching-fade');
         }, 160);
@@ -1297,6 +1307,7 @@ export function App() {
           setTheme(nextTheme);
         });
         document.documentElement.dataset.theme = nextTheme;
+        syncThemeColorMeta(nextTheme);
       });
 
       void transition.ready
