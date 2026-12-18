@@ -73,7 +73,7 @@ jobs:
             echo "Running apksigner verify --print-certs on ${APK_FILE}..."
             APKSIGNER_OUT=$("$APKSIGNER" verify --print-certs "$APK_FILE")
             echo "$APKSIGNER_OUT"
-            RAW_HEX=$(echo "$APKSIGNER_OUT" | grep -i "SHA-256 digest" | head -n 1 | awk -F': ' '{print $2}' | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+            RAW_HEX=$(echo "$APKSIGNER_OUT" | grep -i "SHA-256 digest" | grep -oE '[0-9A-Fa-f]{64}' | head -n 1 | tr '[:lower:]' '[:upper:]')
             if [ -n "$RAW_HEX" ]; then
               SHA256_FINGERPRINT=$(echo "$RAW_HEX" | sed 's/../&:/g;s/:$//')
             fi
