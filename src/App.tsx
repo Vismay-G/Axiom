@@ -30,6 +30,7 @@ import { TrackedEquitiesCard } from './components/TrackedEquitiesCard';
 import { ValuationSnapshotCard } from './components/ValuationSnapshotCard';
 import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
 import { LearnContext } from './context/LearnContext';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { SEED_CRYPTO_TOKENS } from './data/seedCrypto';
 import { SEED_MUTUAL_FUNDS } from './data/seedMutualFunds';
 import {
@@ -118,6 +119,14 @@ function isIndianSymbol(symbol: string): boolean {
   return upper.endsWith('.NS') || upper.endsWith('.BO');
 }
 
+function syncThemeColorMeta(mode: ThemeMode) {
+  if (typeof document === 'undefined') return;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', mode === 'dark' ? '#141416' : '#F2F4F7');
+  }
+}
+
 export function App() {
   const initialPrefs = useMemo(() => loadGlobalPrefs(), []);
   const initialShared = useMemo(() => parseShareUrl(window.location.search), []);
@@ -140,6 +149,8 @@ export function App() {
   );
 
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
+  const { canInstall: canInstallApp, promptInstall: handleInstallApp } =
+    usePwaInstall();
   const [isProMode, setIsProMode] = useState<boolean>(initialPrefs.isProMode);
   const learnMode = !isProMode;
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
@@ -300,6 +311,7 @@ export function App() {
   // Persist global prefs and each isolated workspace separately
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    syncThemeColorMeta(theme);
   }, [theme]);
 
   useEffect(() => {
@@ -1268,6 +1280,7 @@ export function App() {
           setTheme(nextTheme);
         });
         root.dataset.theme = nextTheme;
+        syncThemeColorMeta(nextTheme);
         window.setTimeout(() => {
           root.classList.remove('theme-switching', 'theme-switching-fade');
         }, 160);
@@ -1297,6 +1310,7 @@ export function App() {
           setTheme(nextTheme);
         });
         document.documentElement.dataset.theme = nextTheme;
+        syncThemeColorMeta(nextTheme);
       });
 
       void transition.ready
@@ -1448,6 +1462,8 @@ export function App() {
             copilotOpen={copilotOpen}
             onToggleCopilot={() => setCopilotOpen((prev) => !prev)}
             isWakingEngine={isWakingEngine}
+            canInstallApp={canInstallApp}
+            onInstallApp={handleInstallApp}
           />
 
           <div className="flex flex-1 overflow-x-hidden">
@@ -1468,7 +1484,7 @@ export function App() {
                 />
               ) : null}
 
-              <main className="min-w-0 flex-1 overflow-y-auto p-3">
+              <main className="axiom-main-safe min-w-0 flex-1 overflow-y-auto p-3">
                 {activeTab === 'news' ? (
                   <MarketNewsView
                     watchlistSymbols={combinedWatchlistSymbols}

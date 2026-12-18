@@ -36,3 +36,14 @@ pnpm-debug.log*
 
 .vercel
 .env*
+
+# Android TWA builds & signing keys
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/.idea/
+*.jks
+*.keystore
+*.apk
+*.aab
