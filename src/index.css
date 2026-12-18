@@ -240,3 +240,11 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
   color: var(--ink-muted);
   font-weight: 600;
 }
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

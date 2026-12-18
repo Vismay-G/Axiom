@@ -4,6 +4,15 @@ All notable changes to **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH
 
 ---
 
+## [2.0.1] — 2026-12-18
+
+Mobile-only patch release fixing segmented pill-bar border distortion on narrow viewports while keeping desktop layouts unchanged.
+
+### Fixed
+- **Mobile Pill-Bar Overflow & Borders (`src/index.css`, `WorkspaceSwitcher.tsx`, `MarketNewsView.tsx`):** Added the Tailwind v4 `@utility no-scrollbar` helper and converted both the top asset-switcher tablist (`WorkspaceSwitcher`) and Live Wire category filter bar (`MarketNewsView`) from wrapping multi-row `rounded-full` containers into single-row horizontally swipeable `flex-nowrap overflow-x-auto no-scrollbar max-w-full rounded-full` containers with `shrink-0 whitespace-nowrap` buttons, preventing warped oval borders and horizontal page overflow at `390×844`.
+
+---
+
 ## [2.0.0] — 2026-12-17
 
 Major architectural release introducing four completely isolated asset-class workspaces, a Live Financial News & Market Pulse terminal, unified cross-market search, and an upgraded Light/Dark visual system.

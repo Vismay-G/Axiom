@@ -31,7 +31,7 @@ export function WorkspaceSwitcher({
       <div
         role="tablist"
         aria-label="Select Asset Class"
-        className="flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1"
       >
         {WORKSPACES.map((ws) => {
           const Icon = ws.icon;
@@ -43,7 +43,7 @@ export function WorkspaceSwitcher({
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelectWorkspace(ws.id)}
-              className={`relative inline-flex h-9 items-center justify-center gap-2 rounded-full px-3.5 ${
+              className={`relative inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-3.5 whitespace-nowrap ${
                 isActive
                   ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'

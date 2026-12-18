@@ -587,11 +587,11 @@ export function MarketNewsView({
 
         {/* Preset Categories + Custom Tag Pills + Inline Search & Tag Input */}
         <div className="flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-2.5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
             <div
               role="tablist"
               aria-label="News Wire Categories"
-              className="flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1"
+              className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1"
             >
               {WIRE_CATEGORIES.map((cat) => {
                 const active = wireCategory === cat.id;
@@ -602,7 +602,7 @@ export function MarketNewsView({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setWireCategory(cat.id)}
-                    className={`relative inline-flex h-7 items-center rounded-full px-3 text-xs leading-none ${
+                    className={`relative inline-flex h-7 shrink-0 items-center rounded-full px-3 text-xs leading-none whitespace-nowrap ${
                       active
                         ? 'font-bold text-[var(--accent-solid-ink)]'
                         : 'font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -715,9 +715,9 @@ export function MarketNewsView({
               e.preventDefault();
               pinCustomTag(searchQuery);
             }}
-            className="flex min-w-[270px] items-center gap-1.5 xl:min-w-[360px]"
+            className="flex min-w-0 max-w-full items-center gap-1.5 sm:min-w-[270px] xl:min-w-[360px]"
           >
-            <div className="relative min-w-[270px] flex-1">
+            <div className="relative min-w-0 flex-1 sm:min-w-[270px]">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
                 aria-hidden="true"
@@ -728,7 +728,7 @@ export function MarketNewsView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter headlines or pin tag (e.g. RBI, AI)..."
                 aria-label="Filter headlines or pin custom tag"
-                className="h-8 w-full min-w-[270px] rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-8 pr-7 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-solid-bg)] focus:outline-none"
+                className="h-8 w-full min-w-0 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-8 pr-7 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-solid-bg)] focus:outline-none sm:min-w-[270px]"
               />
               {searchQuery ? (
                 <button
