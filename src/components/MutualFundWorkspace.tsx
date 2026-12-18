@@ -21,6 +21,7 @@ import type { MutualFundProfile, SipAssumptions } from '../types/valuation';
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
 import { MutualFundWatchlistCard } from './MutualFundWatchlistCard';
+import { ConceptLabel, LearnSubtitle } from './TermPopover';
 
 interface MutualFundWorkspaceProps {
   activeId: string;
@@ -33,6 +34,7 @@ interface MutualFundWorkspaceProps {
   onRestoreDefaults: () => void;
   onUpdateSip: (id: string, patch: Partial<SipAssumptions>) => void;
   onResetSip: (id: string) => void;
+  onOpenAllNews?: () => void;
   searchOpen: boolean;
   onSetSearchOpen: (open: boolean) => void;
 }
@@ -53,6 +55,7 @@ export function MutualFundWorkspace({
   onRestoreDefaults,
   onUpdateSip,
   onResetSip,
+  onOpenAllNews,
   searchOpen,
   onSetSearchOpen,
 }: MutualFundWorkspaceProps) {
@@ -215,6 +218,15 @@ export function MutualFundWorkspace({
             onOpenSearch={() => onSetSearchOpen(true)}
           />
 
+          <div className="lg:hidden">
+            <AssetHeadlinesCard
+              symbol={activeFund.symbol}
+              query={activeFund.amc || activeFund.name}
+              maxItems={4}
+              onOpenAllNews={onOpenAllNews}
+            />
+          </div>
+
           <section className="axiom-card rounded-3xl p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
@@ -222,6 +234,7 @@ export function MutualFundWorkspace({
                 <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
                   SIP & Lump-Sum Inputs
                 </h2>
+                <LearnSubtitle text="Test how monthly contributions, upfront deposits, and yearly step-ups compound over time." />
               </div>
               <button
                 type="button"
@@ -237,9 +250,16 @@ export function MutualFundWorkspace({
               {/* Monthly SIP */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink-secondary)]">
+                  <ConceptLabel
+                    title="Monthly SIP (Systematic Investment Plan)"
+                    definition="Fixed amount invested every month regardless of market highs or lows—automatically buying more units when NAV dips and smoothing timing risk."
+                    badgeText="Rupee / Dollar Cost Averaging"
+                    badgeTone="positive"
+                    liveContext={`Current: ${formatFundCurrency(activeSip.monthlySip, activeFund.currency, sym)}/mo (${formatFundCurrency(activeSip.monthlySip * 12, activeFund.currency, sym)}/yr in Year 1)`}
+                    className="font-medium text-[var(--ink-secondary)]"
+                  >
                     Monthly SIP
-                  </span>
+                  </ConceptLabel>
                   <span className="font-mono font-bold text-[var(--ink-primary)]">
                     {formatFundCurrency(activeSip.monthlySip, activeFund.currency, sym)}/mo
                   </span>
@@ -263,9 +283,16 @@ export function MutualFundWorkspace({
               {/* Initial Lump Sum */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink-secondary)]">
+                  <ConceptLabel
+                    title="Initial Lump Sum"
+                    definition="One-time upfront capital deployed on Day 1. Unlike SIPs, the entire lump sum compounds from Month 1 over the full horizon."
+                    badgeText="Compounds from Day 1"
+                    badgeTone="positive"
+                    liveContext={`Upfront Capital: ${formatFundCurrency(activeSip.initialLumpSum, activeFund.currency, sym)}`}
+                    className="font-medium text-[var(--ink-secondary)]"
+                  >
                     Initial Lump Sum
-                  </span>
+                  </ConceptLabel>
                   <span className="font-mono font-bold text-[var(--ink-primary)]">
                     {formatFundCurrency(activeSip.initialLumpSum, activeFund.currency, sym)}
                   </span>
@@ -289,9 +316,16 @@ export function MutualFundWorkspace({
               {/* Annual Step-Up % */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink-secondary)]">
+                  <ConceptLabel
+                    title="Annual Step-Up SIP %"
+                    definition="Automatically increases your monthly SIP by a fixed percentage every year as your income grows—dramatically accelerating long-term corpus."
+                    badgeText="Higher step-up ↑ boosts corpus"
+                    badgeTone="positive"
+                    liveContext={`+ ${activeSip.annualStepUpPct.toFixed(0)}% SIP increase every 12 months`}
+                    className="font-medium text-[var(--ink-secondary)]"
+                  >
                     Annual Step-Up SIP
-                  </span>
+                  </ConceptLabel>
                   <span className="font-mono font-bold text-[var(--ink-primary)]">
                     {activeSip.annualStepUpPct.toFixed(0)}% / yr
                   </span>
@@ -315,9 +349,16 @@ export function MutualFundWorkspace({
               {/* Horizon */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink-secondary)]">
+                  <ConceptLabel
+                    title="Investment Horizon"
+                    definition="Total number of years your capital stays invested. Equity mutual funds reward longer horizons (7+ years) because compounding accelerates in later years."
+                    badgeText="Longer horizon ↑ multiplies wealth"
+                    badgeTone="positive"
+                    liveContext={`${activeSip.horizonYears} Years (${activeSip.horizonYears * 12} monthly contributions)`}
+                    className="font-medium text-[var(--ink-secondary)]"
+                  >
                     Investment Horizon
-                  </span>
+                  </ConceptLabel>
                   <span className="font-mono font-bold text-[var(--ink-primary)]">
                     {activeSip.horizonYears} Years
                   </span>
@@ -341,9 +382,16 @@ export function MutualFundWorkspace({
               {/* Expected CAGR */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink-secondary)]">
+                  <ConceptLabel
+                    title="Expected CAGR (Annual Return)"
+                    definition="Compound Annual Growth Rate: the steady yearly return percentage assumed across your holding period, compounded monthly."
+                    badgeText="Higher CAGR ↑ raises final corpus"
+                    badgeTone="positive"
+                    liveContext={`Model Return: ${activeSip.expectedCagrPct.toFixed(1)}% vs 3Y Actual: ${activeFund.cagr3Y !== null ? `${activeFund.cagr3Y.toFixed(1)}%` : 'N/A'}`}
+                    className="font-medium text-[var(--ink-secondary)]"
+                  >
                     Expected CAGR
-                  </span>
+                  </ConceptLabel>
                   <span className="font-mono font-bold text-[var(--ink-primary)]">
                     {activeSip.expectedCagrPct.toFixed(1)}%
                   </span>
@@ -427,7 +475,16 @@ export function MutualFundWorkspace({
                   {activeFund.name}
                 </h1>
                 <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
-                  {activeFund.category} · NAV as of {activeFund.navDate}
+                  {activeFund.category} ·{' '}
+                  <ConceptLabel
+                    title="NAV (Net Asset Value)"
+                    definition="Per-unit market price of the mutual fund—calculated daily as (Total Fund Assets minus Liabilities) divided by total units."
+                    badgeText="Daily unit price"
+                    liveContext={`Latest NAV: ${sym}${activeFund.latestNav.toFixed(2)} (${activeFund.navDate})`}
+                  >
+                    NAV
+                  </ConceptLabel>{' '}
+                  as of {activeFund.navDate}
                 </p>
               </div>
 
@@ -727,6 +784,7 @@ export function MutualFundWorkspace({
                 <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
                   Corpus Breakdown
                 </h2>
+                <LearnSubtitle text="Compares total money you put in against compounding gains at maturity." />
               </div>
               <button
                 type="button"
@@ -755,13 +813,29 @@ export function MutualFundWorkspace({
 
             <div className="mt-3 grid grid-cols-2 gap-2 font-mono">
               <div className="axiom-subcard rounded-2xl p-3">
-                <span className="text-[10px] text-[var(--ink-muted)]">TOTAL INVESTED</span>
+                <ConceptLabel
+                  title="Total Invested Capital"
+                  definition="Total out-of-pocket cash contributed across your initial lump sum plus all stepped-up monthly SIP installments."
+                  badgeText="Your principal"
+                  className="text-[10px] text-[var(--ink-muted)]"
+                >
+                  TOTAL INVESTED
+                </ConceptLabel>
                 <div className="mt-1 text-sm font-bold text-[var(--ink-primary)]">
                   {formatFundCurrency(projection.totalInvested, activeFund.currency, sym)}
                 </div>
               </div>
               <div className="axiom-subcard rounded-2xl p-3">
-                <span className="text-[10px] text-[var(--ink-muted)]">WEALTH GAINED</span>
+                <ConceptLabel
+                  title="Estimated Wealth Gained"
+                  definition="Pure investment profit earned above your principal: Projected Final Corpus minus Total Invested Capital."
+                  badgeText="Compounding profit"
+                  badgeTone="positive"
+                  liveContext={`${projection.wealthMultiple.toFixed(2)}× total invested capital`}
+                  className="text-[10px] text-[var(--ink-muted)]"
+                >
+                  WEALTH GAINED
+                </ConceptLabel>
                 <div className="mt-1 text-sm font-bold" style={{ color: 'var(--pos-ink)' }}>
                   +{formatFundCurrency(projection.wealthGained, activeFund.currency, sym)}
                 </div>
@@ -769,10 +843,13 @@ export function MutualFundWorkspace({
             </div>
           </section>
 
-          <AssetHeadlinesCard
-            symbol={activeFund.symbol}
-            query={activeFund.amc || activeFund.name}
-          />
+          <div className="hidden lg:block">
+            <AssetHeadlinesCard
+              symbol={activeFund.symbol}
+              query={activeFund.amc || activeFund.name}
+              onOpenAllNews={onOpenAllNews}
+            />
+          </div>
 
           {/* Zero-Jargon Fund Scorecard */}
           <section className="axiom-card rounded-3xl p-4">
@@ -783,14 +860,24 @@ export function MutualFundWorkspace({
                   Fund Scorecard
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)]">
+              <ConceptLabel
+                title="Plan Type & Expense Ratio Drag"
+                definition="Direct Plans & ETFs avoid distributor trail commissions (~0.8%–1.2%/yr), keeping significantly more compounding inside your portfolio compared to Regular Plans."
+                badgeText={
+                  activeFund.plan === 'Regular'
+                    ? 'Higher expense ratio drag'
+                    : 'Lower cost share class'
+                }
+                badgeTone={activeFund.plan === 'Regular' ? 'negative' : 'positive'}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)]"
+              >
                 {activeFund.plan === 'Regular' ? (
                   <ShieldAlert className="h-3 w-3 text-[var(--neg-color)]" />
                 ) : (
                   <CheckCircle2 className="h-3 w-3 text-[var(--pos-color)]" />
                 )}
                 <span>{activeFund.plan}</span>
-              </span>
+              </ConceptLabel>
             </div>
 
             <div className="space-y-3">

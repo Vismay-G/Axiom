@@ -73,7 +73,7 @@ export function TrackedEquitiesCard({
         </button>
       </div>
 
-      <div>
+      <div className="pt-2.5 pr-2.5">
         <AnimatePresence initial={false}>
           {tickers.map((ticker) => {
             const isPositive = ticker.dayChangePct >= 0;

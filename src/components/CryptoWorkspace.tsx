@@ -18,6 +18,7 @@ import type {
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
 import { CryptoWatchlistCard } from './CryptoWatchlistCard';
+import { ConceptLabel, LearnSubtitle } from './TermPopover';
 
 interface CryptoWorkspaceProps {
   activeSymbol: string;
@@ -31,6 +32,7 @@ interface CryptoWorkspaceProps {
   onUpdateAssumptions: (symbol: string, patch: Partial<CryptoAssumptions>) => void;
   onResetAssumptions: (symbol: string) => void;
   onOpenPriceChart: (token: CryptoProfile) => void;
+  onOpenAllNews?: () => void;
   searchOpen: boolean;
   onSetSearchOpen: (open: boolean) => void;
 }
@@ -58,6 +60,7 @@ export function CryptoWorkspace({
   onUpdateAssumptions,
   onResetAssumptions,
   onOpenPriceChart,
+  onOpenAllNews,
   searchOpen,
   onSetSearchOpen,
 }: CryptoWorkspaceProps) {
@@ -162,13 +165,30 @@ export function CryptoWorkspace({
             onOpenSearch={() => onSetSearchOpen(true)}
           />
 
+          <div className="lg:hidden">
+            <AssetHeadlinesCard
+              symbol={activeToken.symbol}
+              query={activeToken.name}
+              maxItems={4}
+              onOpenAllNews={onOpenAllNews}
+            />
+          </div>
+
           <section className="axiom-card rounded-3xl p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
-                <span className="micro-label">Scenario Engine</span>
+                <ConceptLabel
+                  title="Scenario Engine (Conservative / Base / Bull)"
+                  definition="Models implied token price under different total network Market Cap targets and future token supply unlocks—without guessing speculative hype."
+                  badgeText="MCap ÷ Effective Supply"
+                  className="micro-label"
+                >
+                  Scenario Engine
+                </ConceptLabel>
                 <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
                   Adoption & Dilution
                 </h2>
+                <LearnSubtitle text="Pick a preset or adjust Target Market Cap and Supply Dilution to see implied token price." />
               </div>
               <button
                 type="button"
@@ -220,9 +240,16 @@ export function CryptoWorkspace({
             <div className="space-y-4">
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink-secondary)]">
+                  <ConceptLabel
+                    title="Target Market Cap"
+                    definition="Your projected total network value (in USD Billions) under the selected adoption scenario. Implied Token Price = Target Market Cap ÷ Effective Supply."
+                    badgeText="Higher MCap ↑ raises implied price"
+                    badgeTone="positive"
+                    liveContext={`Current: ${formatUsdCompact(activeToken.marketCap)} → Target: ${formatUsdCompact(activeAssumptions.targetMarketCapUsd * 1e9)}`}
+                    className="font-medium text-[var(--ink-secondary)]"
+                  >
                     Target Market Cap
-                  </span>
+                  </ConceptLabel>
                   <span className="font-mono font-bold text-[var(--ink-primary)]">
                     {formatUsdCompact(activeAssumptions.targetMarketCapUsd * 1e9)}
                   </span>
@@ -254,11 +281,18 @@ export function CryptoWorkspace({
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--ink-secondary)]">
+                  <ConceptLabel
+                    title="Supply Dilution & Token Unlocks"
+                    definition="Percentage of currently locked tokens expected to unlock (or net new token issuance for uncapped chains). More tokens entering circulation dilute each token's price."
+                    badgeText="Higher dilution ↑ lowers implied price"
+                    badgeTone="negative"
+                    liveContext={`Dilution Price Drag: ${valuation.dilutionDragPct.toFixed(1)}%`}
+                    className="font-medium text-[var(--ink-secondary)]"
+                  >
                     {activeToken.maxSupply
                       ? 'Locked Supply Unlock %'
                       : 'Net Supply Issuance %'}
-                  </span>
+                  </ConceptLabel>
                   <span className="font-mono font-bold text-[var(--ink-primary)]">
                     {activeAssumptions.supplyDilutionPct.toFixed(0)}%
                   </span>
@@ -287,7 +321,7 @@ export function CryptoWorkspace({
         {/* Column 2: Token KPIs + Scenario Visual + 5x5 Sensitivity Matrix */}
         <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-1">
           <section className="axiom-card rounded-3xl p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <span className="micro-label">Digital Asset Fundamentals</span>
                 <h1 className="mt-1 text-lg font-bold text-[var(--ink-primary)]">
@@ -302,9 +336,9 @@ export function CryptoWorkspace({
                 type="button"
                 onClick={() => onOpenPriceChart(activeToken)}
                 title={`Expand ${activeToken.symbol} price chart`}
-                className="group shrink-0 cursor-pointer rounded-2xl border border-transparent px-2.5 py-1 text-right transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+                className="group flex shrink-0 cursor-pointer flex-row items-center gap-2.5 self-start rounded-2xl border border-transparent py-1 pr-2 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] sm:flex-col sm:items-end sm:gap-1 sm:self-auto sm:px-2.5 sm:text-right"
               >
-                <div className="flex items-center justify-end gap-1 font-mono text-xl font-bold text-[var(--ink-primary)]">
+                <div className="flex items-center gap-1 font-mono text-xl font-bold text-[var(--ink-primary)] sm:justify-end">
                   <span>{formatTokenPrice(activeToken.spotPrice)}</span>
                   <ArrowUpRight
                     className="h-3.5 w-3.5 text-[var(--ink-muted)] opacity-50 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink-primary)] group-hover:opacity-100"
@@ -312,7 +346,7 @@ export function CryptoWorkspace({
                   />
                 </div>
                 <span
-                  className="mt-1 inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                  className="inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold"
                   style={{
                     color: isPositive ? 'var(--pos-ink)' : 'var(--neg-ink)',
                     backgroundColor: isPositive ? 'var(--pos-bg)' : 'var(--neg-bg)',
@@ -328,25 +362,71 @@ export function CryptoWorkspace({
 
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {[
-                { label: 'MARKET CAP', value: formatUsdCompact(activeToken.marketCap) },
-                { label: 'FDV', value: formatUsdCompact(activeToken.fdv) },
+                {
+                  label: 'MARKET CAP',
+                  value: formatUsdCompact(activeToken.marketCap),
+                  tipTitle: 'Market Capitalization',
+                  tipDef:
+                    'Total value of all tokens currently circulating in the market (Spot Price × Circulating Supply).',
+                  tipBadge: 'Current liquid valuation',
+                },
+                {
+                  label: 'FDV',
+                  value: formatUsdCompact(activeToken.fdv),
+                  tipTitle: 'FDV (Fully Diluted Valuation)',
+                  tipDef:
+                    'What the total Market Cap would be if 100% of the Max Supply were unlocked today. A large gap above Market Cap signals future unlock supply.',
+                  tipBadge: `FDV / MCap: ${valuation.fdvToMcap.toFixed(2)}×`,
+                },
                 {
                   label: 'CIRCULATING %',
                   value:
                     valuation.circulatingPct !== null
                       ? `${valuation.circulatingPct.toFixed(1)}%`
                       : 'Uncapped',
+                  tipTitle: 'Circulating Supply Ratio',
+                  tipDef:
+                    'Share of maximum token supply already circulating. Higher percentages (>75%) mean less future unlock sell pressure.',
+                  tipBadge:
+                    valuation.circulatingPct !== null
+                      ? `${valuation.circulatingPct.toFixed(1)}% unlocked`
+                      : 'Uncapped supply chain',
                 },
-                { label: '24H VOLUME', value: formatUsdCompact(activeToken.volume24h) },
-                { label: 'ALL-TIME HIGH', value: formatTokenPrice(activeToken.athPrice) },
+                {
+                  label: '24H VOLUME',
+                  value: formatUsdCompact(activeToken.volume24h),
+                  tipTitle: '24-Hour Trading Volume',
+                  tipDef:
+                    'Dollar value traded across exchanges in the past 24 hours—measures market depth and execution liquidity.',
+                  tipBadge: `${valuation.volumeToMcapPct.toFixed(1)}% daily turnover`,
+                },
+                {
+                  label: 'ALL-TIME HIGH',
+                  value: formatTokenPrice(activeToken.athPrice),
+                  tipTitle: 'All-Time High (ATH)',
+                  tipDef:
+                    'Peak historical price recorded for this token—useful as a reference anchor alongside current drawdown.',
+                  tipBadge: 'Historical peak price',
+                },
                 {
                   label: 'ATH DRAWDOWN',
                   value: `${activeToken.drawdownFromAthPct.toFixed(1)}%`,
                   neg: activeToken.drawdownFromAthPct <= -40,
+                  tipTitle: 'Drawdown from All-Time High',
+                  tipDef:
+                    'How far below its historical peak price the token currently trades.',
+                  tipBadge: 'Distance from peak',
                 },
               ].map((kpi) => (
                 <div key={kpi.label} className="axiom-subcard rounded-2xl p-3 font-mono">
-                  <div className="text-[10px] text-[var(--ink-muted)]">{kpi.label}</div>
+                  <ConceptLabel
+                    title={kpi.tipTitle}
+                    definition={kpi.tipDef}
+                    badgeText={kpi.tipBadge}
+                    className="text-[10px] text-[var(--ink-muted)]"
+                  >
+                    {kpi.label}
+                  </ConceptLabel>
                   <div
                     className="mt-1 text-sm font-bold"
                     style={{
@@ -362,16 +442,16 @@ export function CryptoWorkspace({
 
           {/* Market Cap Comparison Bar Visual */}
           <section className="axiom-card rounded-3xl p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <span className="micro-label">Supply & Valuation Bridge</span>
-                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
-                  Current vs. Target Network Valuation
-                </h2>
+            <div className="mb-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="micro-label">Supply &amp; Valuation Bridge</span>
+                <span className="shrink-0 whitespace-nowrap font-mono text-xs text-[var(--ink-muted)]">
+                  FDV/MCap {valuation.fdvToMcap.toFixed(2)}×
+                </span>
               </div>
-              <span className="font-mono text-xs text-[var(--ink-muted)]">
-                FDV/MCap {valuation.fdvToMcap.toFixed(2)}×
-              </span>
+              <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                Current vs. Target Network Valuation
+              </h2>
             </div>
 
             <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 font-mono text-xs">
@@ -434,12 +514,12 @@ export function CryptoWorkspace({
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto no-scrollbar">
               <table className="w-full border-separate border-spacing-1.5 font-mono text-xs">
                 <thead>
                   <tr>
-                    <th className="px-2 py-1 text-left text-[10px] font-semibold text-[var(--ink-muted)]">
-                      DIL \ MCAP
+                    <th className="whitespace-nowrap px-2 py-1 text-left text-[11px] font-semibold text-[var(--ink-muted)]">
+                      DIL / MCAP
                     </th>
                     {valuation.mcapAxis.map((mcap) => (
                       <th
@@ -503,11 +583,18 @@ export function CryptoWorkspace({
             <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
               Implied Token Valuation
             </h2>
+            <LearnSubtitle text="Target price derived from your Target Market Cap divided by expected diluted supply." />
 
             <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-              <div className="font-mono text-[11px] text-[var(--ink-muted)]">
+              <ConceptLabel
+                title="Implied Token Price & Upside"
+                definition="Estimated fair token price under your Market Cap and Dilution scenario: (Target Market Cap) ÷ (Effective Circulating Supply)."
+                badgeText={`${isUpside ? '+' : ''}${valuation.upsidePct.toFixed(1)}% vs Spot`}
+                badgeTone={isUpside ? 'positive' : 'negative'}
+                className="font-mono text-[11px] text-[var(--ink-muted)]"
+              >
                 IMPLIED TOKEN PRICE
-              </div>
+              </ConceptLabel>
               <div className="mt-1 font-mono text-2xl font-bold text-[var(--ink-primary)]">
                 {formatTokenPrice(valuation.impliedPrice)}
               </div>
@@ -529,7 +616,15 @@ export function CryptoWorkspace({
                 </div>
               </div>
               <div className="axiom-subcard rounded-2xl p-3">
-                <span className="text-[10px] text-[var(--ink-muted)]">DILUTION DRAG</span>
+                <ConceptLabel
+                  title="Supply Dilution Drag"
+                  definition="Percentage reduction in implied token price caused by locked token unlocks or new token issuance compared to today's circulating supply."
+                  badgeText="Negative % = supply drag"
+                  badgeTone={valuation.dilutionDragPct < -5 ? 'negative' : 'neutral'}
+                  className="text-[10px] text-[var(--ink-muted)]"
+                >
+                  DILUTION DRAG
+                </ConceptLabel>
                 <div
                   className="mt-1 text-sm font-bold"
                   style={{
@@ -545,7 +640,13 @@ export function CryptoWorkspace({
             </div>
           </section>
 
-          <AssetHeadlinesCard symbol={activeToken.symbol} query={activeToken.name} />
+          <div className="hidden lg:block">
+            <AssetHeadlinesCard
+              symbol={activeToken.symbol}
+              query={activeToken.name}
+              onOpenAllNews={onOpenAllNews}
+            />
+          </div>
 
           <section className="axiom-card rounded-3xl p-4">
             <span className="micro-label">Zero-Jargon Audit</span>

@@ -61,7 +61,7 @@ export function MutualFundWatchlistCard({
         </button>
       </div>
 
-      <div>
+      <div className="pt-2.5 pr-2.5">
         <AnimatePresence initial={false}>
           {funds.map((fund) => {
             const isPositive = fund.dayChangePct >= 0;

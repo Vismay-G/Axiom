@@ -1,103 +1,105 @@
 # Changelog
 
-All notable changes to **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH`). See [AGENTS.md](AGENTS.md) for release and versioning rules.
+All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH`).
+
+---
+
+## [2.1.0] — 2026-12-18
+
+Mobile-browser ergonomics overhaul, full feature parity across all four asset workspaces, and visual polish across Light and Dark modes.
+
+### Added
+- **Cross-Workspace `Pro` & Learner Mode Parity:** The `Pro` toggle now stays pinned in the header across Mutual Funds and Crypto (both desktop and mobile), with plain-English Learner Mode tooltips covering NAV, SIP vs. Lump-Sum, CAGR, Market Cap, FDV, and supply dilution.
+- **Share & Excel Export for Funds and Crypto:** Added deep-link model sharing (`Share`) and formula-driven `.xlsx` workbook exports (`Export`) to both the Mutual Funds and Crypto workspaces.
+- **Mobile-First Contextual News:** Moved ticker- and asset-specific headlines directly below the Watchlist on mobile so live catalysts stay visible without scrolling past valuation models.
+
+### Improved
+- **Discoverable Mobile Navigation:** Tightened the mobile workspace switcher into a compact single row (`India` · `Global` · `Funds` · `Crypto`) so all four markets are immediately visible without horizontal scrolling.
+- **Unclipped Mobile Header & Full-Width Search:** Split the crowded mobile header into a clean top bar (moving `Share` and `Export` into a compact `⋯` menu) with a dedicated full-width `"Search markets..."` bar directly underneath.
+- **Lag-Free Mobile Theme Switching:** Switched phones to a snappy `150ms` Light/Dark crossfade to eliminate animation stalls on long pages, while preserving the circular View Transitions reveal on desktop.
+
+### Fixed
+- **Watchlist Remove (`×`) Button Contrast & Clipping:** Fixed top-edge clipping on desktop and added high-contrast fills with outer cutout rings so remove buttons stand out cleanly against active card borders in both Light and Dark Mode.
+- **Crypto Card Alignment:** Standardized mobile price headers for long prices (such as Bitcoin), aligned the `FDV/MCap` valuation bridge cleanly, and tidied the `5×5` scenario matrix corner header.
 
 ---
 
 ## [2.0.1] — 2026-12-18
 
-Mobile-only patch release fixing segmented pill-bar border distortion on narrow viewports while keeping desktop layouts unchanged.
+Quick mobile layout patch.
 
 ### Fixed
-- **Mobile Pill-Bar Overflow & Borders (`src/index.css`, `WorkspaceSwitcher.tsx`, `MarketNewsView.tsx`):** Added the Tailwind v4 `@utility no-scrollbar` helper and converted both the top asset-switcher tablist (`WorkspaceSwitcher`) and Live Wire category filter bar (`MarketNewsView`) from wrapping multi-row `rounded-full` containers into single-row horizontally swipeable `flex-nowrap overflow-x-auto no-scrollbar max-w-full rounded-full` containers with `shrink-0 whitespace-nowrap` buttons, preventing warped oval borders and horizontal page overflow at `390×844`.
+- **Segmented Pill-Bar Overflow:** Prevented workspace and Live Wire filter bars from wrapping into distorted multi-row borders on narrow phone screens.
 
 ---
 
 ## [2.0.0] — 2026-12-17
 
-Major architectural release introducing four completely isolated asset-class workspaces, a Live Financial News & Market Pulse terminal, unified cross-market search, and an upgraded Light/Dark visual system.
+Major platform release expanding AXIOM from an equity-only tool into a four-workspace multi-asset valuation and live news terminal.
 
 ### Added
-- **Four Isolated Asset-Class Workspaces (`WorkspaceSwitcher.tsx`, `src/services/storage.ts`, `src/App.tsx`):**
-  - **Indian Stocks (`axiom_watchlist_in`):** Dedicated NSE/BSE Watchlist (`RELIANCE.NS`, `TCS.NS`, `HDFCBANK.NS`), India-scoped ticker search, Corporate FCFF & Bank Residual Income engines, WACC builder, EV-to-Equity bridge, 5×5 sensitivity matrix, and Zero-Jargon Scorecard.
-  - **Foreign Stocks (`axiom_watchlist_global`):** Isolated US/Global Watchlist (`AAPL`, `MSFT`, `NVDA`, `7267.T`), global ticker search (excluding `.NS`/`.BO`), and FX-normalized DCF / Residual Income instance.
-  - **Mutual Funds (`api/mf.ts`, `src/engine/mutualFund.ts`, `MutualFundWorkspace.tsx`, `axiom_watchlist_mf`):** `api.mfapi.in` integration for Indian AMFI schemes (Direct & Regular plans) plus `yahoo-finance2` for global ETFs/funds (`NIFTYBEES.NS`, `SPY`, `VFIAX`), 1Y/3Y/5Y CAGR KPIs, interactive Step-Up SIP & Lump-Sum wealth projector with expandable compounding curve, 5×5 Horizon × Return % maturity matrix, and Zero-Jargon Fund Scorecard.
-  - **Crypto (`api/crypto/[symbol].ts`, `src/engine/crypto.ts`, `CryptoWorkspace.tsx`, `axiom_watchlist_crypto`):** `yahoo-finance2` crypto valuation (`BTC-USD`, `ETH-USD`, `SOL-USD`, `BNB-USD`), Market Cap, FDV, Circulating vs. Max Supply %, 24h Volume, ATH drawdown, Conservative/Base/Bull Market Cap & Supply Dilution sliders, 5×5 sensitivity matrix, and Zero-Jargon Tokenomics Scorecard.
-- **Live Financial News & Category-Synced Market Pulse (`api/news.ts`, `api/movers.ts`, `MarketNewsView.tsx`, `AssetHeadlinesCard.tsx`):**
-  - Real-time news aggregation from `yahoo-finance2` and public RSS feeds (Economic Times, Mint Markets, Yahoo Finance RSS, Cointelegraph) with `s-maxage=300` CDN caching and a contextual **Latest Headlines** strip at the bottom of every active workspace.
-  - 68%/32% editorial feed with `6px` semantic left accent borders, multi-toggle `Live Distribution` topic bars, persistent custom keyword/topic tag pinning (`axiom_news_custom_tags`), and non-truncated inline search filtering.
-  - Market-wide **Top Gainers** & **Top Losers** synced dynamically to `All Stories`, `India / NSE` (24-stock Nifty basket), `Global Markets` (Yahoo `day_gainers`/`day_losers` screeners), `Crypto` (22-pair liquid universe), and `Corporate & Earnings`.
-- **Universal Cross-Market Search & Expanded Chart Modals (`GlobalSearchModal.tsx`, `HeroTrajectoryChart.tsx`, `PriceHistoryModal.tsx`):**
-  - Top `"Search markets..."` bar (`Alt+A`, `⌘K`, `/`) with the muted line-drawn AXIOM `A · A` shortcut pill searches across all four asset classes and navigates straight to the target workspace.
-  - Added an **Expanded Trajectory Modal** on `Cash Flow & Present Value` (and `Invested Capital vs. Projected Corpus`), plus clickable Current Spot / NAV boxes across workspaces.
+- **Four Dedicated Asset Workspaces:**
+  - **Indian Stocks:** Isolated NSE/BSE watchlist, corporate FCFF & bank Residual Income valuation, WACC builder, EV-to-Equity bridge, and `5×5` sensitivity matrix.
+  - **Foreign Stocks:** Separate global equity watchlist (`NASDAQ`, `NYSE`, `LSE`, `TSE`) with automatic cross-currency normalization.
+  - **Mutual Funds:** Live Indian AMFI fund data and global ETFs with 1Y/3Y/5Y CAGR metrics, interactive Step-Up SIP & Lump-Sum wealth projections, and a `5×5` horizon-vs-return matrix.
+  - **Crypto:** Live token fundamentals (Market Cap, FDV, Circulating Supply %, 24h Volume, ATH drawdown) with Conservative, Base, and Bull adoption & dilution scenario modeling.
+- **Live Financial News & Market Pulse:** Editorial news wire aggregating global, Indian, and crypto headlines with color-coded topic borders, persistent custom tag pinning, and market-wide **Top Gainers / Top Losers** synced to the active filter.
+- **Universal Market Search & Expanded Charts:** Upgraded the top `"Search markets..."` bar (`Alt+A` / `⌘K`) to search and jump straight across all four workspaces, and added expandable trajectory and price history modals.
 
-### Changed
-- **Discord-Inspired Neutral Charcoal Dark Mode & Circular Theme Ripple (`src/index.css`, `src/App.tsx`, `TopCommandBar.tsx`, `LeftIconRail.tsx`):** Updated Dark Mode surfaces (`#141416` canvas, `#18181B` header/rail with `#27272A` dividers, `#1D1D21` primary cards, `#25252A` elevated sub-cards) and added a circular View Transitions API ripple reveal on theme toggle.
-- **`Pro` / Learner Mode Toggle & Header Alignment (`TopCommandBar.tsx`, `WorkspaceSwitcher.tsx`, `storage.ts`):** Replaced `Learn` with the default-ON `Pro` toggle (OFF activates Learner Mode with zero text underlines), removed the `$0 FEED` badge, and aligned all four workspace tabs on a single horizontal baseline.
-- **Split-Zone Watchlist & Market Pulse Rows (`TrackedEquitiesCard.tsx`, `MutualFundWatchlistCard.tsx`, `CryptoWatchlistCard.tsx`, `MarketNewsView.tsx`):** Clicking the left ticker/name zone switches or opens the asset only; clicking the right sparkline/price zone opens the expanded chart modal.
-- **Shared Two-Layer Watchlist Collapse & Dev API Bridge (`WatchlistRowShell.tsx`, `vite.config.ts`):** Unified smooth `AnimatePresence` two-layer exit mechanics across all watchlists and added dev-only `/api/*` SSR middleware.
+### Improved
+- **Refined Dark Mode & Theme Reveal:** Introduced a deeper neutral-charcoal Dark Mode palette paired with a circular View Transitions reveal when switching themes.
+- **`Pro` Mode Default:** Replaced the `Learn` button with a default-ON `Pro` toggle (toggling it off enables Learner Mode tooltips without text underlines).
+- **Split-Zone Watchlists:** Clicking a ticker name switches the active asset cleanly, while clicking the sparkline or price expands the full price history chart.
 
 ---
 
 ## [1.0.3] — 2026-12-17
 
-Patch release adding custom AXIOM browser favicons, Apple Touch icon, and matching in-app header brand logo.
+Brand identity update.
 
 ### Added
-- **Custom AXIOM Brand & Favicon Assets (`public/`):** Added centered `public/logo.png` (`512×512`), `public/apple-touch-icon.png` (`180×180` rounded on `#111113`), `public/favicon-32x32.png` (`32×32`), and razor-sharp vector `public/favicon.svg` (curvy white `A` monogram with emerald `#10B981` growth trend line on a `#111113` rounded-square badge).
-
-### Changed
-- **HTML Favicon & Header Brand Mark (`index.html`, `src/components/TopCommandBar.tsx`):** Wired `<link rel="icon">`, `<link rel="apple-touch-icon">`, and `<meta name="theme-color" content="#111113" />` into `index.html`, and replaced the placeholder dot in the top-left `AXIOM` header badge with the matching `#111113` `rounded-xl` AXIOM logo mark.
+- **Custom AXIOM Branding:** Added vector and high-resolution favicons, an Apple Touch icon, and the matching AXIOM monogram badge in the top header.
 
 ---
 
 ## [1.0.2] — 2026-12-17
 
-Patch release making Light Mode the default theme for new sessions and fixing Watchlist rapid multi-item removal collisions.
+Theme default and watchlist stability patch.
 
-### Changed
-- **Light Mode Default Theme (`index.html`, `src/index.css`, `src/services/storage.ts`, `src/App.tsx`):** Updated the initial `<html>` theme, CSS `:root` defaults, pre-hydration storage script, and persisted state defaults so first-time visitors boot directly into Light Mode with zero dark flash, while preserving Dark Mode's locked obsidian palette and `localStorage` user theme persistence when toggled.
+### Improved
+- **Light Mode by Default:** New sessions now open directly in AXIOM's clean Light Mode with zero dark-flash on load, while remembering users who switch to Dark Mode.
 
 ### Fixed
-- **Watchlist Rapid Multi-Remove Overlap & Exit Animation (`src/components/TrackedEquitiesCard.tsx`, `src/App.tsx`):** Replaced container `space-y-*` + `layout` spring exits with a two-layer `WatchlistRow` wrapper inside `<AnimatePresence initial={false}>` (`overflow-hidden`, `pointer-events-none` on exit, crisp `0.18s` `height: 0` collapse, and synchronous ref-guarded functional state updates) so back-to-back removals never collide, leave lingering `×` buttons, or corrupt the active ticker or Undo toast.
+- **Rapid Watchlist Removals:** Fixed card overlap and stray remove buttons when deleting multiple watchlist items back-to-back.
 
 ---
 
 ## [1.0.1] — 2026-12-17
 
-Patch release improving pill hover contrast, Watchlist management, and diagnostic readability.
-
-### Fixed
-- **Active Pill & `TermPopover` Hover Contrast:** Removed hardcoded dark hover text overrides on `TermLabel` (`TermPopover.tsx`) and active `layoutId` pills (`Gordon Growth` / `Terminal Multiple (EV/EBITDA)`, `5Y` / `10Y`, `Learn`, `Copilot`, `Explain in Plain English`, timeframe pills), preserving crisp contrast in both Light (`#111113` + white text) and Dark modes, and tidied `Terminal Multiple (EV/EBITDA)` vertical centering.
+Usability and contrast refinements.
 
 ### Added
-- **Watchlist Item Removal & Undo (`TrackedEquitiesCard.tsx`, `SearchModal.tsx`, `App.tsx`):** Added hover-reveal circular `×` remove buttons on Watchlist cards with smooth `AnimatePresence` + `layout` collapse, automatic active-ticker fallback, `localStorage` persistence (`removedSeedSymbols`), a 4-second `Removed [TICKER] — Undo` toast, a single-item guard, and a `"Reset defaults"` button in the `+ Add` search modal.
+- **Watchlist Management & Undo:** Added circular `×` remove buttons on Watchlist cards with smooth row collapse, a 4-second Undo toast, and a `"Reset defaults"` option in search.
 
-### Changed
-- **Clearer `Industry Model Check` Badges (`DiagnosticsStrip.tsx`, `glossary.ts`):** Renamed status pills to `CORPORATE CASH FLOW`, `BANK EQUITY MODEL`, and `ETF / FUND (NO DCF)`, and wired an `Industry Model` hover popover explaining when FCFF, Bank Equity Return, or ETF guardrails apply.
+### Improved
+- **Clearer Valuation Model Badges:** Renamed diagnostic labels to `CORPORATE CASH FLOW`, `BANK EQUITY MODEL`, and `ETF / FUND (NO DCF)` with plain-English hover explanations.
+
+### Fixed
+- **Active Pill Contrast:** Resolved dark-on-dark hover text issues across segmented toggles and interactive concept labels in both Light and Dark Mode.
 
 ---
 
 ## [1.0.0] — 2026-12-17
 
-Initial production release of the **AXIOM** institutional equity valuation terminal on Vercel (`https://axiom-dcf.vercel.app`).
+Initial production launch of **AXIOM** on Vercel (`https://axiom-dcf.vercel.app`).
 
-### Valuation Engines & Financial Modeling
-- **Client-Side Corporate FCFF Engine (`src/engine/dcf.ts`):** Zero-lag 5Y/10Y Unlevered Free Cash Flow projections (`EBIT (1 - t) [NOPAT]`, `Depreciation & Amortization`, `CapEx`, `ΔNWC`), Gordon Growth & Terminal Multiple (`EV/EBITDA`) modes, EV-to-Equity Bridge, and 5×5 `WACC` vs `Terminal g` Sensitivity Matrix.
-- **Bank & NBFC Residual Income Guardrail (`src/engine/residualIncome.ts`):** Automatically switches Financial Services, Banking, NBFC, and Insurance tickers (`HDFCBANK.NS`) to Excess Return / Residual Income valuation (`ROE` vs `Ke`).
-- **Bottom-Up WACC Builder (`src/engine/wacc.ts`):** Live CAPM Cost of Equity (`Ke = Rf + β × ERP`) and after-tax Cost of Debt weighting with interactive Sovereign 5Y/10Y yields.
-- **ETF / Fund Guardrail:** Detects ETFs and Mutual Funds (`quoteType === "ETF" | "MUTUALFUND"`) in Diagnostics and Copilot, steering users to market price history instead of corporate cash-flow valuation.
+### Valuation & Financial Modeling
+- **Zero-Lag Client-Side DCF Engine:** Instant 5-year and 10-year Unlevered Free Cash Flow (`FCFF`) projections with Gordon Growth & EV/EBITDA exit modes, bottom-up CAPM WACC builder, EV-to-Equity bridge, and interactive `5×5` sensitivity matrix.
+- **Automatic Accounting Guardrails:** Detects Banks, NBFCs, and insurers to switch automatically to a Residual Income (`ROE` vs. `Ke`) model, and flags ETFs/funds away from corporate DCF assumptions.
 
-### Live Global + NSE/BSE Market Data & Exports
-- **Native Vercel Serverless API (`api/`):**
-  - `GET /api/search`: Live autocomplete across NSE, BSE, NASDAQ, NYSE, LSE, TSX, and TSE via `yahoo-finance2`.
-  - `GET /api/ticker/[symbol]`: Quote, profile, capital structure, and multi-year `fundamentalsTimeSeries` with cross-currency (`financialCurrency`) normalization, low-rate terminal growth clamping, patchy-statement `Est.` tags, and HTTP caching.
-  - `GET /api/chart/[symbol]`: Historical OHLCV price candles (`1D`, `1W`, `1M`, `6M`, `1Y`, `5Y`, `MAX`) powering the interactive Price History Modal.
-  - `POST /api/export-xlsx`: Generates styled 3-sheet workbooks (`Assumptions`, `DCF_Model`, `Sensitivity_Matrix`) via `exceljs` with live Excel formulas, pre-computed numeric cached results (Protected-View-safe), and `fullCalcOnLoad`.
-  - `GET /api/health`: Runtime status endpoint.
+### Market Data & Exports
+- **Live Global & Indian Feeds:** Serverless market API powering autocomplete search, multi-year financial statements with currency normalization, and interactive historical OHLCV price charts (`1D` through `MAX`) with a Fair Value overlay.
+- **Formula-Driven Excel Exports:** Downloads styled 3-sheet `.xlsx` valuation workbooks (`Assumptions`, `DCF_Model`, `Sensitivity_Matrix`) with live Excel formulas ready for Protected View.
 
-### Interface, Education & UX
-- **Zero-Friction Terminal:** Direct dashboard entry, `localStorage` persistence, URL query-param model sharing (`?t=RELIANCE.NS&g=...`), 5 offline seed equities, and inline-editable schedule overrides with 650ms downstream ripple highlight.
-- **Adaptive Dark & Light Themes:** Obsidian Dark Mode default and zero-blue elevated Light Mode toggle (`#F2F4F7` / `#FFFFFF` / `#111113`), Watchlist inline SVG sparklines, and emerald/crimson financial signals.
-- **Interactive Price History Modal:** Clicking any Watchlist sparkline opens a timeframe-switchable OHLCV area chart with magnetic scrubbing and an `"Overlay Fair Value"` toggle.
-- **Beginner Education Layer:** Optional `Learn Mode` toggle, `@floating-ui/react` concept cards for 19 Mumbai University / B.Com / institutional finance terms (with `hoverOnly` control priority on buttons/tabs), live slider delta badges & intuition hints, and **Axiom Copilot** featuring an Entry Signal Verdict, *What's Good vs. What's Bad* scorecard, 4-block plain-English breakdown, and track-aligned Valuation Football Field.
+### Experience & Learning
+- **Zero-Friction Terminal:** Instant access with saved browser state, shareable model URLs, inline-editable forecast cells, adaptive Light/Dark themes, and an optional Beginner Mode with plain-English explanations for 19 core finance and valuation concepts alongside an Axiom Copilot scorecard.

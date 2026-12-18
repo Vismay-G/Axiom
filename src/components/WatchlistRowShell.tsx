@@ -41,8 +41,8 @@ export function WatchlistRowShell({
         transition: { duration: 0.18, ease: 'easeOut' },
       }}
       transition={{ duration: 0.18, ease: 'easeOut' }}
-      className={`overflow-hidden px-1.5 pt-1.5 pb-1 last:pb-0 ${
-        isExiting ? 'pointer-events-none' : ''
+      className={`px-1.5 pt-1.5 pb-1 last:pb-0 ${
+        isExiting ? 'pointer-events-none overflow-hidden' : 'overflow-visible'
       }`}
     >
       <div
@@ -58,7 +58,7 @@ export function WatchlistRowShell({
             onSelect();
           }
         }}
-        className={`group relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left transition-[colors,transform] duration-150 hover:-translate-y-0.5 ${
+        className={`group relative flex w-full cursor-pointer items-center justify-between gap-2 overflow-visible rounded-2xl px-3 py-2.5 text-left transition-[colors,transform] duration-150 hover:-translate-y-0.5 ${
           isActive
             ? 'bg-[var(--bg-hover)]'
             : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]'
@@ -88,13 +88,13 @@ export function WatchlistRowShell({
             }}
             title="Remove from watchlist"
             aria-label={removeLabel}
-            className={`absolute -right-1.5 -top-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--ink-muted)] shadow-sm transition-all duration-150 hover:border-[var(--neg-border)] hover:bg-[var(--neg-bg)] hover:text-[var(--neg-color)] ${
+            className={`absolute -right-2 -top-2 z-20 flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-full border border-zinc-400/80 bg-white text-zinc-700 shadow-sm ring-2 ring-white transition-all duration-150 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-600 active:scale-95 [[data-theme=dark]_&]:border-zinc-500/80 [[data-theme=dark]_&]:bg-[#2C2C32] [[data-theme=dark]_&]:text-zinc-100 [[data-theme=dark]_&]:shadow-md [[data-theme=dark]_&]:ring-[#1D1D21] [[data-theme=dark]_&]:hover:border-rose-400 [[data-theme=dark]_&]:hover:bg-rose-500/20 [[data-theme=dark]_&]:hover:text-rose-300 ${
               isExiting
                 ? 'pointer-events-none opacity-0'
-                : 'opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-75'
+                : 'opacity-95 group-hover:opacity-100 focus:opacity-100'
             }`}
           >
-            <X className="h-3 w-3" />
+            <X className="h-3 w-3" strokeWidth={2.25} />
           </button>
         ) : null}
 

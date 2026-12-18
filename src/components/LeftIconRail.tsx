@@ -98,7 +98,7 @@ export function LeftIconRail({
       {/* Bottom Footer: Version Tag + Pulsing Status Dot + Vertical Mono Indicator */}
       <div className="flex flex-col items-center gap-2.5">
         <span className="font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
-          v2.0.1
+          v2.1.0
         </span>
 
         <span

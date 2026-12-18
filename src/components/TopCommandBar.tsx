@@ -3,14 +3,15 @@ import {
   Check,
   Download,
   Moon,
+  MoreHorizontal,
   Newspaper,
   Search,
   Share2,
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { motion } from 'motion/react';
-import type { MouseEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { AppTab, AssetWorkspace, ThemeMode, TickerProfile } from '../types/valuation';
 
 interface TopCommandBarProps {
@@ -54,14 +55,41 @@ export function TopCommandBar({
   onToggleCopilot,
   isWakingEngine,
 }: TopCommandBarProps) {
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  const isWorkspaceTab = activeTab === 'dcf';
   const isEquityDcf =
-    activeTab === 'dcf' &&
+    isWorkspaceTab &&
     (activeWorkspace === 'indian_stocks' || activeWorkspace === 'global_stocks');
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreMenuOpen]);
+
+  useEffect(() => {
+    setMoreMenuOpen(false);
+  }, [activeTab, activeWorkspace]);
+
   return (
-    <header className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center justify-between gap-2.5 border-b border-[var(--border-divider)] bg-[var(--bg-header)] px-4 transition-colors duration-300">
-      {/* Left: Brand Badge + Breadcrumb */}
-      <div className="flex shrink-0 items-center gap-2.5">
-        <div className="flex shrink-0 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 pl-1.5 pr-3">
+    <header className="sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] px-3 py-2 transition-colors duration-300 md:h-14 md:flex-nowrap md:gap-2.5 md:px-4 md:py-0">
+      {/* Left: Brand Badge + Desktop Breadcrumb */}
+      <div className="order-1 flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 pl-1.5 pr-2.5 md:gap-2 md:pr-3">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#111113]">
             <img
               src="/favicon.svg"
@@ -69,7 +97,7 @@ export function TopCommandBar({
               className="h-6 w-6"
             />
           </span>
-          <span className="font-mono text-[13px] font-bold tracking-widest text-[var(--ink-primary)]">
+          <span className="font-mono text-[12px] font-bold tracking-widest text-[var(--ink-primary)] md:text-[13px]">
             AXIOM
           </span>
         </div>
@@ -90,11 +118,11 @@ export function TopCommandBar({
         </div>
       </div>
 
-      {/* Center: Rounded-full Command Search Trigger */}
+      {/* Center (Desktop) / Full-Width Second Row (Mobile): Command Search Trigger */}
       <button
         type="button"
         onClick={onOpenSearch}
-        className="group flex h-9 min-w-0 flex-1 max-w-md items-center justify-between gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+        className="group order-3 flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] md:order-2 md:w-auto md:max-w-md md:flex-1"
       >
         <span className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-muted)] group-hover:text-[var(--ink-secondary)]">
           <Search className="h-3.5 w-3.5 shrink-0" />
@@ -102,7 +130,7 @@ export function TopCommandBar({
         </span>
         <span
           title="Quick Search (Alt+A or Ctrl/Cmd+K)"
-          className="hidden shrink-0 items-center gap-1.5 rounded-full border border-black/10 bg-black/[0.03] px-2.5 py-1 text-[var(--ink-muted)] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-white/[0.04] sm:inline-flex"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/10 bg-black/[0.03] px-2.5 py-1 text-[var(--ink-muted)] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-white/[0.04]"
         >
           <svg
             width="14"
@@ -128,8 +156,8 @@ export function TopCommandBar({
         </span>
       </button>
 
-      {/* Right: Cold-start, Benchmark Chip, Learn, Gliding Theme Pill, News shortcut, Share, Export, Copilot */}
-      <div className="flex shrink-0 items-center gap-2">
+      {/* Right Controls */}
+      <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 md:order-3 md:ml-0 md:gap-2">
         {isWakingEngine ? (
           <div className="hidden items-center gap-1.5 rounded-full border border-dashed border-[var(--ink-primary)] bg-[var(--bg-surface)] px-3 py-1 font-mono text-[11px] text-[var(--ink-primary)] lg:flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--ink-primary)]" />
@@ -157,7 +185,7 @@ export function TopCommandBar({
           onClick={() => onSelectTab(activeTab === 'news' ? 'dcf' : 'news')}
           aria-pressed={activeTab === 'news'}
           title="Live Market News"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all sm:hidden ${
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all sm:hidden ${
             activeTab === 'news'
               ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
               : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
@@ -166,8 +194,8 @@ export function TopCommandBar({
           <Newspaper className="h-3.5 w-3.5" />
         </button>
 
-        {/* Pro Mode Toggle Pill (Default ON; OFF activates Learner Mode) */}
-        {isEquityDcf ? (
+        {/* Pro Mode Toggle Pill (Default ON; OFF activates Learner Mode across all 4 workspaces) */}
+        {isWorkspaceTab ? (
           <button
             type="button"
             onClick={onToggleProMode}
@@ -177,7 +205,7 @@ export function TopCommandBar({
                 ? 'Pro Mode active — click to switch to Learner Mode'
                 : 'Learner Mode active — click to return to Pro Mode'
             }
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs transition-all ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs transition-all md:px-3 ${
               isProMode
                 ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
                 : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
@@ -249,12 +277,78 @@ export function TopCommandBar({
           })}
         </div>
 
-        {isEquityDcf ? (
+        {/* Mobile Workspace Overflow Menu (Share & Export .xlsx across all 4 workspaces) */}
+        {isWorkspaceTab ? (
+          <div ref={moreMenuRef} className="relative md:hidden">
+            <button
+              type="button"
+              onClick={() => setMoreMenuOpen((prev) => !prev)}
+              aria-label="More actions"
+              aria-expanded={moreMenuOpen}
+              aria-haspopup="menu"
+              title="Share & Export"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+                moreMenuOpen
+                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+
+            <AnimatePresence>
+              {moreMenuOpen ? (
+                <motion.div
+                  role="menu"
+                  initial={{ opacity: 0, y: -4, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-0 top-10 z-50 w-44 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-1.5 shadow-2xl"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onShareModel();
+                      setMoreMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+                  >
+                    {shareCopied ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--pos-ink)]" />
+                    ) : (
+                      <Share2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+                    )}
+                    <span>{shareCopied ? 'Link Copied' : 'Share'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isExporting}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onExportXlsx();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+                    <span>{isExporting ? 'Exporting...' : 'Export .xlsx'}</span>
+                  </button>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+        ) : null}
+
+        {/* Desktop Share & Export Actions (All 4 workspaces) + Equity Copilot */}
+        {isWorkspaceTab ? (
           <>
             <button
               type="button"
               onClick={onShareModel}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+              className="hidden h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] md:inline-flex"
             >
               {shareCopied ? (
                 <>
@@ -264,7 +358,7 @@ export function TopCommandBar({
               ) : (
                 <>
                   <Share2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                  <span className="hidden sm:inline">Share</span>
+                  <span>Share</span>
                 </>
               )}
             </button>
@@ -273,26 +367,26 @@ export function TopCommandBar({
               type="button"
               onClick={onExportXlsx}
               disabled={isExporting}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent-solid-bg)] px-3.5 text-xs font-bold text-[var(--accent-solid-ink)] transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
+              className="hidden h-8 items-center gap-1.5 rounded-full bg-[var(--accent-solid-bg)] px-3.5 text-xs font-bold text-[var(--accent-solid-ink)] transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 md:inline-flex"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {isExporting ? 'Exporting...' : 'Export .XLSX'}
-              </span>
+              <span>{isExporting ? 'Exporting...' : 'Export .XLSX'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onToggleCopilot}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
-                copilotOpen
-                  ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
-                  : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Copilot</span>
-            </button>
+            {isEquityDcf ? (
+              <button
+                type="button"
+                onClick={onToggleCopilot}
+                className={`hidden h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all md:inline-flex ${
+                  copilotOpen
+                    ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
+                    : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Copilot</span>
+              </button>
+            ) : null}
           </>
         ) : null}
       </div>

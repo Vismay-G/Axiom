@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react';
+import { Check, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -36,17 +36,31 @@ import {
   SEED_GLOBAL_TICKERS,
   SEED_INDIAN_TICKERS,
 } from './data/seedTickers';
-import { formatTokenPrice, formatUsdCompact } from './engine/crypto';
+import {
+  defaultCryptoAssumptions,
+  evaluateCryptoScenario,
+  formatTokenPrice,
+  formatUsdCompact,
+  presetCryptoAssumptions,
+} from './engine/crypto';
 import { buildOverrideKey } from './engine/dcf';
+import { defaultSipAssumptions, evaluateSipProjection } from './engine/mutualFund';
 import { evaluateTicker, isEtfOrFund } from './engine/valuation';
 import {
   checkBackendHealth,
+  exportCryptoXlsx,
+  exportMutualFundXlsx,
   exportWorkbookXlsx,
   fetchLiveCrypto,
   fetchLiveTicker,
   fetchMutualFundDetail,
 } from './services/api';
-import { buildShareUrl, parseShareUrl } from './services/shareUrl';
+import {
+  buildCryptoShareUrl,
+  buildFundShareUrl,
+  buildShareUrl,
+  parseShareUrl,
+} from './services/shareUrl';
 import {
   clearPersistedState,
   loadCryptoWorkspace,
@@ -130,6 +144,7 @@ export function App() {
   const learnMode = !isProMode;
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
   const [activeWorkspace, setActiveWorkspace] = useState<AssetWorkspace>(() => {
+    if (initialShared?.workspace) return initialShared.workspace;
     if (initialShared?.symbol) {
       return isIndianSymbol(initialShared.symbol) ? 'indian_stocks' : 'global_stocks';
     }
@@ -207,10 +222,59 @@ export function App() {
   });
 
   // 3. Isolated Mutual Funds State
-  const [mfState, setMfState] = useState<MutualFundWorkspaceState>(initialMfState);
+  const [mfState, setMfState] = useState<MutualFundWorkspaceState>(() => {
+    if (initialShared?.workspace === 'mutual_funds' && initialShared.fundId) {
+      const targetId = initialShared.fundId;
+      const seed =
+        SEED_MUTUAL_FUNDS.find(
+          (f) => f.id.toUpperCase() === targetId.toUpperCase(),
+        ) || SEED_MUTUAL_FUNDS[0];
+      return {
+        ...initialMfState,
+        activeId: targetId,
+        sipById: initialShared.sipPatch
+          ? {
+              ...initialMfState.sipById,
+              [targetId]: {
+                ...defaultSipAssumptions(seed),
+                ...(initialMfState.sipById[targetId] || {}),
+                ...initialShared.sipPatch,
+              },
+            }
+          : initialMfState.sipById,
+      };
+    }
+    return initialMfState;
+  });
 
   // 4. Isolated Crypto State
-  const [cryptoState, setCryptoState] = useState<CryptoWorkspaceState>(initialCryptoState);
+  const [cryptoState, setCryptoState] = useState<CryptoWorkspaceState>(() => {
+    if (initialShared?.workspace === 'crypto' && initialShared.cryptoSymbol) {
+      const targetSym = initialShared.cryptoSymbol.toUpperCase();
+      const seed =
+        SEED_CRYPTO_TOKENS.find(
+          (t) => t.symbol.toUpperCase() === targetSym,
+        ) || SEED_CRYPTO_TOKENS[0];
+      const baseAssump = initialShared.cryptoPatch?.scenario
+        ? presetCryptoAssumptions(seed, initialShared.cryptoPatch.scenario)
+        : defaultCryptoAssumptions(seed);
+      return {
+        ...initialCryptoState,
+        activeSymbol: targetSym,
+        assumptionsBySymbol: initialShared.cryptoPatch
+          ? {
+              ...initialCryptoState.assumptionsBySymbol,
+              [targetSym]: {
+                ...baseAssump,
+                ...(initialCryptoState.assumptionsBySymbol[targetSym] || {}),
+                ...initialShared.cryptoPatch,
+              },
+            }
+          : initialCryptoState.assumptionsBySymbol,
+      };
+    }
+    return initialCryptoState;
+  });
 
   // Modal & UI state
   const [searchOpen, setSearchOpen] = useState(false);
@@ -375,8 +439,71 @@ export function App() {
     cryptoListRef.current = cryptoList;
   }, [cryptoList]);
 
-  // Shared URL live-fetch on mount if non-seed
+  // Shared URL live-fetch on mount if non-seed (Equity, Mutual Funds, or Crypto)
   useEffect(() => {
+    if (initialShared?.workspace === 'mutual_funds' && initialShared.fundId) {
+      const targetId = initialShared.fundId;
+      if (!mfList.some((f) => f.id.toUpperCase() === targetId.toUpperCase())) {
+        void fetchMutualFundDetail(targetId, { onColdStart: setIsWakingEngine })
+          .then((detail) => {
+            setMfState((prev) => ({
+              ...prev,
+              activeId: detail.id,
+              customFunds: [
+                detail,
+                ...prev.customFunds.filter(
+                  (f) => f.id.toUpperCase() !== detail.id.toUpperCase(),
+                ),
+              ],
+              sipById: initialShared.sipPatch
+                ? {
+                    ...prev.sipById,
+                    [detail.id]: {
+                      ...defaultSipAssumptions(detail),
+                      ...initialShared.sipPatch,
+                    },
+                  }
+                : prev.sipById,
+            }));
+          })
+          .catch(() => {});
+      }
+      return;
+    }
+
+    if (initialShared?.workspace === 'crypto' && initialShared.cryptoSymbol) {
+      const targetSym = initialShared.cryptoSymbol.toUpperCase();
+      if (!cryptoList.some((c) => c.symbol.toUpperCase() === targetSym)) {
+        void fetchLiveCrypto(targetSym, { onColdStart: setIsWakingEngine })
+          .then((token) => {
+            const baseAssump = initialShared.cryptoPatch?.scenario
+              ? presetCryptoAssumptions(token, initialShared.cryptoPatch.scenario)
+              : defaultCryptoAssumptions(token);
+            setCryptoState((prev) => ({
+              ...prev,
+              activeSymbol: token.symbol,
+              customTokens: [
+                token,
+                ...prev.customTokens.filter(
+                  (t) => t.symbol.toUpperCase() !== token.symbol.toUpperCase(),
+                ),
+              ],
+              assumptionsBySymbol: initialShared.cryptoPatch
+                ? {
+                    ...prev.assumptionsBySymbol,
+                    [token.symbol]: {
+                      ...baseAssump,
+                      ...initialShared.cryptoPatch,
+                    },
+                  }
+                : prev.assumptionsBySymbol,
+            }));
+          })
+          .catch(() => {});
+      }
+      return;
+    }
+
     if (!initialShared?.symbol) return;
     const symUpper = initialShared.symbol.toUpperCase();
     const isIn = isIndianSymbol(symUpper);
@@ -828,14 +955,45 @@ export function App() {
     }
   }, []);
 
+  const activeFund = useMemo(
+    () =>
+      mfList.find((f) => f.id.toUpperCase() === mfState.activeId.toUpperCase()) ||
+      mfList[0],
+    [mfList, mfState.activeId],
+  );
+
+  const activeCrypto = useMemo(
+    () =>
+      cryptoList.find(
+        (t) => t.symbol.toUpperCase() === cryptoState.activeSymbol.toUpperCase(),
+      ) || cryptoList[0],
+    [cryptoList, cryptoState.activeSymbol],
+  );
+
   const handleShareModel = useCallback(async () => {
-    const url = buildShareUrl(
-      activeTicker.symbol,
-      activeAssumptions,
-      valuation.effectiveDiscountRate,
-      activeWacc,
-      valuation.methodology === 'residual_income',
-    );
+    let url: string;
+    if (activeWorkspace === 'mutual_funds') {
+      const sip: SipAssumptions = {
+        ...defaultSipAssumptions(activeFund),
+        ...(mfState.sipById[activeFund.id] || {}),
+      };
+      url = buildFundShareUrl(activeFund.id, sip);
+    } else if (activeWorkspace === 'crypto') {
+      const assump: CryptoAssumptions = {
+        ...defaultCryptoAssumptions(activeCrypto),
+        ...(cryptoState.assumptionsBySymbol[activeCrypto.symbol] || {}),
+      };
+      url = buildCryptoShareUrl(activeCrypto.symbol, assump);
+    } else {
+      url = buildShareUrl(
+        activeTicker.symbol,
+        activeAssumptions,
+        valuation.effectiveDiscountRate,
+        activeWacc,
+        valuation.methodology === 'residual_income',
+      );
+    }
+
     window.history.replaceState({}, '', url);
     try {
       await navigator.clipboard.writeText(url);
@@ -845,6 +1003,11 @@ export function App() {
     setShareCopied(true);
     window.setTimeout(() => setShareCopied(false), 2000);
   }, [
+    activeWorkspace,
+    activeFund,
+    mfState.sipById,
+    activeCrypto,
+    cryptoState.assumptionsBySymbol,
     activeTicker.symbol,
     activeAssumptions,
     valuation.effectiveDiscountRate,
@@ -855,6 +1018,32 @@ export function App() {
   const handleExportXlsx = useCallback(async () => {
     setIsExporting(true);
     try {
+      if (activeWorkspace === 'mutual_funds') {
+        const sip: SipAssumptions = {
+          ...defaultSipAssumptions(activeFund),
+          ...(mfState.sipById[activeFund.id] || {}),
+        };
+        const projection = evaluateSipProjection(activeFund, sip);
+        await exportMutualFundXlsx(
+          { fund: activeFund, sip, projection },
+          { onColdStart: setIsWakingEngine },
+        );
+        return;
+      }
+
+      if (activeWorkspace === 'crypto') {
+        const assumptions: CryptoAssumptions = {
+          ...defaultCryptoAssumptions(activeCrypto),
+          ...(cryptoState.assumptionsBySymbol[activeCrypto.symbol] || {}),
+        };
+        const cryptoVal = evaluateCryptoScenario(activeCrypto, assumptions);
+        await exportCryptoXlsx(
+          { token: activeCrypto, assumptions, valuation: cryptoVal },
+          { onColdStart: setIsWakingEngine },
+        );
+        return;
+      }
+
       const { downloaded } = await exportWorkbookXlsx(
         {
           ticker: activeTicker,
@@ -871,7 +1060,18 @@ export function App() {
     } finally {
       setIsExporting(false);
     }
-  }, [activeTicker, activeAssumptions, activeWacc, activeOverrides, valuation]);
+  }, [
+    activeWorkspace,
+    activeFund,
+    mfState.sipById,
+    activeCrypto,
+    cryptoState.assumptionsBySymbol,
+    activeTicker,
+    activeAssumptions,
+    activeWacc,
+    activeOverrides,
+    valuation,
+  ]);
 
   const totalOverridesCount = useMemo(
     () =>
@@ -901,21 +1101,6 @@ export function App() {
       valuation,
     }),
     [learnMode, activeTicker, activeAssumptions, activeWacc, valuation],
-  );
-
-  const activeFund = useMemo(
-    () =>
-      mfList.find((f) => f.id.toUpperCase() === mfState.activeId.toUpperCase()) ||
-      mfList[0],
-    [mfList, mfState.activeId],
-  );
-
-  const activeCrypto = useMemo(
-    () =>
-      cryptoList.find(
-        (t) => t.symbol.toUpperCase() === cryptoState.activeSymbol.toUpperCase(),
-      ) || cryptoList[0],
-    [cryptoList, cryptoState.activeSymbol],
   );
 
   const breadcrumbSymbol =
@@ -1063,12 +1248,29 @@ export function App() {
       const prefersReducedMotion =
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isMobileViewport =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(max-width: 767px)').matches;
       const doc = document as Document & {
         startViewTransition?: (cb: () => void) => { ready: Promise<void> };
       };
 
-      if (prefersReducedMotion || typeof doc.startViewTransition !== 'function') {
+      if (prefersReducedMotion) {
         setTheme(nextTheme);
+        return;
+      }
+
+      // Mobile (< 768px): fast lag-free 150ms crossfade without heavy circular clip-path
+      if (isMobileViewport || typeof doc.startViewTransition !== 'function') {
+        const root = document.documentElement;
+        root.classList.add('theme-switching', 'theme-switching-fade');
+        flushSync(() => {
+          setTheme(nextTheme);
+        });
+        root.dataset.theme = nextTheme;
+        window.setTimeout(() => {
+          root.classList.remove('theme-switching', 'theme-switching-fade');
+        }, 160);
         return;
       }
 
@@ -1307,6 +1509,7 @@ export function App() {
                         return { ...prev, sipById: next };
                       })
                     }
+                    onOpenAllNews={() => setActiveTab('news')}
                     searchOpen={searchOpen}
                     onSetSearchOpen={setSearchOpen}
                   />
@@ -1358,6 +1561,7 @@ export function App() {
                         week52Low: token.week52Low,
                       })
                     }
+                    onOpenAllNews={() => setActiveTab('news')}
                     searchOpen={searchOpen}
                     onSetSearchOpen={setSearchOpen}
                   />
@@ -1384,6 +1588,15 @@ export function App() {
                         onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
                         onOpenSearch={() => setSearchOpen(true)}
                       />
+
+                      <div className="lg:hidden">
+                        <AssetHeadlinesCard
+                          symbol={activeTicker.symbol}
+                          query={activeTicker.name}
+                          maxItems={4}
+                          onOpenAllNews={() => setActiveTab('news')}
+                        />
+                      </div>
 
                       <AssumptionsWaccCard
                         assumptions={activeAssumptions}
@@ -1454,10 +1667,13 @@ export function App() {
                         onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
                       />
 
-                      <AssetHeadlinesCard
-                        symbol={activeTicker.symbol}
-                        query={activeTicker.name}
-                      />
+                      <div className="hidden lg:block">
+                        <AssetHeadlinesCard
+                          symbol={activeTicker.symbol}
+                          query={activeTicker.name}
+                          onOpenAllNews={() => setActiveTab('news')}
+                        />
+                      </div>
 
                       <ScheduleTableCard
                         ticker={activeTicker}
@@ -1479,15 +1695,7 @@ export function App() {
               </main>
             </div>
 
-            <GlobalSearchModal
-            open={globalSearchOpen}
-            onClose={() => setGlobalSearchOpen(false)}
-            savedItems={globalSavedAssets}
-            onSelectSaved={handleSelectGlobalSaved}
-            onSelectLive={handleSelectGlobalLive}
-          />
-
-          {isEquityWorkspace ? (
+            {isEquityWorkspace ? (
               <CopilotDrawer
                 open={copilotOpen}
                 onClose={() => setCopilotOpen(false)}
@@ -1544,6 +1752,22 @@ export function App() {
               onLookupLiveTicker={handleLookupLiveTicker}
             />
           ) : null}
+
+          <AnimatePresence>
+            {shareCopied ? (
+              <motion.div
+                key="share-copied-toast"
+                initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--accent-solid-bg)] px-4 py-2 font-mono text-xs font-bold text-[var(--accent-solid-ink)] shadow-2xl"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>Link copied</span>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
           <AnimatePresence>
             {undoToast ? (

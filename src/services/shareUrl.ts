@@ -1,13 +1,25 @@
-import type { DcfAssumptions, WaccInputs } from '../types/valuation';
+import type {
+  AssetWorkspace,
+  CryptoAssumptions,
+  CryptoScenarioId,
+  DcfAssumptions,
+  SipAssumptions,
+  WaccInputs,
+} from '../types/valuation';
 
 export interface SharedModelParams {
+  workspace?: AssetWorkspace;
   symbol?: string;
   assumptionsPatch?: Partial<DcfAssumptions>;
   waccPatch?: Partial<WaccInputs>;
+  fundId?: string;
+  sipPatch?: Partial<SipAssumptions>;
+  cryptoSymbol?: string;
+  cryptoPatch?: Partial<CryptoAssumptions>;
 }
 
 /**
- * Encodes active ticker and DCF/WACC assumptions into compact URL query params:
+ * Encodes active equity ticker and DCF/WACC assumptions into compact URL query params:
  * e.g. /?t=RELIANCE.NS&g=11.5&m=16.0&tg=4.5&wacc=10.8
  */
 export function buildShareUrl(
@@ -39,15 +51,43 @@ export function buildShareUrl(
   return `${base}?${params.toString()}`;
 }
 
+/**
+ * Encodes Mutual Fund ID & SIP/Lump-Sum inputs into a shareable deep link.
+ */
+export function buildFundShareUrl(fundId: string, sip: SipAssumptions): string {
+  const params = new URLSearchParams();
+  params.set('ws', 'funds');
+  params.set('mf', fundId);
+  params.set('sip', String(Math.round(sip.monthlySip)));
+  params.set('lump', String(Math.round(sip.initialLumpSum)));
+  params.set('step', String(Math.round(sip.annualStepUpPct)));
+  params.set('yr', String(Math.round(sip.horizonYears)));
+  params.set('cagr', sip.expectedCagrPct.toFixed(1));
+
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}?${params.toString()}`;
+}
+
+/**
+ * Encodes Crypto token symbol & scenario assumptions into a shareable deep link.
+ */
+export function buildCryptoShareUrl(
+  symbol: string,
+  assumptions: CryptoAssumptions,
+): string {
+  const params = new URLSearchParams();
+  params.set('ws', 'crypto');
+  params.set('c', symbol);
+  params.set('sc', assumptions.scenario);
+  params.set('mcap', assumptions.targetMarketCapUsd.toFixed(1));
+  params.set('dil', String(Math.round(assumptions.supplyDilutionPct)));
+
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}?${params.toString()}`;
+}
+
 export function parseShareUrl(search: string): SharedModelParams | null {
   const params = new URLSearchParams(search);
-  const symbol = params.get('t')?.trim().toUpperCase();
-  if (!symbol && !params.has('g') && !params.has('wacc')) {
-    return null;
-  }
-
-  const assumptionsPatch: Partial<DcfAssumptions> = {};
-  const waccPatch: Partial<WaccInputs> = {};
 
   const num = (key: string): number | undefined => {
     const raw = params.get(key);
@@ -55,6 +95,59 @@ export function parseShareUrl(search: string): SharedModelParams | null {
     const v = Number(raw);
     return Number.isFinite(v) ? v : undefined;
   };
+
+  const ws = params.get('ws')?.trim().toLowerCase();
+  if (ws === 'funds' || params.has('mf')) {
+    const fundId = params.get('mf')?.trim();
+    const sipPatch: Partial<SipAssumptions> = {};
+    const sip = num('sip');
+    if (sip !== undefined && sip >= 0) sipPatch.monthlySip = sip;
+    const lump = num('lump');
+    if (lump !== undefined && lump >= 0) sipPatch.initialLumpSum = lump;
+    const step = num('step');
+    if (step !== undefined && step >= 0 && step <= 50) sipPatch.annualStepUpPct = step;
+    const yr = num('yr');
+    if (yr !== undefined && yr >= 1 && yr <= 25) sipPatch.horizonYears = Math.round(yr);
+    const cagr = num('cagr');
+    if (cagr !== undefined && cagr >= 1 && cagr <= 40) sipPatch.expectedCagrPct = cagr;
+
+    if (!fundId && Object.keys(sipPatch).length === 0) return null;
+    return {
+      workspace: 'mutual_funds',
+      fundId: fundId || undefined,
+      sipPatch: Object.keys(sipPatch).length > 0 ? sipPatch : undefined,
+    };
+  }
+
+  if (ws === 'crypto' || params.has('c')) {
+    const cryptoSymbol = params.get('c')?.trim().toUpperCase();
+    const cryptoPatch: Partial<CryptoAssumptions> = {};
+    const sc = params.get('sc')?.trim().toLowerCase();
+    if (sc === 'conservative' || sc === 'base' || sc === 'bull') {
+      cryptoPatch.scenario = sc as CryptoScenarioId;
+    }
+    const mcap = num('mcap');
+    if (mcap !== undefined && mcap > 0) cryptoPatch.targetMarketCapUsd = mcap;
+    const dil = num('dil');
+    if (dil !== undefined && dil >= 0 && dil <= 100) {
+      cryptoPatch.supplyDilutionPct = dil;
+    }
+
+    if (!cryptoSymbol && Object.keys(cryptoPatch).length === 0) return null;
+    return {
+      workspace: 'crypto',
+      cryptoSymbol: cryptoSymbol || undefined,
+      cryptoPatch: Object.keys(cryptoPatch).length > 0 ? cryptoPatch : undefined,
+    };
+  }
+
+  const symbol = params.get('t')?.trim().toUpperCase();
+  if (!symbol && !params.has('g') && !params.has('wacc')) {
+    return null;
+  }
+
+  const assumptionsPatch: Partial<DcfAssumptions> = {};
+  const waccPatch: Partial<WaccInputs> = {};
 
   const g = num('g');
   if (g !== undefined) assumptionsPatch.revenueGrowth = g;

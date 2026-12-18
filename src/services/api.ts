@@ -3,7 +3,9 @@ import { getSeedMutualFund, SEED_MUTUAL_FUNDS } from '../data/seedMutualFunds';
 import { getSeedTicker, SEED_TICKERS } from '../data/seedTickers';
 import type {
   ChartRange,
+  CryptoAssumptions,
   CryptoProfile,
+  CryptoValuationResult,
   DcfAssumptions,
   MoversResponse,
   MutualFundProfile,
@@ -13,6 +15,8 @@ import type {
   PriceChartResponse,
   ScheduleOverrides,
   SearchQuote,
+  SipAssumptions,
+  SipProjectionResult,
   TickerProfile,
   ValuationResult,
   WaccInputs,
@@ -186,6 +190,81 @@ export async function exportWorkbookXlsx(
   }
 
   return { downloaded: false };
+}
+
+async function postExportWorkbook(
+  payload: Record<string, unknown>,
+  filename: string,
+  options?: ApiRequestOptions,
+): Promise<{ downloaded: boolean }> {
+  try {
+    const res = await fetchWithColdStart(
+      '/api/export-xlsx',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      options,
+    );
+
+    const contentType = res.headers.get('content-type') || '';
+    if (
+      res.ok &&
+      (contentType.includes('spreadsheetml') ||
+        contentType.includes('octet-stream'))
+    ) {
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      return { downloaded: true };
+    }
+  } catch {
+    // Graceful fallback
+  }
+  return { downloaded: false };
+}
+
+export async function exportMutualFundXlsx(
+  payload: {
+    fund: MutualFundProfile;
+    sip: SipAssumptions;
+    projection: SipProjectionResult;
+  },
+  options?: ApiRequestOptions,
+): Promise<{ downloaded: boolean }> {
+  const safeName = (payload.fund.schemeCode || payload.fund.symbol || 'FUND')
+    .replace(/[^A-Za-z0-9._-]/g, '_')
+    .slice(0, 32);
+  return postExportWorkbook(
+    { kind: 'mutual_fund', ...payload },
+    `${safeName}_AXIOM_SIP.xlsx`,
+    options,
+  );
+}
+
+export async function exportCryptoXlsx(
+  payload: {
+    token: CryptoProfile;
+    assumptions: CryptoAssumptions;
+    valuation: CryptoValuationResult;
+  },
+  options?: ApiRequestOptions,
+): Promise<{ downloaded: boolean }> {
+  const safeSym = payload.token.symbol
+    .replace(/[^A-Za-z0-9._-]/g, '_')
+    .slice(0, 24);
+  return postExportWorkbook(
+    { kind: 'crypto', ...payload },
+    `${safeSym}_AXIOM_CRYPTO.xlsx`,
+    options,
+  );
 }
 
 export async function fetchPriceChart(

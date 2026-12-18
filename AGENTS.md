@@ -49,3 +49,17 @@ For every release pushed to GitHub and deployed to production:
   - Normalize all global currencies (NSE/BSE, US, JPY, CAD, etc.) to consistent per-share quote units before feeding the DCF engine and Valuation Football Field.
   - Keep `.xlsx` exports formula-driven and Microsoft Excel Protected-View-safe.
   - Keep Crypto valuation anchored to transparent Market Cap, FDV, Circulating/Max Supply, Liquidity, and ATH Drawdown scenario analysis.
+
+## UI Craft, Precision & Intuitive Ergonomics Mandate
+
+- **Zero Clipping & Edge Safety:** Inspect first/last items, floating badges (`×` remove buttons, tooltips, popovers), and right-edge header controls at both `360px–390px` (mobile) and `1440px` (desktop). Always pair negative-offset badges with `overflow-visible` on cards and explicit padding buffers on parent wrappers.
+- **High-Contrast Layer Separation (Light & Dark Mode):** Floating controls overlapping active borders must carry a crisp outer cutout ring matching the parent card surface (`ring-2`), solid opaque backgrounds, and clear pre-hover contrast in both Light and Dark Mode.
+- **Strict Cross-Workspace Consistency:** Top-level controls (`Pro` / Learner toggle, `Share`, `Export .xlsx`, theme switch, and mobile `⋯` menu) must remain identically positioned and functional across **all** asset workspaces (`Indian Stocks`, `Foreign Stocks`, `Mutual Funds`, `Crypto`)—never hide or shift header chrome between tabs.
+- **Dynamic Data Resilience:** Test layouts against both short values (e.g., `$55.28`) and wide values (e.g., `$44,956.86`, `₹1,28,540.00`, long company/fund names) so headers, badges, and matrix labels never wrap awkwardly or collide.
+- **First-Time Discoverability & Intuitive Ergonomics:** Primary navigation and workspaces must be immediately visible on mobile without hidden scroll traps. Keep interactive click zones unmistakable (separate row selection from chart expansion) and ensure animations feel platform-native and lag-free (fast `150ms` crossfade on mobile; full View Transitions on desktop).
+- **Pre-Delivery Visual Self-Audit:** Verify every UI change in both Light Mode and Dark Mode across mobile (`390×844`) and desktop (`1440×900`) before reporting completion.
+
+## Changelog Writing Standard
+
+- Write `CHANGELOG.md` as a clean, human-readable product changelog (Linear / Vercel style)—lead with what changed for the user, not code-level diffs.
+- Do **not** include `.tsx`/`.ts` filenames, Tailwind utility classes, React hook/animation internals, or `localStorage` keys in `CHANGELOG.md`. Keep finance and high-level engineering terms (e.g., `FCFF`, `Residual Income`, `WACC`, `AMFI`, formula-driven `.xlsx`) where they clearly communicate product value.

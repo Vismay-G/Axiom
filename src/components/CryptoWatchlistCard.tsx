@@ -59,7 +59,7 @@ export function CryptoWatchlistCard({
         </button>
       </div>
 
-      <div>
+      <div className="pt-2.5 pr-2.5">
         <AnimatePresence initial={false}>
           {tokens.map((token) => {
             const isPositive = token.dayChangePct >= 0;

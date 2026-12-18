@@ -118,7 +118,7 @@
   }
 }
 
-/* Circular View Transitions API Ripple Reveal */
+/* Circular View Transitions API Ripple Reveal (Desktop) */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -131,6 +131,26 @@
 
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+/* Lag-free 150ms mobile theme crossfade (suppresses heavy per-card transitions) */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition-property: none !important;
+}
+
+html.theme-switching-fade body {
+  animation: axiomMobileThemeFade 150ms ease-out;
+}
+
+@keyframes axiomMobileThemeFade {
+  from {
+    opacity: 0.86;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .font-sans {
