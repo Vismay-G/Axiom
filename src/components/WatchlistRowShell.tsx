@@ -58,7 +58,7 @@ export function WatchlistRowShell({
             onSelect();
           }
         }}
-        className={`group relative flex w-full cursor-pointer items-center justify-between gap-2 overflow-visible rounded-2xl px-3 py-2.5 text-left transition-[colors,transform] duration-150 hover:-translate-y-0.5 ${
+        className={`group relative flex w-full cursor-pointer select-none [-webkit-touch-callout:none] items-center justify-between gap-2 overflow-visible rounded-2xl px-3 py-2.5 text-left transition-[colors,transform] duration-150 hover:-translate-y-0.5 ${
           isActive
             ? 'bg-[var(--bg-hover)]'
             : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]'

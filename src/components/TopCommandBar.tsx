@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useBackClose } from '../hooks/useBackClose';
 import type { AppTab, AssetWorkspace, ThemeMode, TickerProfile } from '../types/valuation';
 
 interface TopCommandBarProps {
@@ -62,6 +63,7 @@ export function TopCommandBar({
 }: TopCommandBarProps) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+  useBackClose(moreMenuOpen, () => setMoreMenuOpen(false));
 
   const isWorkspaceTab = activeTab === 'dcf';
   const isEquityDcf =
