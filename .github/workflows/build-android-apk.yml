@@ -1,9 +1,17 @@
-name: Build Android TWA Preview APK
+name: Build Android APK
 
 on:
   push:
     branches:
-      - v3-app
+      - main
+    paths:
+      - 'android/**'
+      - 'public/manifest.webmanifest'
+      - 'public/sw.js'
+      - 'public/.well-known/assetlinks.json'
+      - '.github/workflows/build-android-apk.yml'
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 jobs:
@@ -55,7 +63,13 @@ jobs:
             exit 1
           fi
 
-          echo "apk_path=android/${APK_PATH}" >> "$GITHUB_OUTPUT"
+          SAFE_REF=$(echo "${GITHUB_REF_NAME}" | tr '/' '-')
+          APK_FILENAME="Axiom-${SAFE_REF}.apk"
+          mkdir -p "${{ runner.temp }}/apk-out"
+          cp "$APK_PATH" "${{ runner.temp }}/apk-out/${APK_FILENAME}"
+
+          echo "apk_path=${{ runner.temp }}/apk-out/${APK_FILENAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_filename=${APK_FILENAME}" >> "$GITHUB_OUTPUT"
           echo "build_type=${BUILD_TYPE}" >> "$GITHUB_OUTPUT"
 
           # Clean up temporary keystore if created
@@ -65,6 +79,7 @@ jobs:
         id: cert
         run: |
           APK_FILE="${{ steps.build.outputs.apk_path }}"
+          APK_FILENAME="${{ steps.build.outputs.apk_filename }}"
           BUILD_TYPE="${{ steps.build.outputs.build_type }}"
           SHA256_FINGERPRINT=""
 
@@ -121,7 +136,7 @@ jobs:
             echo "- **Application ID:** \`app.axiom.terminal\`"
             echo "- **Target Origin:** \`https://axiom-dcf.vercel.app/?source=twa\`"
             echo "- **AssetLinks Check:** ${ASSETLINKS_MATCH}"
-            echo "- **Artifact:** \`Axiom-v3-preview-apk\`"
+            echo "- **APK File:** \`${APK_FILENAME}\`"
             echo ""
             echo "### Digital Asset Links SHA-256 Fingerprint"
             echo "\`\`\`text"
@@ -129,10 +144,10 @@ jobs:
             echo "\`\`\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload preview APK artifact
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Axiom-v3-preview-apk
+          name: Axiom-${{ github.ref_name }}-apk
           path: ${{ steps.build.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30

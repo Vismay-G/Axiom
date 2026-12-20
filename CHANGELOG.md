@@ -4,6 +4,24 @@ All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATC
 
 ---
 
+## [3.0.0] — 2026-12-20
+
+Major release bringing AXIOM to Android as an installable full-screen app alongside a standalone Progressive Web App (PWA) experience—automatically synced with every live web update.
+
+### Added
+- **Native-Feeling Android App (`.apk`):** Packaged AXIOM as a signed, full-screen Android Trusted Web Activity verified via Digital Asset Links—launching edge-to-edge with no browser address bar while automatically receiving future market, engine, and UI updates from the cloud.
+- **Installable Progressive Web App (PWA):** Added web app manifest, adaptive maskable launcher icons, a lightweight Service Worker (caching static assets while keeping live market and news feeds strictly real-time), and an unobtrusive **Install App** option in the menu.
+- **Automated Cloud APK Builds:** Added a signed release pipeline that builds and verifies AXIOM's Android `.apk` automatically on every release.
+
+### Improved
+- **Adaptive System Status Bar Blending:** Matched the phone's top status bar, camera cutout area, and bottom navigation bar directly to AXIOM's Light and Dark headers with high-contrast system icons.
+- **Native Mobile Ergonomics:** Disabled browser rubber-band overscroll bounce and accidental button text selection across touch controls, and added Android hardware back-button support for closing open search, chart, and menu overlays.
+
+### Fixed
+- **Header Brand Logo Reliability:** Replaced the external header logo asset with a crisp inline vector monogram so the AXIOM badge renders instantaneously in both web and Android app sessions.
+
+---
+
 ## [2.1.0] — 2026-12-18
 
 Mobile-browser ergonomics overhaul, full feature parity across all four asset workspaces, and visual polish across Light and Dark modes.

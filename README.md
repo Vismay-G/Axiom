@@ -1,13 +1,25 @@
-# AXIOM — Multi-Asset Valuation & Market Terminal
+# AXIOM — Multi-Asset Valuation Terminal, Live News Wire & Android App
 
-> **Live Terminal:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app)
+> **Live Web Terminal:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Latest APK](https://github.com/Vismay-G/Axiom/releases/latest)
 
+![Version v3.0.0](https://img.shields.io/badge/Release-v3.0.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
+![Android TWA](https://img.shields.io/badge/Android-TWA_%2B_PWA-111113?style=flat-square&logo=android&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Hosted_on-Vercel-111113?style=flat-square&logo=vercel&logoColor=white)
 
-**AXIOM** is a full-stack multi-asset valuation and market intelligence terminal supporting Indian Equities (`NSE .NS`, `BSE .BO`), Global Equities (`NASDAQ`, `NYSE`, `LSE`, `TSE`), Mutual Funds & ETFs (`AMFI` + `MFapi.in`), Crypto & Tokens, and Live Financial News. It pairs zero-lag client-side valuation and projection engines with real-time market data, automated accounting guardrails, and formula-driven `.xlsx` exports.
+**AXIOM** is a full-stack **Multi-Asset Valuation Terminal, Live Market News Wire & Native Android App** available across **Web**, **Installable PWA**, and **Full-Screen Android TWA**. It supports Indian Equities (`NSE .NS`, `BSE .BO`), Global Equities (`NASDAQ`, `NYSE`, `LSE`, `TSE`), Mutual Funds & ETFs (`AMFI` + `MFapi.in`), Crypto & Tokens, and Live Financial News—pairing zero-lag client-side valuation and projection engines with real-time market data, automated accounting guardrails, and formula-driven `.xlsx` exports.
+
+---
+
+## Mobile App & Installation
+
+- **Android APK (Recommended on Android):**
+  1. Download `Axiom-v3.0.0.apk` from the [Latest GitHub Release](https://github.com/Vismay-G/Axiom/releases/latest).
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen with no browser address bar (verified via Digital Asset Links for `app.axiom.terminal`) and automatically receives all live web, engine, and market data updates with zero manual APK reinstalls.
+- **Installable PWA (iOS, Android & Desktop):**
+  Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and click the in-app **Install App** option (or use your browser's *Add to Home Screen* / *Install* action) for a standalone app window.
 
 ---
 
@@ -25,11 +37,11 @@
 
 ## Key Capabilities
 
-- **Multi-Asset Workspaces:** Seamless single-line switching between **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (with interactive Step-Up SIP & Lump-Sum wealth compounding calculator and 5×5 maturity matrix), and **Crypto** (Market Cap, FDV, supply dilution, and ATH drawdown scenario calculator) with isolated watchlists and state.
-- **Cross-Workspace Parity (`Share`, `.xlsx`, & `Pro` / Learner Mode):** Deep-link model sharing (`Share`), formula-driven `.xlsx` workbook exports (`Export`), and the persistent **`Pro`** (default) / **Learner Mode** plain-English tooltip toggle now span **all four asset workspaces**.
-- **Zero-Lag DCF & Residual Income Engine:** Client-side 5Y/10Y projections, bottom-up WACC modeling with live Sovereign 10Y yields, automatic Bank & NBFC accounting guardrails (`Residual Income` / Excess Return), inline-editable schedule overrides, interactive 5×5 sensitivity matrices, and formula-driven three-sheet `.xlsx` exports.
-- **Editorial Live Financial News & Market Pulse:** 68%/32% zero-thumbnail news wire with 6px color-coded semantic borders, persistent custom tag pinning (`localStorage`), clickable ticker chips, contextual asset news prioritized below watchlists on mobile, and market-wide **Top Gainers** / **Top Losers** dynamically synced to active regional and asset-class filters (`India / NSE`, `Global Markets`, `Crypto`, `All Stories`).
-- **Institutional Terminal & Responsive Mobile UX:** Universal `"Search markets..."` command bar (`Alt+A` / `⌘K` / `/`) across all four asset classes, single-row discoverable mobile workspace switcher (`India · Global · Funds · Crypto`), unclipped two-row mobile header with compact `⋯` utility menu, split-zone watchlists (click ticker to switch, click sparkline or price to expand interactive price history charts), and elevated Light Mode (default) + Discord-inspired neutral charcoal Dark Mode (`#141416` / `#1D1D21`) with lag-free mobile crossfades and desktop circular View Transitions.
+- **Four Isolated Asset Workspaces:** Seamless single-line switching between **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (interactive Step-Up SIP & Lump-Sum wealth compounding calculator and 5×5 maturity matrix), and **Crypto** (Market Cap, FDV, circulating/max supply dilution, and ATH drawdown scenario calculator) with strictly isolated watchlists and state.
+- **Cross-Workspace Parity (`Pro` / Learner Mode, `Share`, & `.xlsx`):** The persistent **`Pro`** (default) / **Learner Mode** plain-English tooltip toggle, deep-link model sharing (`Share`), and formula-driven `.xlsx` workbook exports (`Export`) work identically across **all four asset workspaces**.
+- **Zero-Lag DCF & Residual Income Engine:** Client-side 5Y/10Y projections, bottom-up CAPM WACC modeling with live Sovereign 10Y yields, automatic Bank & NBFC accounting guardrails (`Residual Income` / Excess Return), inline-editable schedule overrides, interactive 5×5 sensitivity matrices, and formula-driven three-sheet `.xlsx` exports.
+- **Editorial Live Financial News & Market Pulse:** 68%/32% zero-thumbnail news wire with 6px color-coded semantic borders, persistent custom tag pinning, clickable ticker chips, contextual asset news prioritized below watchlists on mobile, and market-wide **Top Gainers** / **Top Losers** synced to active regional and asset-class filters (`India / NSE`, `Global Markets`, `Crypto`, `All Stories`).
+- **PWA + Android TWA Native Ergonomics:** Full-screen Trusted Web Activity (`app.axiom.terminal`), adaptive Light/Dark status bar & notch blending, Android hardware back-button dismissal for modals/drawers, overscroll lock, network-first HTML + network-only live API Service Worker (`sw.js`), universal `"Search markets..."` command bar (`Alt+A` / `⌘K` / `/`), and lag-free mobile theme crossfades alongside desktop circular View Transitions.
 
 ---
 
@@ -38,6 +50,7 @@
 | Layer | Stack / Endpoint | Responsibility |
 | :--- | :--- | :--- |
 | **Frontend** (`src/`) | React 19, TypeScript, Vite, Tailwind v4, Motion, NumberFlow | Four isolated asset workspaces, adaptive Light/Dark themes, interactive SVG trajectory & price charts, URL state sync, and offline seed datasets |
+| **PWA & Android TWA** (`public/`, `android/`, `.github/workflows/`) | `manifest.webmanifest`, `sw.js`, `assetlinks.json`, Android TWA (`app.axiom.terminal`), GitHub Actions | Standalone installable PWA with network-only `/api/*` freshness, adaptive status-bar blending, Digital Asset Links verification, and automated signed APK builds |
 | `GET /api/search?q=&scope=` | Vercel Function (`yahoo-finance2`) | Cross-market and workspace-scoped autocomplete across NSE, BSE, global exchanges, funds, and crypto |
 | `GET /api/ticker/[symbol]` | Vercel Function (`yahoo-finance2`) | Live quote, beta, capital structure, and 4–5Y `fundamentalsTimeSeries` with FX normalization & HTTP caching |
 | `GET /api/chart/[symbol]` | Vercel Function (`yahoo-finance2`) | Historical OHLCV candles (`1D` to `MAX`) for the interactive Price History modal |
@@ -99,8 +112,8 @@ K_e = R_f + \beta \cdot \text{ERP}
 ## Local Development
 
 ```bash
-git clone https://github.com/vismayxy-oss/axiom.git
-cd axiom
+git clone https://github.com/Vismay-G/Axiom.git
+cd Axiom
 npm install
 npm run dev
 ```
