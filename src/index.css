@@ -107,6 +107,11 @@
   }
 
   html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  html,
   body,
   #root {
     min-height: 100%;
@@ -115,6 +120,27 @@
     font-family: var(--font-sans);
     overflow-x: hidden;
     transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  button,
+  [role='tab'],
+  [role='menuitem'],
+  header,
+  nav,
+  aside {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'],
+  .select-text {
+    user-select: text;
+    -webkit-user-select: text;
+    -webkit-touch-callout: default;
   }
 }
 
@@ -267,4 +293,24 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Standalone PWA / Android TWA Safe-Area Padding */
+.axiom-header-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 768px) {
+  .axiom-header-safe {
+    min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+.axiom-main-safe {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 }

@@ -2,6 +2,7 @@ import { ArrowUpRight, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { formatCompactScale } from '../engine/valuation';
+import { useBackClose } from '../hooks/useBackClose';
 import type {
   ForecastRow,
   HorizonYears,
@@ -60,6 +61,7 @@ export function HeroTrajectoryChart({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [modalHoverIdx, setModalHoverIdx] = useState<number | null>(null);
+  useBackClose(expanded, () => setExpanded(false));
 
   useEffect(() => {
     if (!expanded) return;

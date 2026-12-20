@@ -7,11 +7,13 @@ import {
   Newspaper,
   Search,
   Share2,
+  Smartphone,
   Sparkles,
   Sun,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useBackClose } from '../hooks/useBackClose';
 import type { AppTab, AssetWorkspace, ThemeMode, TickerProfile } from '../types/valuation';
 
 interface TopCommandBarProps {
@@ -33,6 +35,8 @@ interface TopCommandBarProps {
   copilotOpen: boolean;
   onToggleCopilot: () => void;
   isWakingEngine: boolean;
+  canInstallApp?: boolean;
+  onInstallApp?: () => void;
 }
 
 export function TopCommandBar({
@@ -54,9 +58,12 @@ export function TopCommandBar({
   copilotOpen,
   onToggleCopilot,
   isWakingEngine,
+  canInstallApp = false,
+  onInstallApp,
 }: TopCommandBarProps) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+  useBackClose(moreMenuOpen, () => setMoreMenuOpen(false));
 
   const isWorkspaceTab = activeTab === 'dcf';
   const isEquityDcf =
@@ -86,7 +93,7 @@ export function TopCommandBar({
   }, [activeTab, activeWorkspace]);
 
   return (
-    <header className="sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] px-3 py-2 transition-colors duration-300 md:h-14 md:flex-nowrap md:gap-2.5 md:px-4 md:py-0">
+    <header className="axiom-header-safe sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] pb-2 transition-colors duration-300 md:flex-nowrap md:gap-2.5 md:pb-0">
       {/* Left: Brand Badge + Desktop Breadcrumb */}
       <div className="order-1 flex shrink-0 items-center gap-2.5">
         <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 pl-1.5 pr-2.5 md:gap-2 md:pr-3">
@@ -358,6 +365,21 @@ export function TopCommandBar({
                     <Download className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                     <span>{isExporting ? 'Exporting...' : 'Export .xlsx'}</span>
                   </button>
+
+                  {canInstallApp && onInstallApp ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        onInstallApp();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+                    >
+                      <Smartphone className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+                      <span>Install App</span>
+                    </button>
+                  ) : null}
                 </motion.div>
               ) : null}
             </AnimatePresence>
@@ -367,6 +389,18 @@ export function TopCommandBar({
         {/* Desktop Share & Export Actions (All 4 workspaces) + Equity Copilot */}
         {isWorkspaceTab ? (
           <>
+            {canInstallApp && onInstallApp ? (
+              <button
+                type="button"
+                onClick={onInstallApp}
+                title="Install AXIOM App"
+                className="hidden h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] md:inline-flex"
+              >
+                <Smartphone className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+                <span>Install App</span>
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={onShareModel}

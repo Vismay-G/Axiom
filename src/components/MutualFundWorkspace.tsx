@@ -17,6 +17,7 @@ import {
   formatFundCurrency,
 } from '../engine/mutualFund';
 import { fetchMutualFundDetail, searchMutualFunds } from '../services/api';
+import { useBackClose } from '../hooks/useBackClose';
 import type { MutualFundProfile, SipAssumptions } from '../types/valuation';
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
@@ -64,6 +65,10 @@ export function MutualFundWorkspace({
   const [wealthModalOpen, setWealthModalOpen] = useState(false);
   const [wealthModalHoverIdx, setWealthModalHoverIdx] = useState<number | null>(null);
   const refreshedIdsRef = useRef<Set<string>>(new Set());
+
+  useBackClose(navModalFund !== null, () => setNavModalFund(null));
+  useBackClose(wealthModalOpen, () => setWealthModalOpen(false));
+  useBackClose(searchOpen, () => onSetSearchOpen(false));
 
   useEffect(() => {
     if (!navModalFund && !wealthModalOpen) return;

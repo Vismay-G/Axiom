@@ -30,6 +30,8 @@ import { TrackedEquitiesCard } from './components/TrackedEquitiesCard';
 import { ValuationSnapshotCard } from './components/ValuationSnapshotCard';
 import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
 import { LearnContext } from './context/LearnContext';
+import { useBackClose } from './hooks/useBackClose';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { SEED_CRYPTO_TOKENS } from './data/seedCrypto';
 import { SEED_MUTUAL_FUNDS } from './data/seedMutualFunds';
 import {
@@ -148,6 +150,8 @@ export function App() {
   );
 
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
+  const { canInstall: canInstallApp, promptInstall: handleInstallApp } =
+    usePwaInstall();
   const [isProMode, setIsProMode] = useState<boolean>(initialPrefs.isProMode);
   const learnMode = !isProMode;
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
@@ -293,6 +297,12 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [formulaModalOpen, setFormulaModalOpen] = useState(false);
   const [chartModalTicker, setChartModalTicker] = useState<TickerProfile | null>(null);
+
+  useBackClose(globalSearchOpen, () => setGlobalSearchOpen(false));
+  useBackClose(searchOpen, () => setSearchOpen(false));
+  useBackClose(formulaModalOpen, () => setFormulaModalOpen(false));
+  useBackClose(settingsOpen, () => setSettingsOpen(false));
+  useBackClose(chartModalTicker !== null, () => setChartModalTicker(null));
   const [shareCopied, setShareCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isWakingEngine, setIsWakingEngine] = useState(false);
@@ -1459,6 +1469,8 @@ export function App() {
             copilotOpen={copilotOpen}
             onToggleCopilot={() => setCopilotOpen((prev) => !prev)}
             isWakingEngine={isWakingEngine}
+            canInstallApp={canInstallApp}
+            onInstallApp={handleInstallApp}
           />
 
           <div className="flex flex-1 overflow-x-hidden">
@@ -1479,7 +1491,7 @@ export function App() {
                 />
               ) : null}
 
-              <main className="min-w-0 flex-1 overflow-y-auto p-3">
+              <main className="axiom-main-safe min-w-0 flex-1 overflow-y-auto p-3">
                 {activeTab === 'news' ? (
                   <MarketNewsView
                     watchlistSymbols={combinedWatchlistSymbols}

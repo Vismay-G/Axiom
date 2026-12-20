@@ -10,6 +10,7 @@ import {
   presetCryptoAssumptions,
 } from '../engine/crypto';
 import { fetchLiveCrypto, searchTickers } from '../services/api';
+import { useBackClose } from '../hooks/useBackClose';
 import type {
   CryptoAssumptions,
   CryptoProfile,
@@ -65,6 +66,7 @@ export function CryptoWorkspace({
   onSetSearchOpen,
 }: CryptoWorkspaceProps) {
   const refreshedRef = useRef<Set<string>>(new Set());
+  useBackClose(searchOpen, () => onSetSearchOpen(false));
 
   const allTokens = useMemo(() => {
     const removedSet = new Set(removedSeedSymbols.map((s) => s.toUpperCase()));
