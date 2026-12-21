@@ -10,24 +10,24 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
   const [open, setOpen] = useState(false);
 
   return (
-    <section className="axiom-card rounded-3xl p-5">
+    <section className="border-t border-[var(--border-divider)] pt-6">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 text-left"
+        className="flex w-full items-center justify-between gap-3 py-1 text-left"
       >
         <div className="flex items-start gap-2.5">
           <ShieldCheck
-            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-secondary)]"
+            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
             aria-hidden="true"
           />
           <div>
-            <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+            <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
               How this analysis was prepared
             </h2>
             <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-              Status: <strong className="text-[var(--ink-secondary)]">{trust.freshnessLabel}</strong> · {trust.freshnessDetail}
+              Status: <span className="font-medium text-[var(--ink-secondary)]">{trust.freshnessLabel}</span> · {trust.freshnessDetail}
             </p>
           </div>
         </div>
@@ -41,9 +41,9 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
 
       {open ? (
         <div className="mt-4 space-y-4 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--ink-secondary)]">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="axiom-subcard rounded-2xl p-3">
-              <div className="micro-label">Providers & Methodology</div>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <div className="font-medium text-[var(--ink-primary)]">Providers &amp; Methodology</div>
               <dl className="mt-2 space-y-1.5">
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--ink-muted)]">Market quotes</dt>
@@ -66,8 +66,8 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
               </dl>
             </div>
 
-            <div className="axiom-subcard rounded-2xl p-3">
-              <div className="micro-label">Timestamps</div>
+            <div>
+              <div className="font-medium text-[var(--ink-primary)]">Timestamps</div>
               <dl className="mt-2 space-y-1.5 font-mono text-[11px]">
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--ink-muted)]">Reporting period</dt>
@@ -97,26 +97,26 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="axiom-subcard rounded-2xl p-3">
-              <div className="micro-label">Reported Fields</div>
-              <p className="mt-1.5 leading-relaxed">
+          <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-3">
+            <div>
+              <div className="font-medium text-[var(--ink-primary)]">Reported Fields</div>
+              <p className="mt-1 leading-relaxed text-[var(--ink-muted)]">
                 {trust.reportedFields.length > 0
                   ? trust.reportedFields.join(', ')
                   : 'None verified'}
               </p>
             </div>
-            <div className="axiom-subcard rounded-2xl p-3">
-              <div className="micro-label">Estimated Fields</div>
-              <p className="mt-1.5 leading-relaxed">
+            <div>
+              <div className="font-medium text-[var(--ink-primary)]">Estimated Fields</div>
+              <p className="mt-1 leading-relaxed text-[var(--ink-muted)]">
                 {trust.estimatedFields.length > 0
                   ? trust.estimatedFields.join(', ')
                   : 'None'}
               </p>
             </div>
-            <div className="axiom-subcard rounded-2xl p-3">
-              <div className="micro-label">Unavailable Fields</div>
-              <p className="mt-1.5 leading-relaxed">
+            <div>
+              <div className="font-medium text-[var(--ink-primary)]">Unavailable Fields</div>
+              <p className="mt-1 leading-relaxed text-[var(--ink-muted)]">
                 {trust.unavailableFields.length > 0
                   ? trust.unavailableFields.join(', ')
                   : 'None'}
@@ -125,17 +125,16 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
           </div>
 
           {trust.sourceLinks.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="micro-label">Original Sources:</span>
-              {trust.sourceLinks.map((link) => (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {trust.sourceLinks.map((src) => (
                 <a
-                  key={link.url}
-                  href={link.url}
+                  key={src.url}
+                  href={src.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                 >
-                  <span>{link.label}</span>
+                  <span>{src.label}</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               ))}
@@ -143,7 +142,7 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
           ) : null}
 
           <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
-            AXIOM presents public market and statement data for educational and analytical research only. Nothing shown constitutes personalized investment advice.
+            AXIOM Snapshot provides deterministic educational research from public filings and delayed/live feeds. Model figures reflect mathematical calculations and explicitly chosen assumptions rather than investment advice.
           </p>
         </div>
       ) : null}

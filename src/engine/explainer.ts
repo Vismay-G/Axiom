@@ -1,10 +1,17 @@
 import type {
+  AssetScenarioState,
   DcfAssumptions,
   EntryScorecard,
+  PlainEnglishBlock,
+  ScheduleOverrides,
   TickerProfile,
+  TornadoShockMap,
   ValuationResult,
   WaccInputs,
 } from '../types/valuation';
+import { solveReverseDcf } from './reverseDcf';
+import { createInitialScenarioState, evaluateScenarios } from './scenarios';
+import { computeTornadoAnalysis } from './tornado';
 import { formatCompactScale, formatMoney } from './valuation';
 
 /**
@@ -226,4 +233,123 @@ export function buildEntryScorecard(
     disclaimer:
       'Generated from your live model assumptions — for educational analysis, not registered investment advice.',
   };
+}
+
+/**
+ * Deterministic risk & expectations summary for Axiom Copilot synthesizing
+ * Reverse DCF, Scenario dispersion, and Tornado driver exposure.
+ */
+export function buildAdvancedRiskObservations(params: {
+  ticker: TickerProfile;
+  assumptions: DcfAssumptions;
+  waccInputs: WaccInputs;
+  overrides: ScheduleOverrides;
+  valuation: ValuationResult;
+  scenarioState?: AssetScenarioState;
+  tornadoShocks?: TornadoShockMap;
+}): PlainEnglishBlock[] {
+  const {
+    ticker,
+    assumptions,
+    waccInputs,
+    overrides,
+    valuation,
+    scenarioState,
+    tornadoShocks,
+  } = params;
+  const sym = ticker.currencySymbol;
+  const isBank = valuation.methodology === 'residual_income';
+
+  const revDcf = solveReverseDcf(ticker, assumptions, waccInputs, overrides);
+  const effectiveScenarioState =
+    scenarioState ??
+    createInitialScenarioState(assumptions, waccInputs, valuation.methodology);
+  const scenarios = evaluateScenarios(
+    ticker,
+    assumptions,
+    waccInputs,
+    overrides,
+    effectiveScenarioState,
+  );
+  const tornado = computeTornadoAnalysis(
+    ticker,
+    assumptions,
+    waccInputs,
+    overrides,
+    tornadoShocks,
+  );
+
+  const blocks: PlainEnglishBlock[] = [];
+
+  // 1. Market Expectations vs Historical Performance
+  if (revDcf.status === 'solved' && revDcf.solvedRatePct !== null) {
+    const gapHist = revDcf.diffVsHistoricalPp;
+    const tone: PlainEnglishBlock['tone'] =
+      gapHist !== null && gapHist > 4
+        ? 'negative'
+        : gapHist !== null && gapHist < -2
+          ? 'positive'
+          : 'neutral';
+    const histCmp =
+      revDcf.historicalCagrPct !== null
+        ? ` vs ${revDcf.historicalCagrPct.toFixed(1)}% historical (${gapHist! >= 0 ? '+' : ''}${gapHist!.toFixed(1)} pp)`
+        : '';
+    blocks.push({
+      label: 'Market Expectations (Reverse DCF)',
+      headline: `${revDcf.solvedRatePct.toFixed(1)}% ${isBank ? 'Implied ROE' : 'Implied Growth'}${histCmp}`,
+      detail: revDcf.narrative,
+      tone,
+    });
+  } else {
+    blocks.push({
+      label: 'Market Expectations (Reverse DCF)',
+      headline:
+        revDcf.status === 'ambiguous_multiple'
+          ? 'Multiple Implied Solutions'
+          : 'Outside Bounded Range',
+      detail: revDcf.statusMessage,
+      tone: 'neutral',
+    });
+  }
+
+  // 2. Scenario Uncertainty
+  const bearFv = scenarios.outcomes.bear.fairValuePerShare;
+  const bullFv = scenarios.outcomes.bull.fairValuePerShare;
+  const spreadPct =
+    valuation.bridge.intrinsicPerShare > 0
+      ? ((bullFv - bearFv) / valuation.bridge.intrinsicPerShare) * 100
+      : 0;
+  const pwFv = scenarios.weightedFairValue;
+  blocks.push({
+    label: 'Scenario Valuation Uncertainty',
+    headline: `${formatMoney(bearFv, sym, 0)} – ${formatMoney(bullFv, sym, 0)} Bear-to-Bull`,
+    detail:
+      pwFv !== null
+        ? `Probability-weighted estimate is ${formatMoney(pwFv, sym)} (${scenarios.expectedUpsidePct! >= 0 ? '+' : ''}${scenarios.expectedUpsidePct!.toFixed(1)}% vs spot), with a ${spreadPct.toFixed(0)}% Bear–Bull dispersion band.`
+        : `Bear–Bull spread spans ${spreadPct.toFixed(0)}% of Base Case fair value. Set scenario weights to 100% to compute a weighted estimate.`,
+    tone:
+      pwFv !== null && ticker.spotPrice > 0
+        ? pwFv > ticker.spotPrice * 1.1
+          ? 'positive'
+          : pwFv < ticker.spotPrice * 0.9
+            ? 'negative'
+            : 'neutral'
+        : 'neutral',
+  });
+
+  // 3. Primary Assumption Exposure (Tornado)
+  if (tornado.topDriver) {
+    const top = tornado.topDriver;
+    const second = tornado.items[1];
+    blocks.push({
+      label: 'Primary Valuation Risk Driver',
+      headline: `${top.label} (±${top.shockMagnitude.toFixed(1)}${top.unit} → ${formatMoney(top.rangeAbs, sym, 0)} swing)`,
+      detail: second
+        ? `${tornado.insightText} Second-largest exposure is ${second.label} (${formatMoney(second.rangeAbs, sym, 0)}/sh swing).`
+        : tornado.insightText,
+      tone: 'neutral',
+    });
+  }
+
+  return blocks;
 }

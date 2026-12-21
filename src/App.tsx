@@ -37,6 +37,14 @@ import {
 } from './engine/crypto';
 import { buildOverrideKey } from './engine/dcf';
 import { defaultSipAssumptions, evaluateSipProjection } from './engine/mutualFund';
+import { solveReverseDcf } from './engine/reverseDcf';
+import { createInitialScenarioState, evaluateScenarios } from './engine/scenarios';
+import {
+  computeAdvancedSensitivityMatrix,
+  createDefaultSensitivityConfig,
+  sanitizeSensitivityConfig,
+} from './engine/sensitivity';
+import { computeTornadoAnalysis, getDefaultTornadoShocks } from './engine/tornado';
 import { evaluateTicker } from './engine/valuation';
 import {
   checkBackendHealth,
@@ -74,7 +82,10 @@ import { adaptEquityToSnapshot } from './snapshot/adapters/equityAdapter';
 import { adaptFundToSnapshot } from './snapshot/adapters/fundAdapter';
 import { SnapshotPage } from './snapshot/components/SnapshotPage';
 import type {
+  AdvancedSensitivityConfig,
+  AnalysisSubTab,
   AppTab,
+  AssetScenarioState,
   AssetWorkspace,
   CryptoAssumptions,
   CryptoProfile,
@@ -82,9 +93,13 @@ import type {
   ExperienceMode,
   MutualFundProfile,
   OverrideField,
+  PeerMultiple,
+  ScheduleOverrides,
   SipAssumptions,
+  TerminalTab,
   ThemeMode,
   TickerProfile,
+  TornadoShockMap,
   WaccInputs,
 } from './types/valuation';
 
@@ -156,6 +171,16 @@ export function App() {
   const [desktopSidebarExpanded, setDesktopSidebarExpanded] = useState<boolean>(
     initialPrefs.sidebarExpanded,
   );
+  const [assumptionsCollapsed, setAssumptionsCollapsed] = useState<boolean>(
+    initialPrefs.assumptionsCollapsed,
+  );
+  const [watchlistPinned, setWatchlistPinned] = useState<boolean>(
+    initialPrefs.watchlistPinned,
+  );
+  const [terminalEquityTab, setTerminalEquityTab] = useState<TerminalTab>('overview');
+  const [ephemeralTicker, setEphemeralTicker] = useState<TickerProfile | null>(null);
+  const [ephemeralFund, setEphemeralFund] = useState<MutualFundProfile | null>(null);
+  const [ephemeralToken, setEphemeralToken] = useState<CryptoProfile | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
   const refreshedEquityRef = useRef<Set<string>>(new Set());
@@ -296,12 +321,11 @@ export function App() {
   // Modal & UI state
   const [searchOpen, setSearchOpen] = useState(false);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
-  const [copilotOpen, setCopilotOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1536 : false,
-  );
+  const [copilotOpen, setCopilotOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [formulaModalOpen, setFormulaModalOpen] = useState(false);
   const [chartModalTicker, setChartModalTicker] = useState<TickerProfile | null>(null);
+  const [analysisSubTab, setAnalysisSubTab] = useState<AnalysisSubTab>('reverse_dcf');
 
   useBackClose(globalSearchOpen, () => setGlobalSearchOpen(false));
   useBackClose(searchOpen, () => setSearchOpen(false));
@@ -333,8 +357,18 @@ export function App() {
       experienceMode,
       snapshotHasSelection,
       sidebarExpanded: desktopSidebarExpanded,
+      assumptionsCollapsed,
+      watchlistPinned,
     });
-  }, [theme, activeWorkspace, experienceMode, snapshotHasSelection, desktopSidebarExpanded]);
+  }, [
+    theme,
+    activeWorkspace,
+    experienceMode,
+    snapshotHasSelection,
+    desktopSidebarExpanded,
+    assumptionsCollapsed,
+    watchlistPinned,
+  ]);
 
   useEffect(() => {
     saveEquityWorkspace(WATCHLIST_IN_KEY, inState);
@@ -384,9 +418,13 @@ export function App() {
       allTickers.find(
         (t) => t.symbol.toUpperCase() === currentEqState.activeSymbol.toUpperCase(),
       ) ||
+      (ephemeralTicker &&
+      ephemeralTicker.symbol.toUpperCase() === currentEqState.activeSymbol.toUpperCase()
+        ? ephemeralTicker
+        : undefined) ||
       allTickers[0] ||
       currentEqSeeds[0],
-    [allTickers, currentEqState.activeSymbol, currentEqSeeds],
+    [allTickers, currentEqState.activeSymbol, currentEqSeeds, ephemeralTicker],
   );
 
   const activeAssumptions = useMemo<DcfAssumptions>(
@@ -420,6 +458,118 @@ export function App() {
       ),
     [activeTicker, activeAssumptions, activeWacc, activeOverrides],
   );
+
+  const activeScenarioState = useMemo<AssetScenarioState>(() => {
+    const saved = currentEqState.scenariosBySymbol?.[activeTicker.symbol];
+    if (saved) return saved;
+    return createInitialScenarioState(
+      activeAssumptions,
+      activeWacc,
+      valuation.methodology,
+    );
+  }, [
+    currentEqState.scenariosBySymbol,
+    activeTicker.symbol,
+    activeAssumptions,
+    activeWacc,
+    valuation.methodology,
+  ]);
+
+  const activeSensitivityConfig = useMemo<AdvancedSensitivityConfig>(() => {
+    const saved = currentEqState.sensitivityConfigBySymbol?.[activeTicker.symbol];
+    const baseCfg =
+      saved ??
+      createDefaultSensitivityConfig(
+        valuation.methodology,
+        activeAssumptions.terminalMethod,
+      );
+    return sanitizeSensitivityConfig(
+      baseCfg,
+      valuation.methodology,
+      activeAssumptions.terminalMethod,
+    );
+  }, [
+    currentEqState.sensitivityConfigBySymbol,
+    activeTicker.symbol,
+    valuation.methodology,
+    activeAssumptions.terminalMethod,
+  ]);
+
+  const activeTornadoShocks = useMemo<TornadoShockMap>(() => {
+    const saved = currentEqState.tornadoShocksBySymbol?.[activeTicker.symbol];
+    return (
+      saved ??
+      getDefaultTornadoShocks(
+        valuation.methodology,
+        activeAssumptions.terminalMethod,
+      )
+    );
+  }, [
+    currentEqState.tornadoShocksBySymbol,
+    activeTicker.symbol,
+    valuation.methodology,
+    activeAssumptions.terminalMethod,
+  ]);
+
+  const updateScenarioState = useCallback(
+    (next: AssetScenarioState) => {
+      const sym = activeTicker.symbol;
+      setCurrentEqState((prev) => ({
+        ...prev,
+        scenariosBySymbol: {
+          ...(prev.scenariosBySymbol || {}),
+          [sym]: next,
+        },
+      }));
+    },
+    [activeTicker.symbol, setCurrentEqState],
+  );
+
+  const updateSensitivityConfig = useCallback(
+    (next: AdvancedSensitivityConfig) => {
+      const sym = activeTicker.symbol;
+      setCurrentEqState((prev) => ({
+        ...prev,
+        sensitivityConfigBySymbol: {
+          ...(prev.sensitivityConfigBySymbol || {}),
+          [sym]: next,
+        },
+      }));
+    },
+    [activeTicker.symbol, setCurrentEqState],
+  );
+
+  const resetSensitivityConfig = useCallback(() => {
+    const sym = activeTicker.symbol;
+    setCurrentEqState((prev) => {
+      const nextMap = { ...(prev.sensitivityConfigBySymbol || {}) };
+      delete nextMap[sym];
+      return { ...prev, sensitivityConfigBySymbol: nextMap };
+    });
+  }, [activeTicker.symbol, setCurrentEqState]);
+
+  const updateTornadoShocks = useCallback(
+    (next: TornadoShockMap) => {
+      const sym = activeTicker.symbol;
+      setCurrentEqState((prev) => ({
+        ...prev,
+        tornadoShocksBySymbol: {
+          ...(prev.tornadoShocksBySymbol || {}),
+          [sym]: next,
+        },
+      }));
+    },
+    [activeTicker.symbol, setCurrentEqState],
+  );
+
+  const resetTornadoShocks = useCallback(() => {
+    const sym = activeTicker.symbol;
+    setCurrentEqState((prev) => {
+      const nextMap = { ...(prev.tornadoShocksBySymbol || {}) };
+      delete nextMap[sym];
+      return { ...prev, tornadoShocksBySymbol: nextMap };
+    });
+  }, [activeTicker.symbol, setCurrentEqState]);
 
   // Refs for rapid removal stale-closure safety across all 4 workspaces
   const inTickersRef = useRef<TickerProfile[]>(inTickers);
@@ -679,6 +829,22 @@ export function App() {
     [activeTicker.symbol, setCurrentEqState],
   );
 
+  const handleReplaceOverrides = useCallback(
+    (nextOverrides: ScheduleOverrides) => {
+      const sym = activeTicker.symbol;
+      setCurrentEqState((prev) => {
+        const nextMap = { ...prev.overridesBySymbol };
+        if (Object.keys(nextOverrides).length === 0) {
+          delete nextMap[sym];
+        } else {
+          nextMap[sym] = nextOverrides;
+        }
+        return { ...prev, overridesBySymbol: nextMap };
+      });
+    },
+    [activeTicker.symbol, setCurrentEqState],
+  );
+
   const handleResetOverrides = useCallback(() => {
     const sym = activeTicker.symbol;
     setCurrentEqState((prev) => {
@@ -752,6 +918,119 @@ export function App() {
     [isGlobalEquity, scheduleUndoHide],
   );
 
+  const handleChangeCustomPeers = useCallback(
+    (nextSymbols: string[] | null) => {
+      const sym = activeTicker.symbol;
+      setCurrentEqState((prev) => {
+        const nextMap = { ...(prev.customPeersBySymbol || {}) };
+        if (nextSymbols === null) {
+          delete nextMap[sym];
+        } else {
+          nextMap[sym] = nextSymbols;
+        }
+        return { ...prev, customPeersBySymbol: nextMap };
+      });
+    },
+    [activeTicker.symbol, setCurrentEqState],
+  );
+
+  const handlePeersHydrated = useCallback(
+    (symbol: string, peers: PeerMultiple[]) => {
+      const symUpper = symbol.toUpperCase();
+      const targetIsIn = isIndianSymbol(symUpper);
+      const setter = targetIsIn ? setInState : setGlobalState;
+      setter((prev) => {
+        const existsCustom = prev.customTickers.find(
+          (t) => t.symbol.toUpperCase() === symUpper,
+        );
+        const seedMatch = (
+          targetIsIn ? SEED_INDIAN_TICKERS : SEED_GLOBAL_TICKERS
+        ).find((t) => t.symbol.toUpperCase() === symUpper);
+        const baseTicker = existsCustom || seedMatch;
+        if (!baseTicker) return prev;
+        // Avoid redundant state updates if peers already identical
+        if (
+          baseTicker.peers.length === peers.length &&
+          baseTicker.peers.every((p, i) => p.ticker === peers[i]?.ticker && p.pe === peers[i]?.pe) &&
+          !baseTicker.provenance?.hasSyntheticPeers
+        ) {
+          return prev;
+        }
+        const updated: TickerProfile = {
+          ...baseTicker,
+          peers,
+          provenance: baseTicker.provenance
+            ? { ...baseTicker.provenance, hasSyntheticPeers: false }
+            : undefined,
+        };
+        return {
+          ...prev,
+          customTickers: [
+            updated,
+            ...prev.customTickers.filter((t) => t.symbol.toUpperCase() !== symUpper),
+          ],
+        };
+      });
+    },
+    [],
+  );
+
+  const handleToggleEquityStar = useCallback(() => {
+    const kind = isGlobalEquity ? 'global_stocks' : 'indian_stocks';
+    const ref = isGlobalEquity ? globalTickersRef : inTickersRef;
+    const seeds = isGlobalEquity ? SEED_GLOBAL_TICKERS : SEED_INDIAN_TICKERS;
+    const setter = isGlobalEquity ? setGlobalState : setInState;
+    const symUpper = activeTicker.symbol.toUpperCase();
+    const currentlySaved = ref.current.some(
+      (t) => t.symbol.toUpperCase() === symUpper,
+    );
+
+    if (currentlySaved) {
+      if (ref.current.length <= 1) return;
+      const remaining = ref.current.filter(
+        (t) => t.symbol.toUpperCase() !== symUpper,
+      );
+      if (remaining.length === 0) return;
+      ref.current = remaining;
+      setEphemeralTicker(activeTicker);
+      setter((prev) => {
+        const isSeed = seeds.some((s) => s.symbol.toUpperCase() === symUpper);
+        return {
+          ...prev,
+          removedSeedSymbols: isSeed
+            ? prev.removedSeedSymbols.includes(symUpper)
+              ? prev.removedSeedSymbols
+              : [...prev.removedSeedSymbols, symUpper]
+            : prev.removedSeedSymbols,
+          customTickers: prev.customTickers.filter(
+            (t) => t.symbol.toUpperCase() !== symUpper,
+          ),
+        };
+      });
+      setUndoToast({ kind, ticker: activeTicker, wasActive: true });
+      scheduleUndoHide();
+    } else {
+      const isSeed = seeds.some((s) => s.symbol.toUpperCase() === symUpper);
+      setEphemeralTicker(null);
+      setter((prev) => ({
+        ...prev,
+        activeSymbol: activeTicker.symbol,
+        removedSeedSymbols: isSeed
+          ? prev.removedSeedSymbols.filter((s) => s.toUpperCase() !== symUpper)
+          : prev.removedSeedSymbols,
+        customTickers: isSeed
+          ? prev.customTickers
+          : [
+              activeTicker,
+              ...prev.customTickers.filter(
+                (t) => t.symbol.toUpperCase() !== symUpper,
+              ),
+            ],
+      }));
+      setUndoToast(null);
+    }
+  }, [activeTicker, isGlobalEquity, scheduleUndoHide]);
+
   const handleLookupLiveTicker = useCallback(
     async (symbol: string) => {
       const { ticker } = await fetchLiveTicker(symbol, {
@@ -782,6 +1061,27 @@ export function App() {
       }));
     },
     [activeWorkspace],
+  );
+
+  const handleOpenPeerValuation = useCallback(
+    async (symbol: string) => {
+      const symUpper = symbol.trim().toUpperCase();
+      if (!symUpper) return;
+      const existing = [...inTickersRef.current, ...globalTickersRef.current].find(
+        (t) => t.symbol.toUpperCase() === symUpper,
+      );
+      if (existing) {
+        const targetIsIn = isIndianSymbol(symUpper);
+        setActiveWorkspace(targetIsIn ? 'indian_stocks' : 'global_stocks');
+        const setter = targetIsIn ? setInState : setGlobalState;
+        setter((prev) => ({ ...prev, activeSymbol: existing.symbol }));
+        setTerminalEquityTab('overview');
+        return;
+      }
+      await handleLookupLiveTicker(symUpper);
+      setTerminalEquityTab('overview');
+    },
+    [handleLookupLiveTicker],
   );
 
   // Mutual Fund handlers (isolated)
@@ -847,6 +1147,123 @@ export function App() {
     }));
   }, []);
 
+  const handleToggleFundStar = useCallback(() => {
+    const activeFundNow =
+      mfListRef.current.find(
+        (f) => f.id.toUpperCase() === mfState.activeId.toUpperCase(),
+      ) ||
+      (ephemeralFund && ephemeralFund.id.toUpperCase() === mfState.activeId.toUpperCase()
+        ? ephemeralFund
+        : undefined) ||
+      mfListRef.current[0];
+    if (!activeFundNow) return;
+    const key = activeFundNow.id.toUpperCase();
+    const currentlySaved = mfListRef.current.some(
+      (f) => f.id.toUpperCase() === key,
+    );
+
+    if (currentlySaved) {
+      if (mfListRef.current.length <= 1) return;
+      const remaining = mfListRef.current.filter(
+        (f) => f.id.toUpperCase() !== key,
+      );
+      if (remaining.length === 0) return;
+      mfListRef.current = remaining;
+      setEphemeralFund(activeFundNow);
+      setMfState((prev) => {
+        const isSeed = SEED_MUTUAL_FUNDS.some((s) => s.id.toUpperCase() === key);
+        return {
+          ...prev,
+          removedSeedIds: isSeed
+            ? prev.removedSeedIds.includes(key)
+              ? prev.removedSeedIds
+              : [...prev.removedSeedIds, key]
+            : prev.removedSeedIds,
+          customFunds: prev.customFunds.filter((f) => f.id.toUpperCase() !== key),
+        };
+      });
+      setUndoToast({ kind: 'mutual_funds', fund: activeFundNow, wasActive: true });
+      scheduleUndoHide();
+    } else {
+      const isSeed = SEED_MUTUAL_FUNDS.some((s) => s.id.toUpperCase() === key);
+      setEphemeralFund(null);
+      setMfState((prev) => ({
+        ...prev,
+        activeId: activeFundNow.id,
+        removedSeedIds: isSeed
+          ? prev.removedSeedIds.filter((s) => s.toUpperCase() !== key)
+          : prev.removedSeedIds,
+        customFunds: isSeed
+          ? prev.customFunds
+          : [
+              activeFundNow,
+              ...prev.customFunds.filter((f) => f.id.toUpperCase() !== key),
+            ],
+      }));
+      setUndoToast(null);
+    }
+  }, [ephemeralFund, mfState.activeId, scheduleUndoHide]);
+
+  const handleToggleCryptoStar = useCallback(() => {
+    const activeTokenNow =
+      cryptoListRef.current.find(
+        (t) => t.symbol.toUpperCase() === cryptoState.activeSymbol.toUpperCase(),
+      ) ||
+      (ephemeralToken &&
+      ephemeralToken.symbol.toUpperCase() === cryptoState.activeSymbol.toUpperCase()
+        ? ephemeralToken
+        : undefined) ||
+      cryptoListRef.current[0];
+    if (!activeTokenNow) return;
+    const key = activeTokenNow.symbol.toUpperCase();
+    const currentlySaved = cryptoListRef.current.some(
+      (t) => t.symbol.toUpperCase() === key,
+    );
+
+    if (currentlySaved) {
+      if (cryptoListRef.current.length <= 1) return;
+      const remaining = cryptoListRef.current.filter(
+        (t) => t.symbol.toUpperCase() !== key,
+      );
+      if (remaining.length === 0) return;
+      cryptoListRef.current = remaining;
+      setEphemeralToken(activeTokenNow);
+      setCryptoState((prev) => {
+        const isSeed = SEED_CRYPTO_TOKENS.some((s) => s.symbol.toUpperCase() === key);
+        return {
+          ...prev,
+          removedSeedSymbols: isSeed
+            ? prev.removedSeedSymbols.includes(key)
+              ? prev.removedSeedSymbols
+              : [...prev.removedSeedSymbols, key]
+            : prev.removedSeedSymbols,
+          customTokens: prev.customTokens.filter(
+            (t) => t.symbol.toUpperCase() !== key,
+          ),
+        };
+      });
+      setUndoToast({ kind: 'crypto', token: activeTokenNow, wasActive: true });
+      scheduleUndoHide();
+    } else {
+      const isSeed = SEED_CRYPTO_TOKENS.some((s) => s.symbol.toUpperCase() === key);
+      setEphemeralToken(null);
+      setCryptoState((prev) => ({
+        ...prev,
+        activeSymbol: activeTokenNow.symbol,
+        removedSeedSymbols: isSeed
+          ? prev.removedSeedSymbols.filter((s) => s.toUpperCase() !== key)
+          : prev.removedSeedSymbols,
+        customTokens: isSeed
+          ? prev.customTokens
+          : [
+              activeTokenNow,
+              ...prev.customTokens.filter((t) => t.symbol.toUpperCase() !== key),
+            ],
+      }));
+      setUndoToast(null);
+    }
+  }, [cryptoState.activeSymbol, ephemeralToken, scheduleUndoHide]);
+
   const handleRemoveToken = useCallback(
     (target: CryptoProfile): boolean => {
       const current = cryptoListRef.current;
@@ -895,6 +1312,7 @@ export function App() {
       const setter = kind === 'indian_stocks' ? setInState : setGlobalState;
       const isSeed = seeds.some((s) => s.symbol.toUpperCase() === symUpper);
 
+      setEphemeralTicker(null);
       setter((prev) => ({
         ...prev,
         activeSymbol: wasActive ? ticker.symbol : prev.activeSymbol,
@@ -914,6 +1332,7 @@ export function App() {
       const { fund, wasActive } = undoToast;
       const key = fund.id.toUpperCase();
       const isSeed = SEED_MUTUAL_FUNDS.some((s) => s.id.toUpperCase() === key);
+      setEphemeralFund(null);
       setMfState((prev) => ({
         ...prev,
         activeId: wasActive ? fund.id : prev.activeId,
@@ -928,6 +1347,7 @@ export function App() {
       const { token, wasActive } = undoToast;
       const key = token.symbol.toUpperCase();
       const isSeed = SEED_CRYPTO_TOKENS.some((s) => s.symbol.toUpperCase() === key);
+      setEphemeralToken(null);
       setCryptoState((prev) => ({
         ...prev,
         activeSymbol: wasActive ? token.symbol : prev.activeSymbol,
@@ -952,6 +1372,13 @@ export function App() {
     setExperienceMode('snapshot');
     setSnapshotHasSelection(false);
     setDesktopSidebarExpanded(false);
+    setAssumptionsCollapsed(false);
+    setWatchlistPinned(false);
+    setTerminalEquityTab('overview');
+    setCopilotOpen(false);
+    setEphemeralTicker(null);
+    setEphemeralFund(null);
+    setEphemeralToken(null);
     setMobileNavOpen(false);
     setActiveWorkspace('indian_stocks');
     setInState({
@@ -961,6 +1388,9 @@ export function App() {
       assumptionsBySymbol: {},
       waccBySymbol: {},
       overridesBySymbol: {},
+      scenariosBySymbol: {},
+      sensitivityConfigBySymbol: {},
+      tornadoShocksBySymbol: {},
     });
     setGlobalState({
       activeSymbol: SEED_GLOBAL_TICKERS[0].symbol,
@@ -969,6 +1399,9 @@ export function App() {
       assumptionsBySymbol: {},
       waccBySymbol: {},
       overridesBySymbol: {},
+      scenariosBySymbol: {},
+      sensitivityConfigBySymbol: {},
+      tornadoShocksBySymbol: {},
     });
     setMfState({
       activeId: SEED_MUTUAL_FUNDS[0].id,
@@ -991,16 +1424,24 @@ export function App() {
   const activeFund = useMemo(
     () =>
       mfList.find((f) => f.id.toUpperCase() === mfState.activeId.toUpperCase()) ||
+      (ephemeralFund && ephemeralFund.id.toUpperCase() === mfState.activeId.toUpperCase()
+        ? ephemeralFund
+        : undefined) ||
       mfList[0],
-    [mfList, mfState.activeId],
+    [mfList, mfState.activeId, ephemeralFund],
   );
 
   const activeCrypto = useMemo(
     () =>
       cryptoList.find(
         (t) => t.symbol.toUpperCase() === cryptoState.activeSymbol.toUpperCase(),
-      ) || cryptoList[0],
-    [cryptoList, cryptoState.activeSymbol],
+      ) ||
+      (ephemeralToken &&
+      ephemeralToken.symbol.toUpperCase() === cryptoState.activeSymbol.toUpperCase()
+        ? ephemeralToken
+        : undefined) ||
+      cryptoList[0],
+    [cryptoList, cryptoState.activeSymbol, ephemeralToken],
   );
 
   // Shared Fund & Crypto calculations used by both Snapshot and Share/Export
@@ -1047,6 +1488,8 @@ export function App() {
       activeAssumptions,
       activeWacc,
       activeOverrides,
+      activeScenarioState,
+      activeTornadoShocks,
     );
   }, [
     activeWorkspace,
@@ -1061,6 +1504,8 @@ export function App() {
     activeAssumptions,
     activeWacc,
     activeOverrides,
+    activeScenarioState,
+    activeTornadoShocks,
   ]);
 
   // Background refresh active equity seed once per session (non-blocking, preserves custom assumptions)
@@ -1203,6 +1648,34 @@ export function App() {
         return;
       }
 
+      const reverseDcf = solveReverseDcf(
+        activeTicker,
+        activeAssumptions,
+        activeWacc,
+        activeOverrides,
+      );
+      const scenarios = evaluateScenarios(
+        activeTicker,
+        activeAssumptions,
+        activeWacc,
+        activeOverrides,
+        activeScenarioState,
+      );
+      const sensitivity = computeAdvancedSensitivityMatrix(
+        activeTicker,
+        activeAssumptions,
+        activeWacc,
+        activeOverrides,
+        activeSensitivityConfig,
+      );
+      const tornado = computeTornadoAnalysis(
+        activeTicker,
+        activeAssumptions,
+        activeWacc,
+        activeOverrides,
+        activeTornadoShocks,
+      );
+
       const { downloaded } = await exportWorkbookXlsx(
         {
           ticker: activeTicker,
@@ -1210,6 +1683,10 @@ export function App() {
           waccInputs: activeWacc,
           overrides: activeOverrides,
           valuation,
+          reverseDcf,
+          scenarios,
+          sensitivity,
+          tornado,
         },
         { onColdStart: setIsWakingEngine },
       );
@@ -1230,6 +1707,9 @@ export function App() {
     activeWacc,
     activeOverrides,
     valuation,
+    activeScenarioState,
+    activeSensitivityConfig,
+    activeTornadoShocks,
   ]);
 
   const totalOverridesCount = useMemo(
@@ -1676,7 +2156,11 @@ export function App() {
                 />
               ) : null}
 
-              <main className="axiom-main-safe min-w-0 flex-1 p-3">
+              <main
+                className={`axiom-main-safe min-w-0 flex-1 ${
+                  activeTab === 'dcf' ? '' : 'p-3'
+                }`}
+              >
                 {activeTab === 'news' ? (
                   <MarketNewsView
                     watchlistSymbols={combinedWatchlistSymbols}
@@ -1729,6 +2213,54 @@ export function App() {
                         setGlobalSearchOpen(true);
                       }
                     }}
+                    onRemoveEquity={handleRemoveEquity}
+                    onRemoveFund={handleRemoveFund}
+                    onRemoveCrypto={handleRemoveToken}
+                    onOpenPriceChart={(sym) => {
+                      const upper = sym.toUpperCase();
+                      const eq = [...inTickers, ...globalTickers].find(
+                        (t) => t.symbol.toUpperCase() === upper,
+                      );
+                      if (eq) {
+                        setChartModalTicker(eq);
+                        return;
+                      }
+                      const cr = cryptoList.find((c) => c.symbol.toUpperCase() === upper);
+                      if (cr) {
+                        setChartModalTicker({
+                          ...SEED_GLOBAL_TICKERS[0],
+                          symbol: cr.symbol,
+                          name: cr.name,
+                          exchange: 'CRYPTO',
+                          currency: cr.currency,
+                          currencySymbol: cr.currencySymbol,
+                          spotPrice: cr.spotPrice,
+                          dayChangePct: cr.dayChangePct,
+                          week52High: cr.week52High,
+                          week52Low: cr.week52Low,
+                        });
+                      }
+                    }}
+                    hasRemovedSeeds={
+                      activeWorkspace === 'mutual_funds'
+                        ? mfState.removedSeedIds.length > 0
+                        : activeWorkspace === 'crypto'
+                          ? cryptoState.removedSeedSymbols.length > 0
+                          : currentEqState.removedSeedSymbols.length > 0
+                    }
+                    onRestoreDefaults={() => {
+                      if (activeWorkspace === 'mutual_funds') {
+                        setEphemeralFund(null);
+                        setMfState((prev) => ({ ...prev, removedSeedIds: [] }));
+                      } else if (activeWorkspace === 'crypto') {
+                        setEphemeralToken(null);
+                        setCryptoState((prev) => ({ ...prev, removedSeedSymbols: [] }));
+                      } else {
+                        setEphemeralTicker(null);
+                        setCurrentEqState((prev) => ({ ...prev, removedSeedSymbols: [] }));
+                      }
+                      setUndoToast(null);
+                    }}
                     onShowOverview={() => setSnapshotHasSelection(false)}
                     isTracked={
                       activeWorkspace === 'mutual_funds'
@@ -1739,11 +2271,11 @@ export function App() {
                     }
                     onToggleWatchlist={() => {
                       if (activeWorkspace === 'mutual_funds') {
-                        handleRemoveFund(activeFund);
+                        handleToggleFundStar();
                       } else if (activeWorkspace === 'crypto') {
-                        handleRemoveToken(activeCrypto);
+                        handleToggleCryptoStar();
                       } else {
-                        handleRemoveEquity(activeTicker);
+                        handleToggleEquityStar();
                       }
                     }}
                     onShare={handleShareModel}
@@ -1751,6 +2283,16 @@ export function App() {
                     onOpenTerminal={() => {
                       setSnapshotHasSelection(true);
                       setExperienceMode('terminal');
+                    }}
+                    onOpenAnalysisTool={(tab) => {
+                      setSnapshotHasSelection(true);
+                      setTerminalEquityTab('analysis');
+                      setAnalysisSubTab(tab);
+                      setExperienceMode('terminal');
+                      window.setTimeout(() => {
+                        const el = document.getElementById('axiom-analysis-workbench');
+                        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 120);
                     }}
                     onOpenAllNews={() => setActiveTab('news')}
                     onRefreshLive={handleRefreshActiveSnapshot}
@@ -1761,13 +2303,26 @@ export function App() {
                     activeId={mfState.activeId}
                     customFunds={mfState.customFunds}
                     removedSeedIds={mfState.removedSeedIds}
+                    ephemeralFund={ephemeralFund}
                     sipById={mfState.sipById}
-                    onSelectFund={(id) =>
-                      setMfState((prev) => ({ ...prev, activeId: id }))
+                    assumptionsCollapsed={assumptionsCollapsed}
+                    onToggleAssumptionsCollapsed={() =>
+                      setAssumptionsCollapsed((prev) => !prev)
                     }
+                    watchlistPinned={watchlistPinned}
+                    onToggleWatchlistPinned={() => setWatchlistPinned((prev) => !prev)}
+                    isStarred={mfList.some(
+                      (f) => f.id.toUpperCase() === activeFund.id.toUpperCase(),
+                    )}
+                    onToggleStar={handleToggleFundStar}
+                    onSelectFund={(id) => {
+                      setEphemeralFund(null);
+                      setMfState((prev) => ({ ...prev, activeId: id }));
+                    }}
                     onAddOrUpdateFund={handleAddOrUpdateFund}
                     onRemoveFund={handleRemoveFund}
                     onRestoreDefaults={() => {
+                      setEphemeralFund(null);
                       setMfState((prev) => ({ ...prev, removedSeedIds: [] }));
                       setUndoToast(null);
                     }}
@@ -1799,13 +2354,26 @@ export function App() {
                     activeSymbol={cryptoState.activeSymbol}
                     customTokens={cryptoState.customTokens}
                     removedSeedSymbols={cryptoState.removedSeedSymbols}
+                    ephemeralToken={ephemeralToken}
                     assumptionsBySymbol={cryptoState.assumptionsBySymbol}
-                    onSelectToken={(sym) =>
-                      setCryptoState((prev) => ({ ...prev, activeSymbol: sym }))
+                    assumptionsCollapsed={assumptionsCollapsed}
+                    onToggleAssumptionsCollapsed={() =>
+                      setAssumptionsCollapsed((prev) => !prev)
                     }
+                    watchlistPinned={watchlistPinned}
+                    onToggleWatchlistPinned={() => setWatchlistPinned((prev) => !prev)}
+                    isStarred={cryptoList.some(
+                      (c) => c.symbol.toUpperCase() === activeCrypto.symbol.toUpperCase(),
+                    )}
+                    onToggleStar={handleToggleCryptoStar}
+                    onSelectToken={(sym) => {
+                      setEphemeralToken(null);
+                      setCryptoState((prev) => ({ ...prev, activeSymbol: sym }));
+                    }}
                     onAddOrUpdateToken={handleAddOrUpdateToken}
                     onRemoveToken={handleRemoveToken}
                     onRestoreDefaults={() => {
+                      setEphemeralToken(null);
                       setCryptoState((prev) => ({ ...prev, removedSeedSymbols: [] }));
                       setUndoToast(null);
                     }}
@@ -1856,13 +2424,50 @@ export function App() {
                     activeOverrides={activeOverrides}
                     valuation={valuation}
                     rippleYearIndex={rippleYearIndex}
-                    onSelectTicker={(sym) =>
+                    terminalTab={terminalEquityTab}
+                    onSelectTerminalTab={setTerminalEquityTab}
+                    analysisSubTab={analysisSubTab}
+                    onSelectAnalysisSubTab={setAnalysisSubTab}
+                    assumptionsCollapsed={assumptionsCollapsed}
+                    onToggleAssumptionsCollapsed={() =>
+                      setAssumptionsCollapsed((prev) => !prev)
+                    }
+                    watchlistPinned={watchlistPinned}
+                    onToggleWatchlistPinned={() => setWatchlistPinned((prev) => !prev)}
+                    isStarred={allTickers.some(
+                      (t) => t.symbol.toUpperCase() === activeTicker.symbol.toUpperCase(),
+                    )}
+                    onToggleStar={handleToggleEquityStar}
+                    hasRemovedSeeds={currentEqState.removedSeedSymbols.length > 0}
+                    onRestoreDefaults={() => {
+                      setEphemeralTicker(null);
+                      setCurrentEqState((prev) => ({
+                        ...prev,
+                        removedSeedSymbols: [],
+                      }));
+                      setUndoToast(null);
+                    }}
+                    scenarioState={activeScenarioState}
+                    onChangeScenarioState={updateScenarioState}
+                    sensitivityConfig={activeSensitivityConfig}
+                    onChangeSensitivityConfig={updateSensitivityConfig}
+                    onResetSensitivityConfig={resetSensitivityConfig}
+                    tornadoShocks={activeTornadoShocks}
+                    onChangeTornadoShocks={updateTornadoShocks}
+                    onResetTornadoShocks={resetTornadoShocks}
+                    onSelectTicker={(sym) => {
+                      setEphemeralTicker(null);
                       setCurrentEqState((prev) => ({
                         ...prev,
                         activeSymbol: sym,
-                      }))
-                    }
-                    onRemoveTicker={handleRemoveEquity}
+                      }));
+                    }}
+                    onRemoveTicker={(sym) => {
+                      const found = allTickers.find(
+                        (t) => t.symbol.toUpperCase() === sym.toUpperCase(),
+                      );
+                      if (found) handleRemoveEquity(found);
+                    }}
                     onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
                     onOpenSearch={() => setSearchOpen(true)}
                     onOpenAllNews={() => setActiveTab('news')}
@@ -1873,7 +2478,14 @@ export function App() {
                       updateAssumptions({ horizonYears })
                     }
                     onSetOverride={handleSetOverride}
+                    onReplaceOverrides={handleReplaceOverrides}
                     onResetOverrides={handleResetOverrides}
+                    customPeerSymbols={
+                      currentEqState.customPeersBySymbol?.[activeTicker.symbol]
+                    }
+                    onChangeCustomPeers={handleChangeCustomPeers}
+                    onPeersHydrated={handlePeersHydrated}
+                    onOpenPeerValuation={(sym) => void handleOpenPeerValuation(sym)}
                   />
                 )}
               </main>
@@ -1888,6 +2500,8 @@ export function App() {
                 waccInputs={activeWacc}
                 overrides={activeOverrides}
                 valuation={valuation}
+                scenarioState={activeScenarioState}
+                tornadoShocks={activeTornadoShocks}
                 onApplyPatch={updateAssumptions}
                 onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
               />

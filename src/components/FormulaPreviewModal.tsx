@@ -69,6 +69,37 @@ export function FormulaPreviewModal({
         ['E7', 'Center Formula Ref', `=(DCF_Model!$C$13 + (DCF_Model!$L$11*(1+$B7)/(E$4-$B7))/((1+E$4)^10) + DCF_Model!$C$16 - DCF_Model!$C$17) / Assumptions!$B$20`],
       ],
     },
+    {
+      name: 'Reverse DCF',
+      rows: [
+        ['B3', 'Target Share Price', `${ticker.currencySymbol}${ticker.spotPrice.toFixed(2)}`],
+        ['B6', isBank ? 'Solved Implied ROE' : 'Solved Implied Growth', 'Bounded numerical root (editable/solved)'],
+        ['B12', 'Reconstructed Share Price', '=MAX(0,B30/Assumptions!$B$6)'],
+        ['B13', 'Pricing Residual', '=B12-B3'],
+      ],
+    },
+    {
+      name: 'Scenarios',
+      rows: [
+        ['B15:D15', 'Bear / Base / Bull FV', '=MAX(0,B14/Assumptions!$B$6)'],
+        ['B18', 'Probability Sum Check', '=SUM(B11:D11) (must equal 100%)'],
+        ['B19', 'Prob.-Weighted Fair Value', '=IF(ABS(B18-1)<0.001,B15*B11+C15*C11+D15*D11,"Invalid")'],
+      ],
+    },
+    {
+      name: 'Sensitivity',
+      rows: [
+        ['C4:...', 'Dynamic N×N Matrix', 'Supports 3×3, 5×5, and 7×7 with Conditional Formatting'],
+      ],
+    },
+    {
+      name: 'Tornado Analysis',
+      rows: [
+        ['B3', 'Base Fair Value Anchor', '=DCF_Model!$B$24'],
+        ['I6:J12', 'Downside / Upside Impact', '=G6-$B$3 / =H6-$B$3'],
+        ['K6:K12', 'Ranked Valuation Swing', '=ABS(H6-G6)'],
+      ],
+    },
   ];
 
   return (

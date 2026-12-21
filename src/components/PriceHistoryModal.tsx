@@ -2,6 +2,7 @@ import { ArrowUpRight, Loader2, TrendingDown, TrendingUp, X } from 'lucide-react
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { isEtfOrFund } from '../engine/valuation';
+import { useElementSize } from '../hooks/useElementSize';
 import { fetchPriceChart } from '../services/api';
 import type {
   ChartRange,
@@ -73,6 +74,9 @@ export function PriceHistoryModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [ticker, onClose]);
 
+  const { ref: modalChartBoxRef, width: measuredBoxW } =
+    useElementSize<HTMLDivElement>(760, 272);
+
   const quotes = chartData?.quotes || [];
   const firstClose = quotes[0]?.close ?? ticker?.spotPrice ?? 0;
   const lastClose = quotes[quotes.length - 1]?.close ?? ticker?.spotPrice ?? 0;
@@ -82,13 +86,13 @@ export function PriceHistoryModal({
   const strokeColor = isPositive ? 'var(--pos-color)' : 'var(--neg-color)';
   const sym = chartData?.meta.currencySymbol || ticker?.currencySymbol || '$';
 
-  const svgW = 760;
-  const svgH = 290;
+  const svgW = Math.max(280, measuredBoxW - 16);
+  const svgH = 272;
   const padL = 14;
   const padR = 72;
   const padTop = 18;
   const padBot = 26;
-  const plotW = svgW - padL - padR;
+  const plotW = Math.max(120, svgW - padL - padR);
   const plotH = svgH - padTop - padBot;
 
   const { minVal, maxVal, linePath, areaPath, pts, fairY } = useMemo(() => {
@@ -323,7 +327,10 @@ export function PriceHistoryModal({
             ) : null}
 
             {/* Interactive SVG Area Chart */}
-            <div className="axiom-subcard relative mt-3 h-72 w-full overflow-hidden rounded-2xl p-2">
+            <div
+              ref={modalChartBoxRef}
+              className="axiom-subcard relative mt-3 h-72 w-full overflow-hidden rounded-2xl p-2"
+            >
               {loading ? (
                 <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -336,7 +343,8 @@ export function PriceHistoryModal({
               ) : (
                 <svg
                   viewBox={`0 0 ${svgW} ${svgH}`}
-                  className="h-full w-full select-none"
+                  style={{ height: `${svgH}px` }}
+                  className="block w-full select-none"
                   onMouseLeave={() => setHoverIdx(null)}
                 >
                   <defs>

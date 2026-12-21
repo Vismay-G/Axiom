@@ -341,3 +341,34 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
 .axiom-main-safe {
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Shared Responsive Workspace Container: aligned outer boundaries across Snapshot & Terminal */
+.axiom-container {
+  width: 100%;
+  max-width: 2240px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: max(0.875rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.875rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 768px) {
+  .axiom-container {
+    padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (min-width: 1280px) {
+  .axiom-container {
+    padding-left: max(1.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.75rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (min-width: 1920px) {
+  .axiom-container {
+    padding-left: max(3.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(3.5rem, env(safe-area-inset-right, 0px));
+  }
+}

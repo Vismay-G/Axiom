@@ -39,10 +39,10 @@ export const SEED_TICKERS: TickerProfile[] = [
       { year: 'LTM', revenue: 964693, ebit: 114612, da: 50832, capex: 92400, nwcChange: 5400, netIncome: 71240, bookValue: 814500 },
     ],
     peers: [
-      { ticker: 'ONGC.NS', name: 'Oil & Natural Gas Corp', pe: 7.4, evEbitda: 4.8, evSales: 0.7 },
-      { ticker: 'BHARTIARTL.NS', name: 'Bharti Airtel Ltd.', pe: 48.2, evEbitda: 14.1, evSales: 6.8 },
-      { ticker: 'LT.NS', name: 'Larsen & Toubro Ltd.', pe: 35.6, evEbitda: 20.4, evSales: 2.3 },
-      { ticker: 'NTPC.NS', name: 'NTPC Limited', pe: 17.8, evEbitda: 11.2, evSales: 3.1 },
+      { ticker: 'ONGC.NS', name: 'Oil & Natural Gas Corp', currency: '₹', marketCap: 318000, pe: 7.4, evEbitda: 4.8, evSales: 0.7, pb: 0.9, roe: 14.5, operatingMargin: 15.8, revenueGrowth: 4.2, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'BHARTIARTL.NS', name: 'Bharti Airtel Ltd.', currency: '₹', marketCap: 925000, pe: 48.2, evEbitda: 14.1, evSales: 6.8, pb: 9.8, roe: 14.2, operatingMargin: 28.4, revenueGrowth: 12.6, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'LT.NS', name: 'Larsen & Toubro Ltd.', currency: '₹', marketCap: 492000, pe: 35.6, evEbitda: 20.4, evSales: 2.3, pb: 5.4, roe: 15.6, operatingMargin: 10.8, revenueGrowth: 14.8, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'NTPC.NS', name: 'NTPC Limited', currency: '₹', marketCap: 368000, pe: 17.8, evEbitda: 11.2, evSales: 3.1, pb: 2.2, roe: 12.9, operatingMargin: 21.6, revenueGrowth: 6.4, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
     ],
     defaultAssumptions: {
       revenueGrowth: 11.5,
@@ -106,10 +106,10 @@ export const SEED_TICKERS: TickerProfile[] = [
       { year: 'FY24', revenue: 391035, ebit: 123216, da: 11445, capex: 9447, nwcChange: -950, netIncome: 93736, bookValue: 56950 },
     ],
     peers: [
-      { ticker: 'MSFT', name: 'Microsoft Corp.', pe: 34.2, evEbitda: 23.8, evSales: 12.9 },
-      { ticker: 'GOOGL', name: 'Alphabet Inc.', pe: 23.4, evEbitda: 16.2, evSales: 6.1 },
-      { ticker: 'NVDA', name: 'NVIDIA Corp.', pe: 51.5, evEbitda: 41.0, evSales: 27.4 },
-      { ticker: 'META', name: 'Meta Platforms', pe: 27.1, evEbitda: 15.9, evSales: 8.6 },
+      { ticker: 'MSFT', name: 'Microsoft Corp.', currency: '$', marketCap: 3290000, pe: 34.2, evEbitda: 23.8, evSales: 12.9, pb: 12.2, roe: 36.1, operatingMargin: 45.0, revenueGrowth: 15.6, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'GOOGL', name: 'Alphabet Inc.', currency: '$', marketCap: 2140000, pe: 23.4, evEbitda: 16.2, evSales: 6.1, pb: 6.9, roe: 30.8, operatingMargin: 32.1, revenueGrowth: 14.2, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'DELL', name: 'Dell Technologies', currency: '$', marketCap: 88000, pe: 20.6, evEbitda: 11.9, evSales: 1.1, pb: null, roe: null, operatingMargin: 7.1, revenueGrowth: 9.2, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'META', name: 'Meta Platforms', currency: '$', marketCap: 1480000, pe: 27.1, evEbitda: 15.9, evSales: 8.6, pb: 8.9, roe: 34.4, operatingMargin: 41.2, revenueGrowth: 18.9, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
     ],
     defaultAssumptions: {
       revenueGrowth: 8.5,
@@ -173,10 +173,10 @@ export const SEED_TICKERS: TickerProfile[] = [
       { year: 'LTM', revenue: 248500, ebit: 61628, da: 5020, capex: 2980, nwcChange: 2400, netIncome: 47240, bookValue: 91250 },
     ],
     peers: [
-      { ticker: 'INFY.NS', name: 'Infosys Ltd.', pe: 28.4, evEbitda: 18.6, evSales: 4.9 },
-      { ticker: 'HCLTECH.NS', name: 'HCL Technologies', pe: 27.9, evEbitda: 17.8, evSales: 4.3 },
-      { ticker: 'WIPRO.NS', name: 'Wipro Ltd.', pe: 24.6, evEbitda: 15.1, evSales: 3.4 },
-      { ticker: 'TECHM.NS', name: 'Tech Mahindra', pe: 36.2, evEbitda: 20.5, evSales: 2.9 },
+      { ticker: 'INFY.NS', name: 'Infosys Ltd.', currency: '₹', marketCap: 765000, pe: 28.4, evEbitda: 18.6, evSales: 4.9, pb: 8.4, roe: 31.2, operatingMargin: 21.1, revenueGrowth: 5.8, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'HCLTECH.NS', name: 'HCL Technologies', currency: '₹', marketCap: 485000, pe: 27.9, evEbitda: 17.8, evSales: 4.3, pb: 6.9, roe: 24.8, operatingMargin: 18.4, revenueGrowth: 6.9, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'WIPRO.NS', name: 'Wipro Ltd.', currency: '₹', marketCap: 298000, pe: 24.6, evEbitda: 15.1, evSales: 3.4, pb: 3.8, roe: 16.2, operatingMargin: 16.5, revenueGrowth: 1.2, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'TECHM.NS', name: 'Tech Mahindra', currency: '₹', marketCap: 156000, pe: 36.2, evEbitda: 20.5, evSales: 2.9, pb: 5.7, roe: 13.4, operatingMargin: 9.8, revenueGrowth: 2.4, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
     ],
     defaultAssumptions: {
       revenueGrowth: 10.5,
@@ -307,10 +307,11 @@ export const SEED_TICKERS: TickerProfile[] = [
       { year: 'LTM', revenue: 258400, ebit: 92400, da: 0, capex: 0, nwcChange: 0, netIncome: 69400, bookValue: 478500 },
     ],
     peers: [
-      { ticker: 'ICICIBANK.NS', name: 'ICICI Bank Ltd.', pe: 19.8, evEbitda: 0, evSales: 4.9, pb: 3.3 },
-      { ticker: 'SBIN.NS', name: 'State Bank of India', pe: 10.6, evEbitda: 0, evSales: 2.1, pb: 1.8 },
-      { ticker: 'KOTAKBANK.NS', name: 'Kotak Mahindra Bank', pe: 18.2, evEbitda: 0, evSales: 4.5, pb: 2.6 },
-      { ticker: 'AXISBANK.NS', name: 'Axis Bank Ltd.', pe: 13.4, evEbitda: 0, evSales: 3.1, pb: 2.2 },
+      { ticker: 'ICICIBANK.NS', name: 'ICICI Bank Ltd.', currency: '₹', marketCap: 902000, pe: 19.8, evEbitda: null, evSales: null, pb: 3.3, roe: 18.2, roa: 2.32, revenueGrowth: 16.5, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'AXISBANK.NS', name: 'Axis Bank Ltd.', currency: '₹', marketCap: 358000, pe: 13.4, evEbitda: null, evSales: null, pb: 2.2, roe: 16.8, roa: 1.78, revenueGrowth: 14.2, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'KOTAKBANK.NS', name: 'Kotak Mahindra Bank', currency: '₹', marketCap: 354000, pe: 18.2, evEbitda: null, evSales: null, pb: 2.6, roe: 14.6, roa: 2.15, revenueGrowth: 13.8, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'INDUSINDBK.NS', name: 'IndusInd Bank Ltd.', currency: '₹', marketCap: 82000, pe: 10.4, evEbitda: null, evSales: null, pb: 1.3, roe: 13.1, roa: 1.62, revenueGrowth: 11.4, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'SBIN.NS', name: 'State Bank of India', currency: '₹', marketCap: 738000, pe: 10.6, evEbitda: null, evSales: null, pb: 1.8, roe: 18.4, roa: 1.09, revenueGrowth: 12.1, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
     ],
     defaultAssumptions: {
       revenueGrowth: 13.5,
@@ -441,10 +442,10 @@ export const SEED_TICKERS: TickerProfile[] = [
       { year: 'LTM', revenue: 21150000, ebit: 1412000, da: 883000, capex: 760000, nwcChange: 135000, netIncome: 1085000, bookValue: 12450000 },
     ],
     peers: [
-      { ticker: '7203.T', name: 'Toyota Motor Corp.', pe: 8.6, evEbitda: 7.4, evSales: 1.0 },
-      { ticker: 'TM', name: 'Toyota ADR', pe: 8.6, evEbitda: 7.4, evSales: 1.0 },
-      { ticker: 'GM', name: 'General Motors', pe: 5.8, evEbitda: 5.2, evSales: 0.5 },
-      { ticker: 'F', name: 'Ford Motor Co.', pe: 7.1, evEbitda: 6.1, evSales: 0.4 },
+      { ticker: '7203.T', name: 'Toyota Motor Corp.', currency: '¥', marketCap: 37400000, pe: 8.6, evEbitda: 7.4, evSales: 1.0, pb: 1.1, roe: 13.8, operatingMargin: 10.8, revenueGrowth: 9.5, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: '7201.T', name: 'Nissan Motor Co.', currency: '¥', marketCap: 1580000, pe: 6.2, evEbitda: 5.5, evSales: 0.4, pb: 0.3, roe: 4.2, operatingMargin: 3.1, revenueGrowth: 2.8, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'GM', name: 'General Motors Co.', currency: '$', marketCap: 58000, pe: 5.8, evEbitda: 5.2, evSales: 0.5, pb: 0.8, roe: 14.9, operatingMargin: 7.6, revenueGrowth: 8.4, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
+      { ticker: 'F', name: 'Ford Motor Co.', currency: '$', marketCap: 42000, pe: 7.1, evEbitda: 6.1, evSales: 0.4, pb: 0.9, roe: 9.1, operatingMargin: 3.9, revenueGrowth: 5.1, periodLabel: 'TTM', freshness: 'illustrative', isSeed: true },
     ],
     defaultAssumptions: {
       revenueGrowth: 3.5,

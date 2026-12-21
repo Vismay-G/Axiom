@@ -1,4 +1,6 @@
 import type {
+  AnalysisSubTab,
+  AssetScenarioState,
   AssetWorkspace,
   CryptoAssumptions,
   CryptoProfile,
@@ -10,6 +12,7 @@ import type {
   SipAssumptions,
   SipProjectionResult,
   TickerProfile,
+  TornadoShockMap,
   ValuationMethodology,
   ValuationResult,
   WaccInputs,
@@ -128,6 +131,19 @@ export interface TrustTransparencyInfo {
   sourceLinks: Array<{ label: string; url: string }>;
 }
 
+export interface SnapshotValuationInsightItem {
+  id: 'implied_growth' | 'scenario_range' | 'prob_weighted' | 'top_driver';
+  label: string;
+  value: string;
+  sublabel: string;
+  targetTab: AnalysisSubTab;
+}
+
+export interface SnapshotValuationInsightsBlock {
+  available: boolean;
+  items: SnapshotValuationInsightItem[];
+}
+
 export interface EquitySnapshotModel {
   kind: 'equity';
   workspace: Extract<AssetWorkspace, 'indian_stocks' | 'global_stocks'>;
@@ -150,6 +166,7 @@ export interface EquitySnapshotModel {
   moneyBreakdown: MoneyBreakdown | null;
   bankNotice: string | null;
   valuation: SnapshotValuationBlock;
+  valuationInsights: SnapshotValuationInsightsBlock;
   strengths: SnapshotPoint[];
   risks: SnapshotPoint[];
   trust: TrustTransparencyInfo;
@@ -158,6 +175,8 @@ export interface EquitySnapshotModel {
   rawAssumptions: DcfAssumptions;
   rawWacc: WaccInputs;
   rawOverrides: ScheduleOverrides;
+  rawScenarioState?: AssetScenarioState;
+  rawTornadoShocks?: TornadoShockMap;
 }
 
 export interface FundGrowthIllustration {

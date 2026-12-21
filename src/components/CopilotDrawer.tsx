@@ -9,18 +9,22 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
-import { buildEntryScorecard } from '../engine/explainer';
+import { useEffect, useMemo, useState } from 'react';
+import { buildAdvancedRiskObservations, buildEntryScorecard } from '../engine/explainer';
+import { computeValidPeerFootballFieldRange } from '../engine/peers';
 import {
   formatMoney,
   isEtfOrFund,
   runCopilotScenario,
 } from '../engine/valuation';
+import { useBackClose } from '../hooks/useBackClose';
 import type {
+  AssetScenarioState,
   CopilotActionResult,
   DcfAssumptions,
   ScheduleOverrides,
   TickerProfile,
+  TornadoShockMap,
   ValuationResult,
   WaccInputs,
 } from '../types/valuation';
@@ -34,12 +38,15 @@ interface CopilotDrawerProps {
   waccInputs: WaccInputs;
   overrides: ScheduleOverrides;
   valuation: ValuationResult;
+  scenarioState?: AssetScenarioState;
+  tornadoShocks?: TornadoShockMap;
   onApplyPatch: (patch: Partial<DcfAssumptions>) => void;
   onOpenPriceChart: (ticker: TickerProfile) => void;
 }
 
 type CopilotActionId =
   | 'plain_english'
+  | 'risk_expectations'
   | 'stress_margin'
   | 'bear_base_bull'
   | 'audit_tv'
@@ -53,6 +60,8 @@ export function CopilotDrawer({
   waccInputs,
   overrides,
   valuation,
+  scenarioState,
+  tornadoShocks,
   onApplyPatch,
   onOpenPriceChart,
 }: CopilotDrawerProps) {
@@ -60,47 +69,27 @@ export function CopilotDrawer({
     useState<CopilotActionId>('plain_english');
   const [appliedId, setAppliedId] = useState<string | null>(null);
 
+  useBackClose(open, onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   const isBank = valuation.methodology === 'residual_income';
   const isEtf = isEtfOrFund(ticker);
   const sym = ticker.currencySymbol;
 
   const footballField = useMemo(() => {
     const spot = Math.max(0.01, ticker.spotPrice);
-    const shares = Math.max(0.001, ticker.dilutedShares);
-
-    // Triangulate Peer Multiples in exact quote-currency per-share units:
-    // Prefer EV/EBITDA implied equity price if EPS <= 0 or distorted, else blend P/E & EV/EBITDA
-    const peerPes = ticker.peers.map((p) => p.pe).filter((v) => v > 0);
-    const peerEvEbitdas = ticker.peers.map((p) => p.evEbitda).filter((v) => v > 0);
-    const eps = ticker.ltmNetIncome / shares;
-    const netCash =
-      ticker.cashAndInvestments -
-      ticker.totalDebt -
-      ticker.minorityInterest -
-      ticker.preferredStock;
-
-    let peerLow = spot * 0.8;
-    let peerHigh = spot * 1.2;
-
-    if (eps > 0 && ticker.peRatio > 0 && peerPes.length > 0) {
-      const peLow = eps * Math.min(...peerPes);
-      const peHigh = eps * Math.max(...peerPes);
-      if (peLow > spot * 0.15 && peHigh < spot * 5) {
-        peerLow = peLow;
-        peerHigh = peHigh;
-      }
-    } else if (ticker.ltmEbitda > 0 && peerEvEbitdas.length > 0) {
-      const evLow = Math.max(
-        spot * 0.1,
-        (ticker.ltmEbitda * Math.min(...peerEvEbitdas) + netCash) / shares,
-      );
-      const evHigh = Math.max(
-        evLow + 1,
-        (ticker.ltmEbitda * Math.max(...peerEvEbitdas) + netCash) / shares,
-      );
-      peerLow = evLow;
-      peerHigh = evHigh;
-    }
+    const peerRange = computeValidPeerFootballFieldRange(
+      ticker,
+      valuation.methodology,
+    );
 
     const rawDcfLow =
       valuation.sensitivity.minPrice > 0
@@ -111,7 +100,7 @@ export function CopilotDrawer({
         ? valuation.sensitivity.maxPrice
         : valuation.bridge.intrinsicPerShare * 1.15;
 
-    // Guard axis scaling against extreme low-rate perpetuity corners so all 3 bars remain legible
+    // Guard axis scaling against extreme low-rate perpetuity corners so all bars remain legible
     const dcfLow = Math.max(spot * 0.1, rawDcfLow);
     const dcfHigh = Math.min(spot * 4.5, Math.max(dcfLow + 1, rawDcfHigh));
 
@@ -122,12 +111,16 @@ export function CopilotDrawer({
         high: ticker.week52High,
         fill: 'var(--border-strong)',
       },
-      {
-        label: 'Peer Multiples',
-        low: peerLow,
-        high: peerHigh,
-        fill: 'var(--ink-secondary)',
-      },
+      ...(peerRange
+        ? [
+            {
+              label: peerRange.basis,
+              low: peerRange.low,
+              high: peerRange.high,
+              fill: 'var(--ink-secondary)',
+            },
+          ]
+        : []),
       {
         label: 'DCF Sensitivity',
         low: dcfLow,
@@ -148,8 +141,35 @@ export function CopilotDrawer({
     [ticker, assumptions, waccInputs, valuation],
   );
 
+  const riskObservations = useMemo(
+    () =>
+      isEtf
+        ? []
+        : buildAdvancedRiskObservations({
+            ticker,
+            assumptions,
+            waccInputs,
+            overrides,
+            valuation,
+            scenarioState,
+            tornadoShocks,
+          }),
+    [
+      isEtf,
+      ticker,
+      assumptions,
+      waccInputs,
+      overrides,
+      valuation,
+      scenarioState,
+      tornadoShocks,
+    ],
+  );
+
   const analysis: CopilotActionResult | null = useMemo(() => {
-    if (selectedAction === 'plain_english') return null;
+    if (selectedAction === 'plain_english' || selectedAction === 'risk_expectations') {
+      return null;
+    }
     return runCopilotScenario(
       selectedAction,
       ticker,
@@ -165,6 +185,7 @@ export function CopilotDrawer({
     label: string;
   }[] = [
     { id: 'plain_english', label: 'Explain in Plain English' },
+    { id: 'risk_expectations', label: 'Risk & Expectations Audit' },
     {
       id: 'stress_margin',
       label: isBank ? 'Stress test -200bps ROE' : 'Stress test -200bps EBIT margin',
@@ -207,14 +228,34 @@ export function CopilotDrawer({
   return (
     <AnimatePresence initial={false}>
       {open ? (
-        <motion.aside
-          initial={{ x: 320, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          exit={{ x: 320, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-          className="fixed bottom-0 right-0 top-14 z-40 w-80 shrink-0 overflow-hidden border-l border-[var(--border-hairline)] bg-[var(--bg-panel)] shadow-2xl 2xl:static 2xl:z-auto 2xl:shadow-none"
-        >
-          <div className="flex h-full w-80 flex-col overflow-y-auto p-4">
+        <>
+          {/* Click-outside backdrop */}
+          <motion.div
+            key="copilot-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={onClose}
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px]"
+          />
+
+          <motion.aside
+            key="copilot-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Axiom Copilot"
+            initial={{ x: '100%', opacity: 0.6 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: '100%', opacity: 0.6 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+            style={{
+              paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+            }}
+            className="fixed inset-x-0 bottom-0 top-[20dvh] z-50 flex flex-col overflow-hidden rounded-t-3xl border-t border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-0 sm:w-[400px] sm:rounded-none sm:border-l sm:border-t-0"
+          >
+            <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-5">
             {/* Header */}
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -485,6 +526,58 @@ export function CopilotDrawer({
                         {scorecard.disclaimer}
                       </p>
                     </motion.div>
+                  ) : selectedAction === 'risk_expectations' ? (
+                    <motion.div
+                      key="risk_expectations"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 420,
+                        damping: 32,
+                      }}
+                      className="axiom-subcard mt-4 flex-1 space-y-2.5 rounded-2xl p-3.5"
+                    >
+                      <div>
+                        <div className="micro-label">Deterministic Multi-Model Audit</div>
+                        <h3 className="mt-0.5 text-[13px] font-bold text-[var(--ink-primary)]">
+                          Expectations, Uncertainty &amp; Drivers
+                        </h3>
+                      </div>
+                      <div className="space-y-2">
+                        {riskObservations.map((obs) => {
+                          const headlineColor =
+                            obs.tone === 'positive'
+                              ? 'var(--pos-ink)'
+                              : obs.tone === 'negative'
+                                ? 'var(--neg-ink)'
+                                : 'var(--ink-primary)';
+                          return (
+                            <div
+                              key={obs.label}
+                              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-2.5"
+                            >
+                              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                                {obs.label}
+                              </div>
+                              <div
+                                className="mt-0.5 text-xs font-bold"
+                                style={{ color: headlineColor }}
+                              >
+                                {obs.headline}
+                              </div>
+                              <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
+                                {obs.detail}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <p className="pt-1 text-[10.5px] italic leading-snug text-[var(--ink-muted)]">
+                        {scorecard.disclaimer}
+                      </p>
+                    </motion.div>
                   ) : analysis ? (
                     <motion.div
                       key={analysis.id}
@@ -566,6 +659,7 @@ export function CopilotDrawer({
             )}
           </div>
         </motion.aside>
+        </>
       ) : null}
     </AnimatePresence>
   );

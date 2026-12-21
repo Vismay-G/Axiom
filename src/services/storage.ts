@@ -1,4 +1,6 @@
 import type {
+  AdvancedSensitivityConfig,
+  AssetScenarioState,
   AssetWorkspace,
   CryptoAssumptions,
   CryptoProfile,
@@ -9,6 +11,7 @@ import type {
   SipAssumptions,
   ThemeMode,
   TickerProfile,
+  TornadoShockMap,
   WaccInputs,
 } from '../types/valuation';
 
@@ -24,6 +27,8 @@ export interface GlobalPrefsState {
   experienceMode: ExperienceMode;
   snapshotHasSelection: boolean;
   sidebarExpanded: boolean;
+  assumptionsCollapsed: boolean;
+  watchlistPinned: boolean;
 }
 
 export interface EquityWorkspaceState {
@@ -33,6 +38,10 @@ export interface EquityWorkspaceState {
   assumptionsBySymbol: Record<string, DcfAssumptions>;
   waccBySymbol: Record<string, WaccInputs>;
   overridesBySymbol: Record<string, ScheduleOverrides>;
+  scenariosBySymbol?: Record<string, AssetScenarioState>;
+  sensitivityConfigBySymbol?: Record<string, AdvancedSensitivityConfig>;
+  tornadoShocksBySymbol?: Record<string, TornadoShockMap>;
+  customPeersBySymbol?: Record<string, string[]>;
 }
 
 export interface MutualFundWorkspaceState {
@@ -62,6 +71,8 @@ const DEFAULT_PREFS: GlobalPrefsState = {
   experienceMode: 'snapshot',
   snapshotHasSelection: false,
   sidebarExpanded: false,
+  assumptionsCollapsed: false,
+  watchlistPinned: false,
 };
 
 export function hasExistingUserState(): boolean {
@@ -112,6 +123,8 @@ export function loadGlobalPrefs(): GlobalPrefsState {
       experienceMode,
       snapshotHasSelection,
       sidebarExpanded: parsed.sidebarExpanded === true,
+      assumptionsCollapsed: parsed.assumptionsCollapsed === true,
+      watchlistPinned: parsed.watchlistPinned === true,
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -137,6 +150,10 @@ export function loadEquityWorkspace(
     assumptionsBySymbol: {},
     waccBySymbol: {},
     overridesBySymbol: {},
+    scenariosBySymbol: {},
+    sensitivityConfigBySymbol: {},
+    tornadoShocksBySymbol: {},
+    customPeersBySymbol: {},
   };
   try {
     const raw = localStorage.getItem(storageKey);
@@ -151,6 +168,10 @@ export function loadEquityWorkspace(
       assumptionsBySymbol: parsed.assumptionsBySymbol || {},
       waccBySymbol: parsed.waccBySymbol || {},
       overridesBySymbol: parsed.overridesBySymbol || {},
+      scenariosBySymbol: parsed.scenariosBySymbol || {},
+      sensitivityConfigBySymbol: parsed.sensitivityConfigBySymbol || {},
+      tornadoShocksBySymbol: parsed.tornadoShocksBySymbol || {},
+      customPeersBySymbol: parsed.customPeersBySymbol || {},
     };
   } catch {
     return fallback;

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { formatCompactScale } from '../engine/valuation';
 import { useBackClose } from '../hooks/useBackClose';
+import { useElementSize } from '../hooks/useElementSize';
 import type {
   ForecastRow,
   HorizonYears,
@@ -72,6 +73,11 @@ export function HeroTrajectoryChart({
     return () => window.removeEventListener('keydown', onKey);
   }, [expanded]);
 
+  const { ref: inlineChartRef, width: inlineMeasuredW } =
+    useElementSize<HTMLDivElement>(820, 248);
+  const { ref: modalChartRef, width: modalMeasuredW } =
+    useElementSize<HTMLDivElement>(820, 320);
+
   const isBank = methodology === 'residual_income';
   const sym = ticker.currencySymbol;
   const unit = ticker.unitLabel;
@@ -105,17 +111,25 @@ export function HeroTrajectoryChart({
     },
   ];
 
-  const width = 680;
-  const height = 250;
-  const padLeft = 56;
-  const padRight = 98;
+  const width = Math.max(300, inlineMeasuredW - 16);
+  const height = 248;
+  const modalWidth = Math.max(320, modalMeasuredW - 24);
+  const modalHeight = 320;
+  const padLeft = width < 480 ? 46 : 56;
+  const padRight = width < 480 ? 74 : 98;
   const padTop = 20;
   const padBottom = 30;
-  const plotW = width - padLeft - padRight;
+  const plotW = Math.max(120, width - padLeft - padRight);
   const plotH = height - padTop - padBottom;
   const baselineY = padTop + plotH;
 
-  const { leftMin, leftMax, leftTicks, coords } = useMemo(() => {
+  const modalPadLeft = 58;
+  const modalPadRight = 102;
+  const modalPlotW = Math.max(160, modalWidth - modalPadLeft - modalPadRight);
+  const modalPlotH = modalHeight - padTop - padBottom;
+  const modalBaselineY = padTop + modalPlotH;
+
+  const { leftMin, leftMax, leftTicks, coords, modalCoords } = useMemo(() => {
     const leftValues: number[] = [];
     rows.forEach((r) => {
       if (visible.fcff) leftValues.push(r.fcff);
@@ -148,28 +162,53 @@ export function HeroTrajectoryChart({
     }
 
     const n = Math.max(1, rows.length - 1);
-    const mapX = (idx: number) =>
-      rows.length === 1 ? padLeft + plotW / 2 : padLeft + (idx / n) * plotW;
-    const mapLeftY = (val: number) =>
-      padTop + plotH - ((val - lMin) / (lMax - lMin)) * plotH;
-    const mapRightY = (val: number) =>
-      padTop + plotH - ((val - rMin) / (rMax - rMin)) * plotH;
+    const mapX = (idx: number, pLeft: number, pW: number) =>
+      rows.length === 1 ? pLeft + pW / 2 : pLeft + (idx / n) * pW;
+    const mapLeftY = (val: number, pH: number) =>
+      padTop + pH - ((val - lMin) / (lMax - lMin)) * pH;
+    const mapRightY = (val: number, pH: number) =>
+      padTop + pH - ((val - rMin) / (rMax - rMin)) * pH;
 
     return {
       leftMin: lMin,
       leftMax: lMax,
       leftTicks: tks,
       coords: {
-        fcff: rows.map((r, i) => ({ x: mapX(i), y: mapLeftY(r.fcff), val: r.fcff })),
-        pv: rows.map((r, i) => ({ x: mapX(i), y: mapLeftY(r.pvFcff), val: r.pvFcff })),
+        fcff: rows.map((r, i) => ({
+          x: mapX(i, padLeft, plotW),
+          y: mapLeftY(r.fcff, plotH),
+          val: r.fcff,
+        })),
+        pv: rows.map((r, i) => ({
+          x: mapX(i, padLeft, plotW),
+          y: mapLeftY(r.pvFcff, plotH),
+          val: r.pvFcff,
+        })),
         cumPv: rows.map((r, i) => ({
-          x: mapX(i),
-          y: mapRightY(r.cumulativePv),
+          x: mapX(i, padLeft, plotW),
+          y: mapRightY(r.cumulativePv, plotH),
+          val: r.cumulativePv,
+        })),
+      },
+      modalCoords: {
+        fcff: rows.map((r, i) => ({
+          x: mapX(i, modalPadLeft, modalPlotW),
+          y: mapLeftY(r.fcff, modalPlotH),
+          val: r.fcff,
+        })),
+        pv: rows.map((r, i) => ({
+          x: mapX(i, modalPadLeft, modalPlotW),
+          y: mapLeftY(r.pvFcff, modalPlotH),
+          val: r.pvFcff,
+        })),
+        cumPv: rows.map((r, i) => ({
+          x: mapX(i, modalPadLeft, modalPlotW),
+          y: mapRightY(r.cumulativePv, modalPlotH),
           val: r.cumulativePv,
         })),
       },
     };
-  }, [rows, visible, plotW, plotH]);
+  }, [rows, visible, padLeft, plotW, plotH, modalPadLeft, modalPlotW, modalPlotH]);
 
   const rightEdgePills = useMemo(() => {
     const active = seriesMeta
@@ -199,6 +238,34 @@ export function HeroTrajectoryChart({
     return active;
   }, [coords, visible, plotH]);
 
+  const modalRightEdgePills = useMemo(() => {
+    const active = seriesMeta
+      .filter((s) => visible[s.key] && modalCoords[s.key].length > 0)
+      .map((s) => {
+        const last = modalCoords[s.key][modalCoords[s.key].length - 1];
+        return {
+          key: s.key,
+          x: last.x,
+          y: Math.min(padTop + modalPlotH - 10, Math.max(padTop + 10, last.y)),
+          val: last.val,
+        };
+      })
+      .sort((a, b) => a.y - b.y);
+
+    for (let i = 1; i < active.length; i++) {
+      if (active[i].y - active[i - 1].y < 23) {
+        active[i].y = active[i - 1].y + 23;
+      }
+    }
+    const maxY = padTop + modalPlotH - 8;
+    for (let i = active.length - 1; i >= 0; i--) {
+      if (active[i].y > maxY) {
+        active[i].y = maxY - (active.length - 1 - i) * 23;
+      }
+    }
+    return active;
+  }, [modalCoords, visible, modalPlotH]);
+
   const toggleSeries = (key: SeriesKey) => {
     setVisible((prev) => {
       const next = { ...prev, [key]: !prev[key] };
@@ -224,13 +291,16 @@ export function HeroTrajectoryChart({
   };
 
   const fcffAreaD = visible.fcff ? buildAreaPath(coords.fcff, baselineY) : '';
+  const modalFcffAreaD = visible.fcff
+    ? buildAreaPath(modalCoords.fcff, modalBaselineY)
+    : '';
   const modalRow =
     modalHoverIdx !== null
       ? rows[modalHoverIdx]
       : rows[rows.length - 1] || null;
   const modalX =
-    modalHoverIdx !== null && coords.fcff[modalHoverIdx]
-      ? coords.fcff[modalHoverIdx].x
+    modalHoverIdx !== null && modalCoords.fcff[modalHoverIdx]
+      ? modalCoords.fcff[modalHoverIdx].x
       : null;
 
   return (
@@ -329,6 +399,7 @@ export function HeroTrajectoryChart({
 
         {/* Interactive SVG Chart — Click anywhere to expand */}
         <div
+          ref={inlineChartRef}
           role="button"
           tabIndex={0}
           onClick={() => setExpanded(true)}
@@ -350,7 +421,8 @@ export function HeroTrajectoryChart({
           </span>
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="h-56 w-full select-none"
+            style={{ height: `${height}px` }}
+            className="w-full select-none"
             onMouseLeave={() => setHoverIdx(null)}
           >
           <defs>
@@ -392,6 +464,7 @@ export function HeroTrajectoryChart({
           {/* X-Axis Labels */}
           {rows.map((r, i) => {
             const x = coords.fcff[i]?.x ?? padLeft;
+            const compactLabel = width < 560 ? r.label.replace('Year ', 'Y') : r.label;
             return (
               <text
                 key={r.label}
@@ -399,11 +472,11 @@ export function HeroTrajectoryChart({
                 y={height - 8}
                 textAnchor="middle"
                 fill={hoverIdx === i ? 'var(--ink-primary)' : 'var(--ink-muted)'}
-                fontSize="10.5"
+                fontSize={width < 560 ? '9.5' : '10.5'}
                 fontWeight={hoverIdx === i ? '700' : '500'}
                 fontFamily="JetBrains Mono, monospace"
               >
-                {r.label}
+                {compactLabel}
               </text>
             );
           })}
@@ -702,10 +775,14 @@ export function HeroTrajectoryChart({
               ) : null}
 
               {/* Expanded High-Res SVG */}
-              <div className="axiom-subcard relative mt-3 rounded-2xl p-3">
+              <div
+                ref={modalChartRef}
+                className="axiom-subcard relative mt-3 rounded-2xl p-3"
+              >
                 <svg
-                  viewBox={`0 0 ${width} ${height}`}
-                  className="h-80 w-full select-none"
+                  viewBox={`0 0 ${modalWidth} ${modalHeight}`}
+                  style={{ height: `${modalHeight}px` }}
+                  className="block w-full select-none"
                   onMouseLeave={() => setModalHoverIdx(null)}
                 >
                   <defs>
@@ -717,20 +794,20 @@ export function HeroTrajectoryChart({
 
                   {leftTicks.map((tk, idx) => {
                     const y =
-                      padTop + plotH - ((tk - leftMin) / (leftMax - leftMin)) * plotH;
+                      padTop + modalPlotH - ((tk - leftMin) / (leftMax - leftMin)) * modalPlotH;
                     return (
                       <g key={`m-tick-${idx}`}>
                         <line
-                          x1={padLeft}
+                          x1={modalPadLeft}
                           y1={y}
-                          x2={padLeft + plotW}
+                          x2={modalPadLeft + modalPlotW}
                           y2={y}
                           stroke="var(--grid-line)"
                           strokeWidth={1}
                           strokeDasharray="3 3"
                         />
                         <text
-                          x={padLeft - 8}
+                          x={modalPadLeft - 8}
                           y={y + 3}
                           textAnchor="end"
                           fill="var(--ink-muted)"
@@ -744,30 +821,30 @@ export function HeroTrajectoryChart({
                   })}
 
                   {rows.map((r, i) => {
-                    const x = coords.fcff[i]?.x ?? padLeft;
+                    const x = modalCoords.fcff[i]?.x ?? modalPadLeft;
                     return (
                       <text
                         key={`m-x-${r.label}`}
                         x={x}
-                        y={height - 8}
+                        y={modalHeight - 8}
                         textAnchor="middle"
                         fill={modalHoverIdx === i ? 'var(--ink-primary)' : 'var(--ink-muted)'}
                         fontSize="10.5"
                         fontWeight={modalHoverIdx === i ? '700' : '500'}
                         fontFamily="JetBrains Mono, monospace"
                       >
-                        {r.label}
+                        {modalWidth < 520 ? r.label.replace('Yr ', 'Y') : r.label}
                       </text>
                     );
                   })}
 
-                  {fcffAreaD ? (
-                    <path d={fcffAreaD} fill="url(#fcffEmeraldGradModal)" />
+                  {modalFcffAreaD ? (
+                    <path d={modalFcffAreaD} fill="url(#fcffEmeraldGradModal)" />
                   ) : null}
 
                   {seriesMeta.map((s) => {
                     if (!visible[s.key]) return null;
-                    const pts = coords[s.key];
+                    const pts = modalCoords[s.key];
                     return (
                       <path
                         key={`m-path-${s.key}`}
@@ -787,14 +864,14 @@ export function HeroTrajectoryChart({
                         x1={modalX}
                         x2={modalX}
                         y1={padTop}
-                        y2={padTop + plotH}
+                        y2={padTop + modalPlotH}
                         stroke="var(--ink-muted)"
                         strokeWidth={1.25}
                         strokeDasharray="3 3"
                       />
                       {seriesMeta.map((s) => {
                         if (!visible[s.key]) return null;
-                        const pt = coords[s.key][modalHoverIdx];
+                        const pt = modalCoords[s.key][modalHoverIdx];
                         if (!pt) return null;
                         return (
                           <g key={`m-dot-${s.key}`}>
@@ -819,7 +896,7 @@ export function HeroTrajectoryChart({
                     </g>
                   ) : null}
 
-                  {rightEdgePills.map((pill) => {
+                  {modalRightEdgePills.map((pill) => {
                     const label = formatPillVal(pill.val);
                     const isPrimary = pill.key === 'fcff';
                     const isPv = pill.key === 'pv';
@@ -866,15 +943,15 @@ export function HeroTrajectoryChart({
                   })}
 
                   {rows.map((r, i) => {
-                    const x = coords.fcff[i]?.x ?? padLeft;
-                    const sliceW = plotW / Math.max(1, rows.length);
+                    const x = modalCoords.fcff[i]?.x ?? modalPadLeft;
+                    const sliceW = modalPlotW / Math.max(1, rows.length);
                     return (
                       <rect
                         key={`m-hit-${r.label}`}
                         x={x - sliceW / 2}
                         y={padTop}
                         width={sliceW}
-                        height={plotH}
+                        height={modalPlotH}
                         fill="transparent"
                         onMouseEnter={() => setModalHoverIdx(i)}
                       />

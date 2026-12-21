@@ -2,6 +2,7 @@ export type AppTab = 'dcf' | 'portfolio' | 'news';
 export type ExperienceMode = 'snapshot' | 'terminal';
 export type AssetWorkspace = 'indian_stocks' | 'global_stocks' | 'mutual_funds' | 'crypto';
 export type ThemeMode = 'dark' | 'light';
+export type TerminalTab = 'overview' | 'analysis' | 'forecast' | 'peers' | 'news';
 
 export type DataFreshnessState =
   | 'available'
@@ -51,10 +52,34 @@ export interface HistoricalYear {
 export interface PeerMultiple {
   ticker: string;
   name: string;
-  pe: number;
-  evEbitda: number;
-  evSales: number;
-  pb?: number;
+  exchange?: string;
+  currency?: string;
+  marketCap?: number | null;
+  marketCapCurrency?: string;
+  pe: number | null;
+  forwardPe?: number | null;
+  evEbitda: number | null;
+  evSales: number | null;
+  pb?: number | null;
+  roe?: number | null;
+  roce?: number | null;
+  roa?: number | null;
+  operatingMargin?: number | null;
+  revenueGrowth?: number | null;
+  periodLabel?: string;
+  freshness?: 'live' | 'delayed' | 'cached' | 'illustrative';
+  isSeed?: boolean;
+}
+
+export interface PeerComparisonResponse {
+  symbol: string;
+  industry: string;
+  isBank: boolean;
+  peers: PeerMultiple[];
+  source: string;
+  freshness: 'live' | 'delayed' | 'cached' | 'illustrative' | 'unavailable';
+  retrievedAt: string;
+  note?: string;
 }
 
 export interface WaccInputs {
@@ -106,6 +131,12 @@ export interface TickerProfile {
   ltmEbit: number;
   ltmEbitda: number;
   ltmNetIncome: number;
+  marketCap?: number | null;
+  roePct?: number | null;
+  roaPct?: number | null;
+  rocePct?: number | null;
+  operatingMarginPct?: number | null;
+  revenueGrowthPct?: number | null;
   peRatio: number;
   evEbitdaRatio: number;
   evSalesRatio: number;
@@ -256,7 +287,205 @@ export type GlossaryTermKey =
   | 'Residual Income'
   | 'ROE'
   | 'Industry Model'
-  | 'Valuation Football Field';
+  | 'Valuation Football Field'
+  | 'Reverse DCF'
+  | 'Market-Implied Growth'
+  | 'Scenario Analysis'
+  | 'Probability-Weighted Fair Value'
+  | 'Sensitivity Analysis'
+  | 'Tornado Chart'
+  | 'Percentage Points';
+
+/* ── v3.2.0 Advanced Valuation & Risk Analysis ─────────────────────────── */
+
+export type AnalysisSubTab = 'reverse_dcf' | 'scenarios' | 'sensitivity' | 'tornado';
+
+export type ReverseDcfStatus =
+  | 'solved'
+  | 'impossible_below_min'
+  | 'impossible_above_max'
+  | 'ambiguous_multiple'
+  | 'invalid_inputs'
+  | 'non_convergent'
+  | 'not_applicable';
+
+export interface ReverseDcfTrajectoryPoint {
+  label: string;
+  kind: 'historical' | 'projected';
+  historicalValue: number | null;
+  baseValue: number | null;
+  impliedValue: number | null;
+}
+
+export interface ReverseDcfResult {
+  methodology: ValuationMethodology;
+  solvedDriver: 'revenueGrowth' | 'roe';
+  solvedMetricLabel: string;
+  solvedRatePct: number | null;
+  status: ReverseDcfStatus;
+  statusMessage: string;
+  targetPrice: number;
+  spotPrice: number;
+  historicalCagrPct: number | null;
+  historicalCagrYears: number | null;
+  historicalMetricLabel: string;
+  baseForecastRatePct: number;
+  diffVsBasePp: number | null;
+  diffVsHistoricalPp: number | null;
+  impliedTerminalMetric: number | null;
+  impliedTerminalMetricLabel: string;
+  reconstructedPrice: number | null;
+  pricingResidual: number | null;
+  pricingResidualPct: number | null;
+  isMonotonic: boolean;
+  isEconomicallyExtreme: boolean;
+  extremeNote: string | null;
+  overrideDisclosure: string | null;
+  candidateRoots: number[];
+  trajectory: ReverseDcfTrajectoryPoint[];
+  narrative: string;
+}
+
+export type ScenarioId = 'bear' | 'base' | 'bull';
+
+export interface ScenarioAssumptions {
+  revenueGrowth: number;
+  ebitMargin: number;
+  wacc: number;
+  terminalGrowth: number;
+  taxRate: number;
+  capexPctRev: number;
+  daPctRev: number;
+  nwcPctDeltaRev: number;
+  exitMultiple: number;
+  roe: number;
+  retentionRatio: number;
+}
+
+export interface AssetScenarioState {
+  bear: ScenarioAssumptions;
+  base: ScenarioAssumptions;
+  bull: ScenarioAssumptions;
+  probabilities: Record<ScenarioId, number>;
+  syncedBaseSnapshot: ScenarioAssumptions;
+  customEdited: Record<ScenarioId, boolean>;
+}
+
+export interface ScenarioOutcome {
+  id: ScenarioId;
+  label: string;
+  assumptions: ScenarioAssumptions;
+  probability: number;
+  enterpriseValue: number;
+  equityValue: number;
+  fairValuePerShare: number;
+  upsidePct: number;
+  valuation: ValuationResult;
+  isValid: boolean;
+  invalidReason?: string;
+}
+
+export interface ScenarioAnalysisResult {
+  outcomes: Record<ScenarioId, ScenarioOutcome>;
+  ordered: ScenarioOutcome[];
+  probabilitySum: number;
+  isProbabilityValid: boolean;
+  weightedFairValue: number | null;
+  expectedUpsidePct: number | null;
+  minFairValue: number;
+  maxFairValue: number;
+  baseOutOfSync: boolean;
+  overrideDisclosure: string | null;
+}
+
+export type SensitivityVariableKey =
+  | 'wacc'
+  | 'terminalGrowth'
+  | 'revenueGrowth'
+  | 'ebitMargin'
+  | 'exitMultiple'
+  | 'taxRate'
+  | 'capexPctRev'
+  | 'daPctRev'
+  | 'nwcPctDeltaRev'
+  | 'roe'
+  | 'retentionRatio';
+
+export type SensitivityGridSize = 3 | 5 | 7;
+export type SensitivityDisplayMode = 'fair_value' | 'upside_pct';
+
+export interface AdvancedSensitivityConfig {
+  xVar: SensitivityVariableKey;
+  yVar: SensitivityVariableKey;
+  xStep: number;
+  yStep: number;
+  gridSize: SensitivityGridSize;
+  displayMode: SensitivityDisplayMode;
+}
+
+export interface AdvancedSensitivityCell {
+  xValue: number;
+  yValue: number;
+  fairValue: number;
+  upsidePct: number;
+  isBaseCenter: boolean;
+  isPeakUpside: boolean;
+  isInvalid: boolean;
+  invalidReason?: string;
+}
+
+export interface AdvancedSensitivityResult {
+  config: AdvancedSensitivityConfig;
+  xLabel: string;
+  yLabel: string;
+  xUnit: '%' | 'x';
+  yUnit: '%' | 'x';
+  xAxis: number[];
+  yAxis: number[];
+  cells: AdvancedSensitivityCell[][];
+  minPrice: number;
+  maxPrice: number;
+  validCount: number;
+  totalCount: number;
+  baseFairValue: number;
+  summaryText: string;
+  overrideDisclosure: string | null;
+}
+
+export type TornadoShockMap = Partial<Record<SensitivityVariableKey, number>>;
+export type TornadoUnitMode = 'currency' | 'percent';
+
+export interface TornadoBarItem {
+  variable: SensitivityVariableKey;
+  label: string;
+  unit: '%' | 'x';
+  baseInput: number;
+  shockMagnitude: number;
+  defaultShock: number;
+  lowInput: number;
+  highInput: number;
+  lowValue: number | null;
+  highValue: number | null;
+  lowInvalidReason?: string;
+  highInvalidReason?: string;
+  minFairValue: number;
+  maxFairValue: number;
+  rangeAbs: number;
+  rangePct: number;
+  lowDeltaCurrency: number | null;
+  highDeltaCurrency: number | null;
+  lowDeltaPct: number | null;
+  highDeltaPct: number | null;
+  direction: 'positive' | 'negative' | 'same_side' | 'partial' | 'invalid';
+}
+
+export interface TornadoResult {
+  baseFairValue: number;
+  items: TornadoBarItem[];
+  topDriver: TornadoBarItem | null;
+  insightText: string;
+  overrideDisclosure: string | null;
+}
 
 export interface PlainEnglishBlock {
   label: string;

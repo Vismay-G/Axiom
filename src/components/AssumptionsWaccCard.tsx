@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronUp, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { computeBottomUpWacc } from '../engine/wacc';
@@ -20,6 +20,8 @@ interface AssumptionsWaccCardProps {
   onChangeAssumptions: (patch: Partial<DcfAssumptions>) => void;
   onChangeWacc: (patch: Partial<WaccInputs>) => void;
   onResetTickerDefaults: () => void;
+  onCollapse?: () => void;
+  embedded?: boolean;
 }
 
 interface SliderRowProps {
@@ -143,6 +145,8 @@ export function AssumptionsWaccCard({
   onChangeAssumptions,
   onChangeWacc,
   onResetTickerDefaults,
+  onCollapse,
+  embedded = false,
 }: AssumptionsWaccCardProps) {
   const [waccExpanded, setWaccExpanded] = useState(false);
   const [activeSlider, setActiveSlider] = useState<string | null>(null);
@@ -155,12 +159,14 @@ export function AssumptionsWaccCard({
       ? bottomUp.costOfEquity
       : bottomUp.wacc;
 
-  return (
-    <section className="axiom-card rounded-3xl p-4">
-      <div className="mb-3 flex items-start justify-between gap-2">
+  const inner = (
+    <>
+      <div className="mb-3.5 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="micro-label">Model Drivers</span>
+            <h2 className="text-[15px] font-bold text-[var(--ink-primary)]">
+              {isBank ? 'Excess return inputs' : 'DCF assumptions'}
+            </h2>
             {sovereignBenchmarkLabel && sovereignBenchmarkYield !== undefined ? (
               <span
                 className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] tabular-nums"
@@ -170,20 +176,30 @@ export function AssumptionsWaccCard({
               </span>
             ) : null}
           </div>
-          <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
-            {isBank ? 'Excess Return Inputs' : 'DCF Assumptions'}
-          </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={onResetTickerDefaults}
-          title="Reset ticker assumptions"
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
-        >
-          <RotateCcw className="h-3 w-3" />
-          <span>Defaults</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onResetTickerDefaults}
+            title="Reset ticker assumptions"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Reset</span>
+          </button>
+          {onCollapse ? (
+            <button
+              type="button"
+              onClick={onCollapse}
+              title="Collapse assumptions panel"
+              aria-label="Collapse assumptions panel"
+              className="hidden h-7 w-7 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] lg:inline-flex"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Gliding Terminal Value Method Switcher */}
@@ -549,6 +565,10 @@ export function AssumptionsWaccCard({
           ) : null}
         </AnimatePresence>
       </div>
-    </section>
+    </>
   );
+
+  if (embedded) return inner;
+
+  return <section className="axiom-card rounded-3xl p-5">{inner}</section>;
 }

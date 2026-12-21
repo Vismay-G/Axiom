@@ -16,35 +16,15 @@ interface SnapshotMetricsProps {
 function toneMeta(tone: AssessmentTone) {
   switch (tone) {
     case 'positive':
-      return {
-        icon: CheckCircle2,
-        color: 'var(--pos-ink)',
-        bg: 'var(--pos-bg)',
-        border: 'var(--pos-border)',
-      };
+      return { icon: CheckCircle2, color: 'var(--pos-ink)' };
     case 'negative':
     case 'caution':
-      return {
-        icon: AlertCircle,
-        color: 'var(--neg-ink)',
-        bg: 'var(--neg-bg)',
-        border: 'var(--neg-border)',
-      };
+      return { icon: AlertCircle, color: 'var(--neg-ink)' };
     case 'unavailable':
-      return {
-        icon: HelpCircle,
-        color: 'var(--ink-muted)',
-        bg: 'var(--bg-surface)',
-        border: 'var(--border-hairline)',
-      };
+      return { icon: HelpCircle, color: 'var(--ink-muted)' };
     case 'neutral':
     default:
-      return {
-        icon: MinusCircle,
-        color: 'var(--ink-secondary)',
-        bg: 'var(--bg-surface-2)',
-        border: 'var(--border-strong)',
-      };
+      return { icon: MinusCircle, color: 'var(--ink-secondary)' };
   }
 }
 
@@ -54,91 +34,76 @@ export function SnapshotMetrics({ cards }: SnapshotMetricsProps) {
   if (cards.length === 0) return null;
 
   return (
-    <section aria-label="Financial Assessment">
-      <div className="mb-2.5 flex items-center justify-between px-1">
-        <h2 className="text-base font-bold text-[var(--ink-primary)]">
-          Key Business Checks
-        </h2>
-        <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-          Expand “Why?” for exact data
+    <section aria-label="Financial Assessment" className="space-y-4 border-t border-[var(--border-divider)] pt-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base font-semibold text-[var(--ink-primary)]">
+          Business checks
+        </h3>
+        <span className="text-xs text-[var(--ink-muted)]">
+          Click any check for underlying figures
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {/* Clean Borderless 4-Column Assessment Row */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => {
           const meta = toneMeta(card.tone);
           const Icon = meta.icon;
           const isOpen = Boolean(openMap[card.id]);
 
           return (
-            <article
+            <div
               key={card.id}
-              className="axiom-card flex flex-col justify-between rounded-3xl p-4"
+              className="border-b border-[var(--border-hairline)]/80 pb-3"
             >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="micro-label">{card.title}</span>
-                  <DataKindBadge kind={card.dataKind} />
-                </div>
-
-                <div className="mt-2 flex items-center gap-2">
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-                    style={{
-                      color: meta.color,
-                      backgroundColor: meta.bg,
-                      borderColor: meta.border,
-                    }}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{card.assessment}</span>
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-baseline gap-2">
-                  <span className="font-mono text-lg font-bold text-[var(--ink-primary)] tabular-nums">
-                    {card.supportingMetric}
-                  </span>
-                  {card.comparisonValue ? (
-                    <span className="font-mono text-xs text-[var(--ink-muted)]">
-                      {card.comparisonValue}
-                    </span>
-                  ) : null}
-                </div>
-
-                <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  {card.shortExplanation}
-                </p>
-              </div>
-
-              <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() =>
-                    setOpenMap((prev) => ({ ...prev, [card.id]: !prev[card.id] }))
-                  }
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-primary)] hover:underline"
-                >
-                  <span>Why?</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {isOpen ? (
-                  <div className="mt-2 space-y-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                    <p>{card.whyDetail}</p>
-                    <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                      Period: {card.reportingPeriod} · Source: {card.provider}
-                    </p>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() =>
+                  setOpenMap((prev) => ({ ...prev, [card.id]: !prev[card.id] }))
+                }
+                className="flex w-full items-start justify-between gap-2 text-left"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+                    <Icon
+                      className="h-3.5 w-3.5 shrink-0"
+                      style={{ color: meta.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{card.title}</span>
                   </div>
-                ) : null}
-              </div>
-            </article>
+                  <div
+                    className="mt-1 text-sm font-semibold"
+                    style={{ color: meta.color }}
+                  >
+                    {card.assessment}
+                  </div>
+                  <div className="mt-1 font-mono text-base font-semibold text-[var(--ink-primary)] tabular-nums">
+                    {card.supportingMetric}
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`mt-1 h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 ${
+                    isOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {isOpen ? (
+                <div className="mt-2.5 space-y-1.5 border-t border-[var(--border-hairline)] pt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <DataKindBadge kind={card.dataKind} />
+                    <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">
+                      {card.reportingPeriod}
+                    </span>
+                  </div>
+                  <p>{card.shortExplanation}</p>
+                  <p className="text-[var(--ink-muted)]">{card.whyDetail}</p>
+                </div>
+              ) : null}
+            </div>
           );
         })}
       </div>

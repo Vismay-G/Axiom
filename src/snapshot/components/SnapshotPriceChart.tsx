@@ -1,5 +1,8 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2, Maximize2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useBackClose } from '../../hooks/useBackClose';
+import { useElementSize } from '../../hooks/useElementSize';
 import { fetchPriceChart } from '../../services/api';
 import type {
   ChartCandle,
@@ -17,9 +20,23 @@ interface SnapshotPriceChartProps {
   kind: 'equity' | 'fund' | 'crypto';
   amfiHistory?: MutualFundNavPoint[];
   returnNote: string;
+  isIllustrativeFallback?: boolean;
 }
 
 const MARKET_RANGES: ChartRange[] = ['1D', '1W', '1M', '1Y', '5Y', 'MAX'];
+
+function formatAxisTickDate(iso: string, period: SnapshotChartPeriod): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  const d = new Date(ms);
+  if (period === '1D' || period === '1W') {
+    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+  if (period === '5Y' || period === 'MAX') {
+    return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  }
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
+}
 
 export function SnapshotPriceChart({
   mode,
@@ -28,13 +45,31 @@ export function SnapshotPriceChart({
   kind,
   amfiHistory = [],
   returnNote,
+  isIllustrativeFallback = false,
 }: SnapshotPriceChartProps) {
   const [period, setPeriod] = useState<SnapshotChartPeriod>('1Y');
   const [candles, setCandles] = useState<ChartCandle[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const reqSeqRef = useRef(0);
+
+  const { ref: inlineChartBoxRef, width: inlineBoxW } =
+    useElementSize<HTMLDivElement>(860, 340);
+  const { ref: modalChartBoxRef, width: modalBoxW } =
+    useElementSize<HTMLDivElement>(960, 380);
+
+  useBackClose(expanded, () => setExpanded(false));
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expanded]);
 
   // Determine supported periods for AMFI NAV history dynamically from actual date span
   const supportedPeriods = useMemo<SnapshotChartPeriod[]>(() => {
@@ -57,7 +92,6 @@ export function SnapshotPriceChart({
     return out;
   }, [mode, amfiHistory]);
 
-  // Keep selected period valid when switching between market and AMFI assets
   useEffect(() => {
     if (supportedPeriods.length === 0) return;
     if (!supportedPeriods.includes(period)) {
@@ -69,7 +103,6 @@ export function SnapshotPriceChart({
     }
   }, [supportedPeriods, period]);
 
-  // Fetch market chart with sequence guard against rapid asset switching
   useEffect(() => {
     setHoverIdx(null);
     if (mode === 'amfi_nav') {
@@ -104,7 +137,7 @@ export function SnapshotPriceChart({
   const series = useMemo(() => {
     if (mode === 'amfi_nav') {
       const parsed = amfiHistory
-        .map((p) => ({ date: p.date, close: p.nav, ms: Date.parse(p.date) }))
+        .map((p) => ({ date: p.date, close: p.nav, volume: 0, ms: Date.parse(p.date) }))
         .filter((p) => Number.isFinite(p.ms) && p.close > 0)
         .sort((a, b) => a.ms - b.ms);
       if (parsed.length === 0) return [];
@@ -120,230 +153,378 @@ export function SnapshotPriceChart({
       const filtered = days
         ? parsed.filter((p) => p.ms >= latestMs - days * 86_400_000)
         : parsed;
-      return (filtered.length >= 2 ? filtered : parsed).map((p) => ({
-        date: p.date,
-        value: p.close,
+      const target = filtered.length >= 2 ? filtered : parsed;
+      return target.map((p) => ({ date: p.date, close: p.close, volume: 0 }));
+    }
+
+    return candles
+      .filter((c) => Number.isFinite(c.close) && c.close > 0)
+      .map((c) => ({
+        date: c.date,
+        close: c.close,
+        volume: Number.isFinite(c.volume) && c.volume > 0 ? c.volume : 0,
       }));
-    }
+  }, [mode, amfiHistory, candles, period]);
 
-    return candles.map((c) => ({ date: c.date, value: c.close }));
-  }, [mode, amfiHistory, period, candles]);
+  const hasGenuineVolume =
+    mode !== 'amfi_nav' &&
+    !isIllustrativeFallback &&
+    series.some((s) => s.volume > 0);
 
-  const firstVal = series[0]?.value ?? 0;
-  const lastVal = series[series.length - 1]?.value ?? 0;
-  const changePct =
-    firstVal > 0 ? ((lastVal - firstVal) / firstVal) * 100 : null;
-  const isPositive = (changePct ?? 0) >= 0;
-  const strokeColor = isPositive ? 'var(--pos-color)' : 'var(--neg-color)';
-
-  const svgW = 720;
-  const svgH = 220;
-  const padL = 8;
-  const padR = 8;
-  const padT = 14;
-  const padBot = 14;
-  const plotW = svgW - padL - padR;
-  const plotH = svgH - padT - padBot;
-
-  const { linePath, areaPath, pts } = useMemo(() => {
-    if (series.length < 2) {
-      return {
-        linePath: '',
-        areaPath: '',
-        pts: [] as Array<{ x: number; y: number }>,
-      };
-    }
-    const vals = series.map((s) => s.value);
-    let min = Math.min(...vals);
-    let max = Math.max(...vals);
-    if (Math.abs(max - min) < 1e-6) {
-      min *= 0.96;
-      max *= 1.04;
-    }
-    const span = Math.max(1e-6, max - min);
-    const n = series.length - 1;
-    const points = series.map((s, i) => ({
-      x: padL + (i / n) * plotW,
-      y: padT + plotH - ((s.value - min) / span) * plotH,
-    }));
-    const lp = points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
-      .join(' ');
-    const baseline = padT + plotH;
-    const ap = `${lp} L ${points[points.length - 1].x.toFixed(2)} ${baseline.toFixed(2)} L ${points[0].x.toFixed(2)} ${baseline.toFixed(2)} Z`;
-    return { linePath: lp, areaPath: ap, pts: points };
-  }, [series, plotW, plotH]);
+  const changePct = useMemo(() => {
+    if (series.length < 2) return null;
+    const first = series[0].close;
+    const last = series[series.length - 1].close;
+    if (first <= 0) return null;
+    return ((last - first) / first) * 100;
+  }, [series]);
 
   const activePoint =
     hoverIdx !== null && series[hoverIdx]
       ? series[hoverIdx]
-      : series[series.length - 1] || null;
-  const activeCoord = hoverIdx !== null && pts[hoverIdx] ? pts[hoverIdx] : null;
+      : series.length > 0
+        ? series[series.length - 1]
+        : null;
+
+  const isPositive = (changePct ?? 0) >= 0;
+  const strokeColor = isPositive ? 'var(--pos-color)' : 'var(--neg-color)';
+
+  const renderSvgChart = (isModal: boolean) => {
+    const measuredW = isModal ? modalBoxW : inlineBoxW;
+    const svgW = Math.max(300, measuredW);
+    const svgH = isModal ? 380 : svgW < 520 ? 300 : 340;
+    const padR = 16;
+    const padT = 18;
+    const padB = 34;
+    const volH = hasGenuineVolume ? 46 : 0;
+    const volGap = hasGenuineVolume ? 14 : 0;
+    const plotH = svgH - padT - padB - volH - volGap;
+
+    if (loading) {
+      return (
+        <div className="flex h-[320px] items-center justify-center gap-2 text-xs text-[var(--ink-muted)] sm:h-[360px]">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span className="font-mono">Loading {period} history...</span>
+        </div>
+      );
+    }
+
+    if (error || series.length < 2) {
+      return (
+        <div className="flex h-[320px] items-center justify-center px-4 text-center text-xs text-[var(--ink-muted)] sm:h-[360px]">
+          {error || 'Not enough historical data points to render a chart for this period.'}
+        </div>
+      );
+    }
+
+    const closes = series.map((s) => s.close);
+    const min = Math.min(...closes);
+    const max = Math.max(...closes);
+    const span = Math.max(1e-6, max - min);
+    const maxVol = hasGenuineVolume ? Math.max(1, ...series.map((s) => s.volume)) : 1;
+
+    const rawTicks = [0, 0.33, 0.67, 1].map((t) => ({
+      frac: t,
+      val: max - span * t,
+      y: padT + plotH * t,
+      label: formatSnapshotPrice(max - span * t, currencySymbol),
+    }));
+    const maxTickLen = rawTicks.reduce((m, tk) => Math.max(m, tk.label.length), 0);
+    const padL = Math.max(svgW < 480 ? 64 : 74, Math.ceil(maxTickLen * 7.2) + 14);
+    const plotW = Math.max(120, svgW - padL - padR);
+
+    const pts = series.map((s, i) => ({
+      x: padL + (i / Math.max(1, series.length - 1)) * plotW,
+      y: padT + (1 - (s.close - min) / span) * plotH,
+      vol: s.volume,
+      close: s.close,
+      date: s.date,
+    }));
+
+    const linePath = pts
+      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(' ');
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+    const yTicks = rawTicks;
+
+    const xTickIndices = Array.from(
+      new Set([
+        0,
+        Math.floor((series.length - 1) * 0.33),
+        Math.floor((series.length - 1) * 0.67),
+        series.length - 1,
+      ]),
+    );
+
+    const activeCoord =
+      hoverIdx !== null && pts[hoverIdx] ? pts[hoverIdx] : pts[pts.length - 1];
+    const barW = Math.max(1.5, Math.min(8, (plotW / pts.length) * 0.65));
+
+    return (
+      <svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        style={{ height: `${svgH}px` }}
+        role="img"
+        aria-label={`${symbol} ${period} price chart${changePct !== null ? `, change ${changePct.toFixed(1)}%` : ''}`}
+        className="block w-full select-none"
+        onMouseLeave={() => setHoverIdx(null)}
+      >
+        <defs>
+          <linearGradient id={`snapGrad-${symbol}-${isModal ? 'm' : 'p'}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.16" />
+            <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
+          </linearGradient>
+        </defs>
+
+        {/* Horizontal Gridlines & Left Y-Axis Price Labels */}
+        {yTicks.map((tk, idx) => (
+          <g key={`yt-${idx}`}>
+            <line
+              x1={padL}
+              y1={tk.y}
+              x2={padL + plotW}
+              y2={tk.y}
+              stroke="var(--grid-line)"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+            />
+            <text
+              x={padL - 8}
+              y={tk.y + 4}
+              textAnchor="end"
+              fill="var(--ink-muted)"
+              fontSize="11"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {formatSnapshotPrice(tk.val, currencySymbol)}
+            </text>
+          </g>
+        ))}
+
+        {/* Genuine Volume Bars when Available */}
+        {hasGenuineVolume
+          ? pts.map((pt, i) => {
+              const barH = (pt.vol / maxVol) * volH;
+              const barY = padT + plotH + volGap + (volH - barH);
+              const isUp = i === 0 || pt.close >= pts[i - 1].close;
+              return (
+                <rect
+                  key={`vol-${i}`}
+                  x={pt.x - barW / 2}
+                  y={barY}
+                  width={barW}
+                  height={Math.max(1, barH)}
+                  rx={1}
+                  fill={isUp ? 'var(--pos-color)' : 'var(--neg-color)'}
+                  opacity={hoverIdx === i ? 0.65 : 0.28}
+                />
+              );
+            })
+          : null}
+
+        <path d={areaPath} fill={`url(#snapGrad-${symbol}-${isModal ? 'm' : 'p'})`} />
+        <path
+          d={linePath}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={2.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* X-Axis Date Labels */}
+        {xTickIndices.map((idx) => {
+          const pt = pts[idx];
+          if (!pt) return null;
+          return (
+            <text
+              key={`xt-${idx}`}
+              x={pt.x}
+              y={svgH - 8}
+              textAnchor={idx === 0 ? 'start' : idx === series.length - 1 ? 'end' : 'middle'}
+              fill="var(--ink-muted)"
+              fontSize="11"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {formatAxisTickDate(pt.date, period)}
+            </text>
+          );
+        })}
+
+        {/* Active Crosshair */}
+        {activeCoord ? (
+          <g>
+            <line
+              x1={activeCoord.x}
+              y1={padT}
+              x2={activeCoord.x}
+              y2={padT + plotH}
+              stroke="var(--ink-muted)"
+              strokeWidth={1}
+              strokeDasharray="2 2"
+            />
+            <circle
+              cx={activeCoord.x}
+              cy={activeCoord.y}
+              r={4.5}
+              fill={strokeColor}
+              stroke="var(--bg-canvas)"
+              strokeWidth={2}
+            />
+          </g>
+        ) : null}
+
+        {/* Touch & Mouse Scrub Hit Zones */}
+        {pts.map((pt, i) => {
+          const sliceW = plotW / Math.max(1, pts.length);
+          return (
+            <rect
+              key={`hit-${i}`}
+              x={pt.x - sliceW / 2}
+              y={padT}
+              width={sliceW}
+              height={plotH + volGap + volH}
+              fill="transparent"
+              onMouseEnter={() => setHoverIdx(i)}
+              onTouchStart={() => setHoverIdx(i)}
+            />
+          );
+        })}
+      </svg>
+    );
+  };
 
   return (
-    <section
-      className="axiom-card rounded-3xl p-4 sm:p-5"
-      aria-label={`${symbol} historical chart`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span className="micro-label">
-            {mode === 'amfi_nav' ? 'Historical NAV' : 'Price History'}
-          </span>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            {activePoint ? (
-              <span className="font-mono text-sm font-bold text-[var(--ink-primary)] tabular-nums">
-                {formatSnapshotPrice(activePoint.value, currencySymbol, kind)}
-              </span>
-            ) : null}
+    <section className="space-y-3">
+      {/* Clean Chart Controls Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
+              {kind === 'fund' && mode === 'amfi_nav' ? 'NAV history' : 'Price history'}
+            </h2>
             {changePct !== null ? (
               <span
-                className="rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
-                style={{
-                  color: isPositive ? 'var(--pos-ink)' : 'var(--neg-ink)',
-                  backgroundColor: isPositive ? 'var(--pos-bg)' : 'var(--neg-bg)',
-                  borderColor: isPositive ? 'var(--pos-border)' : 'var(--neg-border)',
-                }}
+                className="font-mono text-sm font-semibold tabular-nums"
+                style={{ color: isPositive ? 'var(--pos-ink)' : 'var(--neg-ink)' }}
               >
-                {isPositive ? '+' : ''}
-                {changePct.toFixed(1)}% ({period})
+                {isPositive ? '+' : '−'}
+                {Math.abs(changePct).toFixed(1)}% ({period})
               </span>
             ) : null}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-[var(--ink-muted)] tabular-nums">
             {activePoint ? (
-              <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                {formatSnapshotDate(activePoint.date)}
+              <>
+                <span className="font-semibold text-[var(--ink-primary)]">
+                  {formatSnapshotPrice(activePoint.close, currencySymbol)}
+                </span>
+                <span>·</span>
+                <span>{formatSnapshotDate(activePoint.date)}</span>
+              </>
+            ) : null}
+            {isIllustrativeFallback ? (
+              <span className="rounded px-1.5 py-0.5 text-[10px] font-medium text-[var(--neg-ink)]">
+                Illustrative fallback curve
               </span>
             ) : null}
           </div>
         </div>
 
-        {/* Supported Period Selector */}
-        {supportedPeriods.length > 0 ? (
-          <div
-            role="group"
-            aria-label="Chart time period"
-            className="flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
+        <div className="flex flex-wrap items-center gap-2">
+          {supportedPeriods.length > 0 ? (
+            <div
+              role="group"
+              aria-label="Chart time period"
+              className="inline-flex flex-wrap items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+            >
+              {supportedPeriods.map((p) => {
+                const active = period === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPeriod(p)}
+                    aria-pressed={active}
+                    className={`min-h-[30px] rounded-lg px-2.5 font-mono text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[var(--accent-solid-bg)] font-semibold text-[var(--accent-solid-ink)]'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-label="Expand price history chart"
+            title="Expand chart"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
           >
-            {supportedPeriods.map((p) => {
-              const active = period === p;
-              return (
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Borderless Canvas Plot */}
+      <div ref={inlineChartBoxRef} className="w-full overflow-hidden">
+        {renderSvgChart(false)}
+      </div>
+
+      <p className="text-[11px] text-[var(--ink-muted)]">{returnNote}</p>
+
+      {/* Expanded Chart Modal */}
+      <AnimatePresence>
+        {expanded ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setExpanded(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-0 backdrop-blur-sm sm:p-4"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${symbol} Expanded Price Chart`}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-full w-full flex-col justify-between bg-[var(--bg-canvas)] p-5 shadow-2xl sm:h-auto sm:max-h-[90vh] sm:w-[92vw] sm:max-w-5xl sm:rounded-3xl sm:border sm:border-[var(--border-strong)] sm:p-7"
+            >
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <span className="font-mono text-xs text-[var(--ink-muted)]">
+                    {symbol} · {period}
+                  </span>
+                  <h3 className="text-lg font-semibold text-[var(--ink-primary)]">
+                    {kind === 'fund' && mode === 'amfi_nav' ? 'NAV History' : 'Price History'}
+                  </h3>
+                </div>
                 <button
-                  key={p}
                   type="button"
-                  onClick={() => setPeriod(p)}
-                  aria-pressed={active}
-                  className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
-                    active
-                      ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
-                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                  }`}
+                  onClick={() => setExpanded(false)}
+                  aria-label="Close expanded chart"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
                 >
-                  {p}
+                  <X className="h-4 w-4" />
                 </button>
-              );
-            })}
-          </div>
+              </div>
+              <div ref={modalChartBoxRef} className="w-full overflow-hidden">
+                {renderSvgChart(true)}
+              </div>
+            </motion.div>
+          </motion.div>
         ) : null}
-      </div>
-
-      {/* SVG Plot */}
-      <div className="axiom-subcard mt-3 h-52 w-full overflow-hidden rounded-2xl p-2 sm:h-60">
-        {loading ? (
-          <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="font-mono">Loading {period} history...</span>
-          </div>
-        ) : error || series.length < 2 ? (
-          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-[var(--ink-muted)]">
-            {error || 'Not enough historical data points to render a chart for this period.'}
-          </div>
-        ) : (
-          <svg
-            viewBox={`0 0 ${svgW} ${svgH}`}
-            role="img"
-            aria-label={`${symbol} ${period} price chart${changePct !== null ? `, change ${changePct.toFixed(1)}%` : ''}`}
-            className="h-full w-full select-none"
-            onMouseLeave={() => setHoverIdx(null)}
-          >
-            <defs>
-              <linearGradient id={`snapGrad-${symbol}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.18" />
-                <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            {[0.25, 0.5, 0.75].map((t) => {
-              const y = padT + plotH * t;
-              return (
-                <line
-                  key={t}
-                  x1={padL}
-                  y1={y}
-                  x2={padL + plotW}
-                  y2={y}
-                  stroke="var(--grid-line)"
-                  strokeWidth={1}
-                  strokeDasharray="3 3"
-                />
-              );
-            })}
-
-            {areaPath ? (
-              <path d={areaPath} fill={`url(#snapGrad-${symbol})`} />
-            ) : null}
-            {linePath ? (
-              <path
-                d={linePath}
-                fill="none"
-                stroke={strokeColor}
-                strokeWidth={2.25}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ) : null}
-
-            {activeCoord ? (
-              <g>
-                <line
-                  x1={activeCoord.x}
-                  y1={padT}
-                  x2={activeCoord.x}
-                  y2={padT + plotH}
-                  stroke="var(--ink-muted)"
-                  strokeWidth={1}
-                  strokeDasharray="2 2"
-                />
-                <circle
-                  cx={activeCoord.x}
-                  cy={activeCoord.y}
-                  r={4}
-                  fill={strokeColor}
-                  stroke="var(--bg-panel)"
-                  strokeWidth={1.5}
-                />
-              </g>
-            ) : null}
-
-            {pts.map((pt, i) => {
-              const sliceW = plotW / Math.max(1, pts.length);
-              return (
-                <rect
-                  key={i}
-                  x={pt.x - sliceW / 2}
-                  y={padT}
-                  width={sliceW}
-                  height={plotH}
-                  fill="transparent"
-                  onMouseEnter={() => setHoverIdx(i)}
-                  onTouchStart={() => setHoverIdx(i)}
-                />
-              );
-            })}
-          </svg>
-        )}
-      </div>
-
-      <p className="mt-2 text-[11px] text-[var(--ink-muted)]">{returnNote}</p>
+      </AnimatePresence>
     </section>
   );
 }

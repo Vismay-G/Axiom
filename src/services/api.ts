@@ -2,6 +2,7 @@ import { getSeedCrypto, SEED_CRYPTO_TOKENS } from '../data/seedCrypto';
 import { getSeedMutualFund, SEED_MUTUAL_FUNDS } from '../data/seedMutualFunds';
 import { getSeedTicker, SEED_TICKERS } from '../data/seedTickers';
 import type {
+  AdvancedSensitivityResult,
   ChartRange,
   CryptoAssumptions,
   CryptoProfile,
@@ -12,12 +13,16 @@ import type {
   MutualFundSearchItem,
   NewsCategory,
   NewsItem,
+  PeerComparisonResponse,
   PriceChartResponse,
+  ReverseDcfResult,
+  ScenarioAnalysisResult,
   ScheduleOverrides,
   SearchQuote,
   SipAssumptions,
   SipProjectionResult,
   TickerProfile,
+  TornadoResult,
   ValuationResult,
   WaccInputs,
 } from '../types/valuation';
@@ -154,6 +159,10 @@ export async function exportWorkbookXlsx(
     waccInputs: WaccInputs;
     overrides: ScheduleOverrides;
     valuation: ValuationResult;
+    reverseDcf?: ReverseDcfResult;
+    scenarios?: ScenarioAnalysisResult;
+    sensitivity?: AdvancedSensitivityResult;
+    tornado?: TornadoResult;
   },
   options?: ApiRequestOptions,
 ): Promise<{ downloaded: boolean }> {
@@ -265,6 +274,60 @@ export async function exportCryptoXlsx(
     `${safeSym}_AXIOM_CRYPTO.xlsx`,
     options,
   );
+}
+
+export async function fetchLivePeers(
+  symbol: string,
+  options?: ApiRequestOptions & { customPeers?: string[]; refresh?: boolean },
+): Promise<PeerComparisonResponse> {
+  const clean = symbol.trim().toUpperCase();
+  const params = new URLSearchParams({ symbol: clean });
+  if (options?.customPeers && options.customPeers.length > 0) {
+    params.set('custom', options.customPeers.join(','));
+  }
+  if (options?.refresh) {
+    params.set('refresh', '1');
+  }
+
+  try {
+    const res = await fetchWithColdStart(
+      `/api/peers?${params.toString()}`,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      options,
+    );
+    if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        return (await res.json()) as PeerComparisonResponse;
+      }
+    }
+  } catch {
+    // Graceful unavailable fallback below
+  }
+
+  const seed = getSeedTicker(clean);
+  if (seed && seed.peers.length > 0 && (!options?.customPeers || options.customPeers.length === 0)) {
+    return {
+      symbol: clean,
+      industry: seed.industry,
+      isBank: /bank|financial|insurance/i.test(`${seed.sector} ${seed.industry}`),
+      peers: seed.peers,
+      source: 'AXIOM Bundled Reference Set',
+      freshness: 'illustrative',
+      retrievedAt: new Date().toISOString(),
+    };
+  }
+
+  return {
+    symbol: clean,
+    industry: 'Equities',
+    isBank: false,
+    peers: [],
+    source: 'Yahoo Finance (yahoo-finance2)',
+    freshness: 'unavailable',
+    retrievedAt: new Date().toISOString(),
+    note: 'Comparable companies are currently unavailable.',
+  };
 }
 
 export async function fetchPriceChart(

@@ -2,7 +2,7 @@
 
 > **Live Web App:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Signed APK (v3.0.0 TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Version v3.1.1](https://img.shields.io/badge/Release-v3.1.1-111113?style=flat-square)
+![Version v3.2.0](https://img.shields.io/badge/Release-v3.2.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
@@ -17,7 +17,7 @@
 
 - **Android APK (Recommended on Android):**
   1. Download the compatible signed [`Axiom-v3.0.0.apk`](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk) from [GitHub Releases](https://github.com/Vismay-G/Axiom/releases).
-  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.1.1** web, Snapshot, engine, and market data updates with zero APK reinstall required.
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.2.0** web, Snapshot, engine, and market data updates with zero APK reinstall required.
 - **Installable PWA (iOS, Android & Desktop):**
   Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and select **Install App** from the header `⋯` overflow menu (or your browser's *Add to Home Screen* / *Install* action).
 
@@ -38,12 +38,16 @@
 ## Key Capabilities
 
 - **Two Integrated Experiences (`Snapshot` & `Terminal`):**
-  - **AXIOM Snapshot:** Designed for everyday investors—opens with `"Investing, explained."` discovery for first-time visitors and delivers a deterministic **30-second summary**, four expandable business checks (**Financial Health**, **Business Growth**, **Profitability**, **Valuation**), a currency-normalized **"Where does the money go?"** breakdown, simplified valuation checks, evidence-backed **"What's going well"** / **"What to watch"** cards, and a full **Data Transparency** audit panel.
-  - **AXIOM Terminal:** Full institutional modeling experience with zero-lag client-side projections, **Axiom Copilot** + Valuation Football Field, inline-editable forecast schedules, `5×5` sensitivity matrices, and contextual hover/tap term tooltips across every workspace.
+  - **AXIOM Snapshot:** Designed for a 30-second investment briefing across a full-width unified asset header (with `[ ★ | ⌄ ]` Watchlist browsing and interactive data-status provenance), sticky smooth-scroll section anchors (`Overview`, `Fundamentals`, `Insights`, `News`), a `65/35` interactive price-history chart (with volume bars where available) paired with a rule-based **30-second summary** and **Valuation Insights** deep links, borderless **Key statistics** with inline definitions, expandable **What's going well** / **What to watch** checks, and a collapsible methodology & glossary audit.
+  - **AXIOM Terminal:** Spacious two-column institutional modeling workspace featuring a persistent **Valuation Header** with a split **Watchlist Control** (`★` toggle + floating/pinned/mobile browser), underlined workspace tabs (**Overview**, **Analysis**, **Forecast**, **Peers**, **News**), collapsible model assumptions (with live-summary mobile bottom sheets), genuine industry-classified **Peer Comparison** (supporting custom peer add/remove, sorting, observation-counted medians, and banking-specific ratios), borderless **Cash Flow / Excess Return Forecast** with contextual floating numeric editors and override history, an on-demand **Axiom Copilot** drawer + verified Valuation Football Field, and the integrated **Analytical Workbench** (with full-viewport **Expand** mode):
+    - **Reverse DCF & Reverse Residual Income:** Solves numerically for the market-implied annual revenue growth rate (or sustained ROE for banks/NBFCs) embedded in the current or custom target share price, with shaded historical vs. Base vs. market-implied trajectory charts.
+    - **Bear / Base / Bull Scenario Analysis:** Independently editable multi-case valuation engine with editable scenario weights (requiring 100% sum), probability-weighted fair value, horizontal valuation range chart, Base-Case resync detection, and confirmed apply-to-main workflow.
+    - **Configurable Sensitivity Matrix (`3×3`, `5×5`, `7×7`):** Dynamic X/Y variable selection across all engine-supported drivers, editable step intervals, Fair Value vs. Upside/Downside toggle, hover/tap inspection, and convergence guardrails.
+    - **Interactive Tornado Chart:** One-variable-at-a-time sensitivity ranking variables by absolute valuation swing with collapsible shock controls, currency vs. percentage impact modes, and directional/asymmetric bar handling.
 - **Three-Level Navigation Architecture:**
   - **Collapsible Sidebar & Mobile Drawer:** Click or tap the `AXIOM` header branding to expand/collapse the configuration-driven navigation sidebar on desktop or open the full-height slide-over drawer on mobile & Android TWA—giving instant access to **Valuation**, **Market News**, and **Settings** while preserving active workspace state.
   - **Level 1:** Unified `[ Snapshot | Terminal ]` experience selector in the global header, preserving selected assets, watchlists, and model assumptions across switches.
-  - **Level 2:** Single-row asset workspace switcher across **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (interactive Step-Up SIP & Lump-Sum wealth compounding calculator and `5×5` maturity matrix), and **Crypto** (Market Cap, FDV, circulating/max supply dilution, and ATH drawdown scenarios).
+  - **Level 2:** Single-row asset workspace switcher across **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (interactive Step-Up SIP & Lump-Sum wealth compounding calculator and `5×5` maturity matrix across Overview/Maturity Matrix/News views), and **Crypto** (Market Cap, FDV, circulating/max supply dilution, and ATH drawdown scenarios across Overview/Scenario Matrix/News views).
   - **Level 3:** Asset-specific analytical panels tailored to corporate FCFF, Bank/NBFC Residual Income, AMFI/ETF funds, or digital assets.
 - **Cross-Workspace Parity (`Share` & Formula-Driven `.xlsx`):** Deep-link model sharing (`Share`) and styled formula-driven `.xlsx` workbook exports (`Export .XLSX`) work identically across **all four asset workspaces** and preserve Snapshot/Terminal view context.
 - **Editorial Live Financial News & Market Pulse:** Zero-thumbnail news wire with semantic topic borders, persistent custom tag pinning, clickable ticker chips, asset-specific headlines, and market-wide **Top Gainers** / **Top Losers** synced to active regional and asset-class filters (`India / NSE`, `Global Markets`, `Crypto`, `All Stories`).
@@ -59,6 +63,7 @@
 | **PWA & Android TWA** (`public/`, `android/`, `.github/workflows/`) | `manifest.webmanifest`, `sw.js`, `assetlinks.json`, Android TWA (`app.axiom.terminal`), GitHub Actions | Standalone installable PWA with network-only `/api/*` freshness, adaptive status-bar blending, Digital Asset Links verification, and automated signed APK builds |
 | `GET /api/search?q=&scope=` | Vercel Function (`yahoo-finance2`) | Cross-market and workspace-scoped autocomplete across NSE, BSE, global exchanges, funds, and crypto |
 | `GET /api/ticker/[symbol]` | Vercel Function (`yahoo-finance2`) | Live quote, beta, capital structure, and 4–5Y `fundamentalsTimeSeries` with FX normalization & HTTP caching |
+| `GET /api/peers?symbol=&custom=` | Vercel Function (`yahoo-finance2`) | Verified competitor discovery, sub-industry peer matching, TTM ratios, and custom comparable hydration |
 | `GET /api/chart/[symbol]` | Vercel Function (`yahoo-finance2`) | Historical OHLCV candles (`1D` to `MAX`) for the interactive Price History modal |
 | `GET /api/mf` | Vercel Function (`api.mfapi.in` + `yahoo-finance2`) | Indian AMFI Mutual Fund search, Direct/Regular NAV history, 1Y/3Y/5Y CAGRs, and global fund/ETF quotes |
 | `GET /api/crypto/[symbol]` | Vercel Function (`yahoo-finance2`) | Crypto spot price, Market Cap, FDV, circulating/max supply, 24h volume, ATH drawdown, and sparkline |

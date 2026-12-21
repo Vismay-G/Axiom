@@ -485,6 +485,27 @@ export async function GET(request: Request): Promise<Response> {
       clamp(Math.min(baseTgByCurrency, waccEst - 2.0), 0.5, 6.0).toFixed(1),
     );
 
+    const rawRoe = finData?.returnOnEquity;
+    const roePct =
+      typeof rawRoe === 'number' && Number.isFinite(rawRoe)
+        ? Number((rawRoe * 100).toFixed(1))
+        : null;
+    const rawRoa = finData?.returnOnAssets;
+    const roaPct =
+      typeof rawRoa === 'number' && Number.isFinite(rawRoa)
+        ? Number((rawRoa * 100).toFixed(2))
+        : null;
+    const rawOpMargin = finData?.operatingMargins;
+    const operatingMarginPct =
+      typeof rawOpMargin === 'number' && Number.isFinite(rawOpMargin)
+        ? Number((rawOpMargin * 100).toFixed(1))
+        : Number(((ltmEbit / Math.max(1.0, ltmRevenue)) * 100).toFixed(1));
+    const rawRevGrowth = finData?.revenueGrowth;
+    const revenueGrowthPct =
+      typeof rawRevGrowth === 'number' && Number.isFinite(rawRevGrowth)
+        ? Number((rawRevGrowth * 100).toFixed(1))
+        : null;
+
     const sector = String(
       assetProfile?.sector || (quoteType === 'ETF' || quoteType === 'MUTUALFUND' ? 'ETF / Fund' : 'Equities'),
     );
@@ -497,32 +518,8 @@ export async function GET(request: Request): Promise<Response> {
     const safeEvSales = clamp(evSalesRatio, 0, 100);
     const safePb = clamp(pbRatio, 0, 100);
 
-    const peers = [
-      {
-        ticker: 'PEER_1',
-        name: `${sector} Growth Comp`,
-        pe: Number(Math.max(6, safePe * 1.12).toFixed(1)),
-        evEbitda: Number(Math.max(4, safeEvEbitda * 1.1).toFixed(1)),
-        evSales: Number(Math.max(0.5, safeEvSales * 1.08).toFixed(1)),
-        pb: Number(Math.max(0.8, safePb * 1.15).toFixed(2)),
-      },
-      {
-        ticker: 'PEER_2',
-        name: `${sector} Core Peer`,
-        pe: Number(Math.max(6, safePe * 0.94).toFixed(1)),
-        evEbitda: Number(Math.max(4, safeEvEbitda * 0.92).toFixed(1)),
-        evSales: Number(Math.max(0.5, safeEvSales * 0.95).toFixed(1)),
-        pb: Number(Math.max(0.8, safePb * 0.96).toFixed(2)),
-      },
-      {
-        ticker: 'PEER_3',
-        name: `${sector} Value Comp`,
-        pe: Number(Math.max(5, safePe * 0.82).toFixed(1)),
-        evEbitda: Number(Math.max(3.5, safeEvEbitda * 0.84).toFixed(1)),
-        evSales: Number(Math.max(0.4, safeEvSales * 0.82).toFixed(1)),
-        pb: Number(Math.max(0.7, safePb * 0.85).toFixed(2)),
-      },
-    ];
+    // Peers are hydrated cleanly from genuine competitors via /api/peers (never synthetic PEER_1/2/3).
+    const peers: unknown[] = [];
 
     const businessSummaryRaw = String(assetProfile?.longBusinessSummary || '').trim();
     const websiteRaw = String(assetProfile?.website || '').trim();
@@ -551,6 +548,11 @@ export async function GET(request: Request): Promise<Response> {
       ltmEbit: Number(ltmEbit.toFixed(2)),
       ltmEbitda: Number(ltmEbitda.toFixed(2)),
       ltmNetIncome: Number(ltmNetIncome.toFixed(2)),
+      marketCap: Number(mktCapScaled.toFixed(2)),
+      roePct,
+      roaPct,
+      operatingMarginPct,
+      revenueGrowthPct,
       peRatio: Number(safePe.toFixed(1)),
       evEbitdaRatio: Number(safeEvEbitda.toFixed(1)),
       evSalesRatio: Number(safeEvSales.toFixed(1)),
@@ -570,7 +572,7 @@ export async function GET(request: Request): Promise<Response> {
         reportingPeriod: latest.year,
         isFallback: false,
         isDelayed: true,
-        hasSyntheticPeers: true,
+        hasSyntheticPeers: false,
         missingFields: Array.from(missingFieldsSet),
         estimatedFields: Array.from(estimatedFieldsSet),
         sourceLinks: [

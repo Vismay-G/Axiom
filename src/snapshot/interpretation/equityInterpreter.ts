@@ -1,10 +1,15 @@
 import { isFinancialInstitution } from '../../engine/residualIncome';
+import { solveReverseDcf } from '../../engine/reverseDcf';
+import { createInitialScenarioState, evaluateScenarios } from '../../engine/scenarios';
+import { computeTornadoAnalysis } from '../../engine/tornado';
 import { isEtfOrFund } from '../../engine/valuation';
 import type {
+  AssetScenarioState,
   DcfAssumptions,
   HistoricalYear,
   ScheduleOverrides,
   TickerProfile,
+  TornadoShockMap,
   ValuationResult,
   WaccInputs,
 } from '../../types/valuation';
@@ -16,6 +21,7 @@ import type {
   SnapshotClaim,
   SnapshotPoint,
   SnapshotValuationBlock,
+  SnapshotValuationInsightsBlock,
 } from '../types/snapshot';
 import {
   countWords,
@@ -161,6 +167,8 @@ export function buildEquitySnapshot(params: {
   assumptions: DcfAssumptions;
   waccInputs: WaccInputs;
   overrides: ScheduleOverrides;
+  scenarioState?: AssetScenarioState;
+  tornadoShocks?: TornadoShockMap;
   calculationTimestamp?: string;
 }): EquitySnapshotModel {
   const {
@@ -169,6 +177,8 @@ export function buildEquitySnapshot(params: {
     assumptions,
     waccInputs,
     overrides,
+    scenarioState,
+    tornadoShocks,
     calculationTimestamp = new Date().toISOString(),
   } = params;
 
@@ -1218,6 +1228,79 @@ export function buildEquitySnapshot(params: {
     calculationTimestamp,
   );
 
+  let valuationInsights: SnapshotValuationInsightsBlock = {
+    available: false,
+    items: [],
+  };
+  if (!isEtf && valuationBlock.status === 'valid') {
+    const revDcf = solveReverseDcf(ticker, assumptions, waccInputs, overrides);
+    const activeScenState =
+      scenarioState ??
+      createInitialScenarioState(assumptions, waccInputs, valuation.methodology);
+    const scenarios = evaluateScenarios(
+      ticker,
+      assumptions,
+      waccInputs,
+      overrides,
+      activeScenState,
+    );
+    const tornado = computeTornadoAnalysis(
+      ticker,
+      assumptions,
+      waccInputs,
+      overrides,
+      tornadoShocks,
+    );
+
+    valuationInsights = {
+      available: true,
+      items: [
+        {
+          id: 'implied_growth',
+          label: isBank ? 'Market-Implied ROE' : 'Market-Implied Growth',
+          value:
+            revDcf.status === 'solved' && revDcf.solvedRatePct !== null
+              ? `${revDcf.solvedRatePct.toFixed(1)}% / yr`
+              : 'Outside Bounds',
+          sublabel:
+            revDcf.status === 'solved' && revDcf.historicalCagrPct !== null
+              ? `vs ${revDcf.historicalCagrPct.toFixed(1)}% historical`
+              : 'Inspect in Reverse DCF',
+          targetTab: 'reverse_dcf',
+        },
+        {
+          id: 'scenario_range',
+          label: 'Bear–Bull Range',
+          value: `${formatMoney(scenarios.minFairValue, sym, 0)} – ${formatMoney(scenarios.maxFairValue, sym, 0)}`,
+          sublabel: `Base ${formatMoney(scenarios.outcomes.base.fairValuePerShare, sym, 0)}/sh`,
+          targetTab: 'scenarios',
+        },
+        {
+          id: 'prob_weighted',
+          label: 'Prob.-Weighted Fair Value',
+          value:
+            scenarios.weightedFairValue !== null
+              ? formatMoney(scenarios.weightedFairValue, sym)
+              : 'Weights ≠ 100%',
+          sublabel:
+            scenarios.expectedUpsidePct !== null
+              ? `${scenarios.expectedUpsidePct >= 0 ? '+' : ''}${scenarios.expectedUpsidePct.toFixed(1)}% vs spot`
+              : 'Configure probabilities',
+          targetTab: 'scenarios',
+        },
+        {
+          id: 'top_driver',
+          label: 'Top Valuation Driver',
+          value: tornado.topDriver ? tornado.topDriver.label : 'WACC',
+          sublabel: tornado.topDriver
+            ? `±${tornado.topDriver.shockMagnitude.toFixed(1)}${tornado.topDriver.unit} → ${formatMoney(tornado.topDriver.rangeAbs, sym, 0)} swing`
+            : 'Inspect Tornado Chart',
+          targetTab: 'tornado',
+        },
+      ],
+    };
+  }
+
   return {
     kind: 'equity',
     workspace: isIndian ? 'indian_stocks' : 'global_stocks',
@@ -1244,6 +1327,7 @@ export function buildEquitySnapshot(params: {
     moneyBreakdown,
     bankNotice,
     valuation: valuationBlock,
+    valuationInsights,
     strengths: strengths.slice(0, 3),
     risks: risks.slice(0, 3),
     trust,
@@ -1252,6 +1336,8 @@ export function buildEquitySnapshot(params: {
     rawAssumptions: assumptions,
     rawWacc: waccInputs,
     rawOverrides: overrides,
+    rawScenarioState: scenarioState,
+    rawTornadoShocks: tornadoShocks,
   };
 }
 

@@ -4,6 +4,7 @@ import {
   LineChart,
   RotateCcw,
   ShieldAlert,
+  SlidersHorizontal,
   ThumbsDown,
   ThumbsUp,
   X,
@@ -16,19 +17,47 @@ import {
   evaluateSipProjection,
   formatFundCurrency,
 } from '../engine/mutualFund';
-import { fetchMutualFundDetail, searchMutualFunds } from '../services/api';
 import { useBackClose } from '../hooks/useBackClose';
+import { useElementSize } from '../hooks/useElementSize';
+import { fetchMutualFundDetail, searchMutualFunds } from '../services/api';
 import type { MutualFundProfile, SipAssumptions } from '../types/valuation';
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
-import { MutualFundWatchlistCard } from './MutualFundWatchlistCard';
+import { MobileBottomSheet } from './terminal/MobileBottomSheet';
+import {
+  TerminalSubNav,
+  type TerminalSubNavItem,
+} from './terminal/TerminalSubNav';
+import {
+  TerminalValuationHeader,
+  type ValuationHeaderMetric,
+} from './terminal/TerminalValuationHeader';
+import {
+  WatchlistListContent,
+  type WatchlistEntryItem,
+} from './terminal/WatchlistPopoverSheet';
 import { ConceptLabel } from './TermPopover';
+
+type MfTerminalTab = 'overview' | 'matrix' | 'news';
+
+const MF_TERMINAL_TABS: ReadonlyArray<TerminalSubNavItem<MfTerminalTab>> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'matrix', label: 'Maturity Matrix' },
+  { id: 'news', label: 'News' },
+];
 
 interface MutualFundWorkspaceProps {
   activeId: string;
   customFunds: MutualFundProfile[];
   removedSeedIds: string[];
+  ephemeralFund?: MutualFundProfile | null;
   sipById: Record<string, SipAssumptions>;
+  assumptionsCollapsed: boolean;
+  onToggleAssumptionsCollapsed: () => void;
+  watchlistPinned: boolean;
+  onToggleWatchlistPinned: () => void;
+  isStarred: boolean;
+  onToggleStar: () => void;
   onSelectFund: (id: string) => void;
   onAddOrUpdateFund: (fund: MutualFundProfile) => void;
   onRemoveFund: (fund: MutualFundProfile) => boolean | void;
@@ -49,7 +78,14 @@ export function MutualFundWorkspace({
   activeId,
   customFunds,
   removedSeedIds,
+  ephemeralFund = null,
   sipById,
+  assumptionsCollapsed,
+  onToggleAssumptionsCollapsed,
+  watchlistPinned,
+  onToggleWatchlistPinned,
+  isStarred,
+  onToggleStar,
   onSelectFund,
   onAddOrUpdateFund,
   onRemoveFund,
@@ -60,6 +96,9 @@ export function MutualFundWorkspace({
   searchOpen,
   onSetSearchOpen,
 }: MutualFundWorkspaceProps) {
+  const [terminalTab, setTerminalTab] = useState<MfTerminalTab>('overview');
+  const [newsExpandedAssump, setNewsExpandedAssump] = useState(false);
+  const [mobileInputsOpen, setMobileInputsOpen] = useState(false);
   const [hoverYearIdx, setHoverYearIdx] = useState<number | null>(null);
   const [navModalFund, setNavModalFund] = useState<MutualFundProfile | null>(null);
   const [wealthModalOpen, setWealthModalOpen] = useState(false);
@@ -98,9 +137,12 @@ export function MutualFundWorkspace({
   const activeFund = useMemo(
     () =>
       allFunds.find((f) => f.id.toUpperCase() === activeId.toUpperCase()) ||
+      (ephemeralFund && ephemeralFund.id.toUpperCase() === activeId.toUpperCase()
+        ? ephemeralFund
+        : undefined) ||
       allFunds[0] ||
       SEED_MUTUAL_FUNDS[0],
-    [allFunds, activeId],
+    [allFunds, activeId, ephemeralFund],
   );
 
   // Background refresh active seed fund with live MFapi / Yahoo NAV once per session
@@ -145,6 +187,22 @@ export function MutualFundWorkspace({
   const lumpMax = isInr ? 2500000 : 100000;
   const lumpStep = isInr ? 25000 : 1000;
 
+  const isLeftCollapsed =
+    terminalTab === 'news' ? !newsExpandedAssump : assumptionsCollapsed;
+
+  const handleToggleLeftCollapse = () => {
+    if (terminalTab === 'news') {
+      setNewsExpandedAssump((prev) => !prev);
+    } else {
+      onToggleAssumptionsCollapsed();
+    }
+  };
+
+  const handleTabChange = (next: MfTerminalTab) => {
+    setNewsExpandedAssump(false);
+    setTerminalTab(next);
+  };
+
   const handleSearchRemote = useCallback(async (q: string): Promise<AssetSearchMatch[]> => {
     const matches = await searchMutualFunds(q);
     return matches.map((m) => ({
@@ -165,770 +223,904 @@ export function MutualFundWorkspace({
     [onAddOrUpdateFund, onSelectFund],
   );
 
+  const { ref: mfChartRef, width: mfMeasuredW } = useElementSize<HTMLDivElement>(760, 240);
+  const { ref: mfModalChartRef, width: mfModalMeasuredW } =
+    useElementSize<HTMLDivElement>(720, 280);
+
   // Build SVG wealth trajectory path coordinates
-  const chartGeom = useMemo(() => {
-    const series = projection.yearlySeries;
-    const w = 620;
-    const h = 210;
-    const padL = 12;
-    const padR = 12;
-    const padT = 16;
-    const padB = 26;
-    const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
-    const maxVal = Math.max(1, ...series.map((s) => s.corpus));
+  const buildWealthGeom = useCallback(
+    (boxWidth: number, h: number) => {
+      const series = projection.yearlySeries;
+      const w = Math.max(300, boxWidth - 24);
+      const padL = 16;
+      const padR = 16;
+      const padT = 18;
+      const padB = 28;
+      const plotW = Math.max(120, w - padL - padR);
+      const plotH = h - padT - padB;
+      const maxVal = Math.max(1, ...series.map((s) => s.corpus));
 
-    const pts = series.map((s, idx) => {
-      const x =
-        series.length <= 1
-          ? padL + plotW / 2
-          : padL + (idx / (series.length - 1)) * plotW;
-      const yCorpus = padT + plotH - (s.corpus / maxVal) * plotH;
-      const yInvested = padT + plotH - (s.invested / maxVal) * plotH;
-      return { ...s, x, yCorpus, yInvested };
-    });
+      const pts = series.map((s, idx) => {
+        const x =
+          series.length <= 1
+            ? padL + plotW / 2
+            : padL + (idx / (series.length - 1)) * plotW;
+        const yCorpus = padT + plotH - (s.corpus / maxVal) * plotH;
+        const yInvested = padT + plotH - (s.invested / maxVal) * plotH;
+        return { ...s, x, yCorpus, yInvested };
+      });
 
-    const corpusPath = pts
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yCorpus.toFixed(1)}`)
-      .join(' ');
-    const investedPath = pts
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yInvested.toFixed(1)}`)
-      .join(' ');
-    const areaPath =
-      pts.length > 0
-        ? `${corpusPath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
-        : '';
+      const corpusPath = pts
+        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yCorpus.toFixed(1)}`)
+        .join(' ');
+      const investedPath = pts
+        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.yInvested.toFixed(1)}`)
+        .join(' ');
+      const areaPath =
+        pts.length > 0
+          ? `${corpusPath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+          : '';
 
-    return { w, h, padT, plotH, pts, corpusPath, investedPath, areaPath };
-  }, [projection.yearlySeries]);
+      return { w, h, padT, plotH, pts, corpusPath, investedPath, areaPath };
+    },
+    [projection.yearlySeries],
+  );
+
+  const chartGeom = useMemo(
+    () => buildWealthGeom(mfMeasuredW, 240),
+    [buildWealthGeom, mfMeasuredW],
+  );
+  const modalChartGeom = useMemo(
+    () => buildWealthGeom(mfModalMeasuredW, 280),
+    [buildWealthGeom, mfModalMeasuredW],
+  );
 
   const activePoint =
     hoverYearIdx !== null && chartGeom.pts[hoverYearIdx]
       ? chartGeom.pts[hoverYearIdx]
       : chartGeom.pts[chartGeom.pts.length - 1];
 
-  const isPositive = activeFund.dayChangePct >= 0;
+  const headerMetrics: ValuationHeaderMetric[] = useMemo(
+    () => [
+      {
+        label: 'Latest NAV',
+        value: `${sym}${activeFund.latestNav.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`,
+        onClick: () => setNavModalFund(activeFund),
+        clickTitle: `Open ${activeFund.name} NAV history`,
+      },
+      {
+        label: `Projected Corpus (${activeSip.horizonYears}Y)`,
+        value: formatFundCurrency(projection.finalCorpus, activeFund.currency, sym),
+      },
+      {
+        label: 'Wealth Multiple',
+        value: `${projection.wealthMultiple.toFixed(2)}×`,
+        tone: 'positive',
+        isBadge: true,
+      },
+      {
+        label: 'Model CAGR',
+        value: `${activeSip.expectedCagrPct.toFixed(1)}%`,
+      },
+    ],
+    [
+      activeFund,
+      activeSip.expectedCagrPct,
+      activeSip.horizonYears,
+      projection.finalCorpus,
+      projection.wealthMultiple,
+      sym,
+    ],
+  );
 
-  return (
-    <>
-      <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(265px,23fr)_minmax(0,45fr)_minmax(0,32fr)]">
-        {/* Column 1: Watchlist + SIP & Lump-Sum Sliders */}
-        <div className="flex min-w-0 flex-col gap-3 lg:col-span-4 xl:col-span-1">
-          <MutualFundWatchlistCard
-            funds={allFunds}
-            activeId={activeFund.id}
-            onSelectFund={onSelectFund}
-            onOpenNavChart={(fund) => setNavModalFund(fund)}
-            onRemoveFund={onRemoveFund}
-            onOpenSearch={() => onSetSearchOpen(true)}
-          />
+  const watchlistItems: WatchlistEntryItem[] = useMemo(
+    () =>
+      allFunds.map((f) => ({
+        id: f.id,
+        symbol: f.source === 'amfi' ? `AMFI:${f.schemeCode}` : f.symbol,
+        name: f.name,
+        sublabel: `${f.amc} · ${f.plan}`,
+        badge: f.plan.toUpperCase(),
+        priceText: `${f.currencySymbol}${f.latestNav.toFixed(2)}`,
+        dayChangePct: f.dayChangePct,
+        sparkline: f.history.slice(-16).map((p) => p.nav),
+      })),
+    [allFunds],
+  );
 
-          <div className="lg:hidden">
-            <AssetHeadlinesCard
-              symbol={activeFund.symbol}
-              query={activeFund.amc || activeFund.name}
-              maxItems={4}
-              onOpenAllNews={onOpenAllNews}
-            />
+  const fundById = useMemo(
+    () => new Map(allFunds.map((f) => [f.id, f])),
+    [allFunds],
+  );
+  const canRemoveWatchlist = allFunds.length > 1;
+
+  const sipInputsPanel = (embedded = false) => (
+    <section className={embedded ? '' : 'axiom-card rounded-3xl p-4 sm:p-5'}>
+      {!embedded ? (
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div>
+            <span className="micro-label">Wealth Projector</span>
+            <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+              SIP &amp; Lump-Sum Inputs
+            </h2>
           </div>
-
-          <section className="axiom-card rounded-3xl p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div>
-                <span className="micro-label">Wealth Projector</span>
-                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
-                  SIP & Lump-Sum Inputs
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => onResetSip(activeFund.id)}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Defaults</span>
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              {/* Monthly SIP */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <ConceptLabel
-                    title="Monthly SIP (Systematic Investment Plan)"
-                    definition="Fixed amount invested every month regardless of market highs or lows—automatically buying more units when NAV dips and smoothing timing risk."
-                    badgeText="Rupee / Dollar Cost Averaging"
-                    badgeTone="positive"
-                    liveContext={`Current: ${formatFundCurrency(activeSip.monthlySip, activeFund.currency, sym)}/mo (${formatFundCurrency(activeSip.monthlySip * 12, activeFund.currency, sym)}/yr in Year 1)`}
-                    className="font-medium text-[var(--ink-secondary)]"
-                  >
-                    Monthly SIP
-                  </ConceptLabel>
-                  <span className="font-mono font-bold text-[var(--ink-primary)]">
-                    {formatFundCurrency(activeSip.monthlySip, activeFund.currency, sym)}/mo
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="aether-slider w-full"
-                  min={sipMin}
-                  max={sipMax}
-                  step={sipStep}
-                  value={Math.min(sipMax, Math.max(sipMin, activeSip.monthlySip))}
-                  style={{
-                    background: sliderBg(activeSip.monthlySip, sipMin, sipMax),
-                  }}
-                  onChange={(e) =>
-                    onUpdateSip(activeFund.id, { monthlySip: Number(e.target.value) })
-                  }
-                />
-              </div>
-
-              {/* Initial Lump Sum */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <ConceptLabel
-                    title="Initial Lump Sum"
-                    definition="One-time upfront capital deployed on Day 1. Unlike SIPs, the entire lump sum compounds from Month 1 over the full horizon."
-                    badgeText="Compounds from Day 1"
-                    badgeTone="positive"
-                    liveContext={`Upfront Capital: ${formatFundCurrency(activeSip.initialLumpSum, activeFund.currency, sym)}`}
-                    className="font-medium text-[var(--ink-secondary)]"
-                  >
-                    Initial Lump Sum
-                  </ConceptLabel>
-                  <span className="font-mono font-bold text-[var(--ink-primary)]">
-                    {formatFundCurrency(activeSip.initialLumpSum, activeFund.currency, sym)}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="aether-slider w-full"
-                  min={0}
-                  max={lumpMax}
-                  step={lumpStep}
-                  value={Math.min(lumpMax, Math.max(0, activeSip.initialLumpSum))}
-                  style={{
-                    background: sliderBg(activeSip.initialLumpSum, 0, lumpMax),
-                  }}
-                  onChange={(e) =>
-                    onUpdateSip(activeFund.id, { initialLumpSum: Number(e.target.value) })
-                  }
-                />
-              </div>
-
-              {/* Annual Step-Up % */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <ConceptLabel
-                    title="Annual Step-Up SIP %"
-                    definition="Automatically increases your monthly SIP by a fixed percentage every year as your income grows—dramatically accelerating long-term corpus."
-                    badgeText="Higher step-up ↑ boosts corpus"
-                    badgeTone="positive"
-                    liveContext={`+ ${activeSip.annualStepUpPct.toFixed(0)}% SIP increase every 12 months`}
-                    className="font-medium text-[var(--ink-secondary)]"
-                  >
-                    Annual Step-Up SIP
-                  </ConceptLabel>
-                  <span className="font-mono font-bold text-[var(--ink-primary)]">
-                    {activeSip.annualStepUpPct.toFixed(0)}% / yr
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="aether-slider w-full"
-                  min={0}
-                  max={25}
-                  step={1}
-                  value={activeSip.annualStepUpPct}
-                  style={{
-                    background: sliderBg(activeSip.annualStepUpPct, 0, 25),
-                  }}
-                  onChange={(e) =>
-                    onUpdateSip(activeFund.id, { annualStepUpPct: Number(e.target.value) })
-                  }
-                />
-              </div>
-
-              {/* Horizon */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <ConceptLabel
-                    title="Investment Horizon"
-                    definition="Total number of years your capital stays invested. Equity mutual funds reward longer horizons (7+ years) because compounding accelerates in later years."
-                    badgeText="Longer horizon ↑ multiplies wealth"
-                    badgeTone="positive"
-                    liveContext={`${activeSip.horizonYears} Years (${activeSip.horizonYears * 12} monthly contributions)`}
-                    className="font-medium text-[var(--ink-secondary)]"
-                  >
-                    Investment Horizon
-                  </ConceptLabel>
-                  <span className="font-mono font-bold text-[var(--ink-primary)]">
-                    {activeSip.horizonYears} Years
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="aether-slider w-full"
-                  min={1}
-                  max={25}
-                  step={1}
-                  value={activeSip.horizonYears}
-                  style={{
-                    background: sliderBg(activeSip.horizonYears, 1, 25),
-                  }}
-                  onChange={(e) =>
-                    onUpdateSip(activeFund.id, { horizonYears: Number(e.target.value) })
-                  }
-                />
-              </div>
-
-              {/* Expected CAGR */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <ConceptLabel
-                    title="Expected CAGR (Annual Return)"
-                    definition="Compound Annual Growth Rate: the steady yearly return percentage assumed across your holding period, compounded monthly."
-                    badgeText="Higher CAGR ↑ raises final corpus"
-                    badgeTone="positive"
-                    liveContext={`Model Return: ${activeSip.expectedCagrPct.toFixed(1)}% vs 3Y Actual: ${activeFund.cagr3Y !== null ? `${activeFund.cagr3Y.toFixed(1)}%` : 'N/A'}`}
-                    className="font-medium text-[var(--ink-secondary)]"
-                  >
-                    Expected CAGR
-                  </ConceptLabel>
-                  <span className="font-mono font-bold text-[var(--ink-primary)]">
-                    {activeSip.expectedCagrPct.toFixed(1)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="aether-slider w-full"
-                  min={6}
-                  max={20}
-                  step={0.5}
-                  value={activeSip.expectedCagrPct}
-                  style={{
-                    background: sliderBg(activeSip.expectedCagrPct, 6, 20),
-                  }}
-                  onChange={(e) =>
-                    onUpdateSip(activeFund.id, { expectedCagrPct: Number(e.target.value) })
-                  }
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {activeFund.cagr3Y !== null ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSip(activeFund.id, {
-                          expectedCagrPct: Math.min(20, Math.max(6, activeFund.cagr3Y!)),
-                        })
-                      }
-                      className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
-                    >
-                      Match 3Y ({activeFund.cagr3Y.toFixed(1)}%)
-                    </button>
-                  ) : null}
-                  {activeFund.cagr5Y !== null ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSip(activeFund.id, {
-                          expectedCagrPct: Math.min(20, Math.max(6, activeFund.cagr5Y!)),
-                        })
-                      }
-                      className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
-                    >
-                      Match 5Y ({activeFund.cagr5Y.toFixed(1)}%)
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* Column 2: Fund KPIs + Trajectory Chart + 5x5 Matrix */}
-        <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-1">
-          {/* Fund KPI Strip */}
-          <section className="axiom-card rounded-3xl p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="micro-label">{activeFund.amc}</span>
-                  <span
-                    className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold"
-                    style={{
-                      color:
-                        activeFund.plan === 'Regular'
-                          ? 'var(--neg-ink)'
-                          : 'var(--pos-ink)',
-                      backgroundColor:
-                        activeFund.plan === 'Regular'
-                          ? 'var(--neg-bg)'
-                          : 'var(--pos-bg)',
-                      borderColor:
-                        activeFund.plan === 'Regular'
-                          ? 'var(--neg-border)'
-                          : 'var(--pos-border)',
-                    }}
-                  >
-                    {activeFund.plan} Plan
-                  </span>
-                </div>
-                <h1 className="mt-1 text-base font-bold text-[var(--ink-primary)]">
-                  {activeFund.name}
-                </h1>
-                <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
-                  {activeFund.category} ·{' '}
-                  <ConceptLabel
-                    title="NAV (Net Asset Value)"
-                    definition="Per-unit market price of the mutual fund—calculated daily as (Total Fund Assets minus Liabilities) divided by total units."
-                    badgeText="Daily unit price"
-                    liveContext={`Latest NAV: ${sym}${activeFund.latestNav.toFixed(2)} (${activeFund.navDate})`}
-                  >
-                    NAV
-                  </ConceptLabel>{' '}
-                  as of {activeFund.navDate}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setNavModalFund(activeFund)}
-                title={`Expand ${activeFund.name} NAV chart`}
-                className="group shrink-0 cursor-pointer rounded-2xl border border-transparent px-2.5 py-1 text-right transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
-              >
-                <div className="flex items-center justify-end gap-1 font-mono text-xl font-bold text-[var(--ink-primary)]">
-                  <span>
-                    {sym}
-                    {activeFund.latestNav.toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 text-[var(--ink-muted)] opacity-50 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink-primary)] group-hover:opacity-100"
-                    aria-hidden="true"
-                  />
-                </div>
-                <span
-                  className="mt-1 inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold"
-                  style={{
-                    color: isPositive ? 'var(--pos-ink)' : 'var(--neg-ink)',
-                    backgroundColor: isPositive ? 'var(--pos-bg)' : 'var(--neg-bg)',
-                    borderColor: isPositive
-                      ? 'var(--pos-border)'
-                      : 'var(--neg-border)',
-                  }}
-                >
-                  {isPositive ? '▲' : '▼'} {Math.abs(activeFund.dayChangePct).toFixed(2)}%
-                </span>
-              </button>
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              {[
-                { label: '1Y CAGR', val: activeFund.cagr1Y },
-                { label: '3Y CAGR', val: activeFund.cagr3Y },
-                { label: '5Y CAGR', val: activeFund.cagr5Y },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="axiom-subcard flex items-center justify-between rounded-2xl px-3 py-2"
-                >
-                  <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                    {item.label}
-                  </span>
-                  <span
-                    className="font-mono text-xs font-bold"
-                    style={{
-                      color:
-                        item.val === null
-                          ? 'var(--ink-muted)'
-                          : item.val >= 0
-                            ? 'var(--pos-ink)'
-                            : 'var(--neg-ink)',
-                    }}
-                  >
-                    {item.val !== null ? `${item.val.toFixed(1)}%` : 'N/A'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Wealth Compounding Trajectory Chart */}
-          <section className="axiom-card group rounded-3xl p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setWealthModalOpen(true)}
-                title="Expand Wealth Compounding Trajectory"
-                className="cursor-pointer text-left"
-              >
-                <div className="flex items-center gap-1.5">
-                  <span className="micro-label">Step-Up Compounding Curve</span>
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 text-[var(--ink-muted)] opacity-55 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink-primary)] group-hover:opacity-100"
-                    aria-hidden="true"
-                  />
-                </div>
-                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
-                  Invested Capital vs. Projected Corpus
-                </h2>
-              </button>
-              {activePoint ? (
-                <div className="flex items-center gap-3 font-mono text-xs">
-                  <span className="text-[var(--ink-muted)]">
-                    {activePoint.label}:{' '}
-                    <strong className="text-[var(--ink-primary)]">
-                      {formatFundCurrency(activePoint.corpus, activeFund.currency, sym)}
-                    </strong>
-                  </span>
-                  <span style={{ color: 'var(--pos-ink)' }}>
-                    +{formatFundCurrency(activePoint.wealthGained, activeFund.currency, sym)}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setWealthModalOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setWealthModalOpen(true);
-                }
-              }}
-              title="Click to expand Compounding Curve"
-              className="group/chart relative cursor-pointer overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 transition-colors hover:border-[var(--border-strong)]"
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onResetSip(activeFund.id)}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
             >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)]/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-muted)] opacity-0 backdrop-blur-sm transition-opacity group-hover/chart:opacity-100"
-              >
-                <span>Expand</span>
-                <ArrowUpRight className="h-3 w-3" />
-              </span>
-              <svg
-                viewBox={`0 0 ${chartGeom.w} ${chartGeom.h}`}
-                className="h-52 w-full"
-                onMouseLeave={() => setHoverYearIdx(null)}
-              >
-                <defs>
-                  <linearGradient id="mf-corpus-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--chart-fcff)" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="var(--chart-fcff)" stopOpacity="0.02" />
-                  </linearGradient>
-                </defs>
+              <RotateCcw className="h-3 w-3" />
+              <span>Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleLeftCollapse}
+              title="Collapse SIP inputs panel"
+              aria-label="Collapse SIP inputs panel"
+              className="inline-flex h-7 items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-xs font-medium text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            >
+              Hide
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mb-4 flex items-center justify-end">
+          <button
+            type="button"
+            onClick={() => onResetSip(activeFund.id)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Reset Defaults</span>
+          </button>
+        </div>
+      )}
 
-                {[0.25, 0.5, 0.75].map((frac) => {
-                  const y = chartGeom.padT + chartGeom.plotH * frac;
-                  return (
-                    <line
-                      key={frac}
-                      x1={12}
-                      x2={chartGeom.w - 12}
-                      y1={y}
-                      y2={y}
-                      stroke="var(--grid-line)"
-                      strokeDasharray="3 4"
-                    />
-                  );
-                })}
-
-                {chartGeom.areaPath ? (
-                  <path d={chartGeom.areaPath} fill="url(#mf-corpus-grad)" />
-                ) : null}
-
-                {chartGeom.investedPath ? (
-                  <path
-                    d={chartGeom.investedPath}
-                    fill="none"
-                    stroke="var(--ink-muted)"
-                    strokeWidth={2}
-                    strokeDasharray="5 4"
-                  />
-                ) : null}
-
-                {chartGeom.corpusPath ? (
-                  <path
-                    d={chartGeom.corpusPath}
-                    fill="none"
-                    stroke="var(--chart-fcff)"
-                    strokeWidth={2.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ) : null}
-
-                {chartGeom.pts.map((pt, idx) => (
-                  <g key={pt.year}>
-                    <rect
-                      x={pt.x - 14}
-                      y={chartGeom.padT}
-                      width={28}
-                      height={chartGeom.plotH}
-                      fill="transparent"
-                      onMouseEnter={() => setHoverYearIdx(idx)}
-                    />
-                    <circle
-                      cx={pt.x}
-                      cy={pt.yCorpus}
-                      r={hoverYearIdx === idx ? 5 : 3}
-                      fill="var(--chart-fcff)"
-                      stroke="var(--bg-panel)"
-                      strokeWidth={1.5}
-                    />
-                    {chartGeom.pts.length <= 12 || idx % 2 === 0 || idx === chartGeom.pts.length - 1 ? (
-                      <text
-                        x={pt.x}
-                        y={chartGeom.h - 6}
-                        textAnchor="middle"
-                        className="fill-[var(--ink-muted)] font-mono text-[10px]"
-                      >
-                        {pt.label}
-                      </text>
-                    ) : null}
-                  </g>
-                ))}
-              </svg>
-
-              <div className="mt-2 flex items-center justify-between px-1 font-mono text-[11px] text-[var(--ink-muted)]">
-                <span className="flex items-center gap-1.5">
-                  <span className="inline-block h-2 w-2 rounded-full bg-[var(--chart-fcff)]" />
-                  Projected Corpus
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[var(--ink-muted)]" />
-                  Total Invested
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* 5x5 Horizon x Return % Maturity Matrix */}
-          <section className="axiom-card rounded-3xl p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="micro-label">5×5 Maturity Sensitivity</span>
-                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
-                  Return % (CAGR) vs. Horizon (Years)
-                </h2>
-              </div>
-              <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                Click tile to snap
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-1.5 font-mono text-xs">
-                <thead>
-                  <tr>
-                    <th className="px-2 py-1 text-left text-[10px] font-semibold text-[var(--ink-muted)]">
-                      CAGR \ YRS
-                    </th>
-                    {projection.horizonAxis.map((h) => (
-                      <th
-                        key={h}
-                        className="px-2 py-1 text-center text-[11px] font-semibold text-[var(--ink-secondary)]"
-                      >
-                        {h}Y
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {projection.matrix.map((row, rIdx) => (
-                    <tr key={projection.cagrAxis[rIdx]}>
-                      <td className="px-2 py-1 text-[11px] font-semibold text-[var(--ink-secondary)]">
-                        {projection.cagrAxis[rIdx].toFixed(1)}%
-                      </td>
-                      {row.map((cell) => (
-                        <td key={`${cell.cagrPct}-${cell.horizonYears}`}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateSip(activeFund.id, {
-                                horizonYears: cell.horizonYears,
-                                expectedCagrPct: cell.cagrPct,
-                              })
-                            }
-                            className={`flex w-full flex-col items-center rounded-2xl px-2 py-2 transition-transform hover:scale-[1.03] ${
-                              cell.isCurrent
-                                ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)] shadow-sm'
-                                : 'border border-[var(--pos-border)] bg-[var(--pos-bg)] text-[var(--pos-ink)]'
-                            }`}
-                          >
-                            <span className="text-[11px] font-bold">
-                              {formatFundCurrency(cell.finalCorpus, activeFund.currency, sym)}
-                            </span>
-                            <span className="text-[9.5px] opacity-80">
-                              +{formatFundCurrency(cell.wealthGained, activeFund.currency, sym)}
-                            </span>
-                          </button>
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+      <div className="space-y-4">
+        {/* Monthly SIP */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <ConceptLabel
+              title="Monthly SIP (Systematic Investment Plan)"
+              definition="Fixed amount invested every month regardless of market highs or lows—automatically buying more units when NAV dips and smoothing timing risk."
+              badgeText="Rupee / Dollar Cost Averaging"
+              badgeTone="positive"
+              liveContext={`Current: ${formatFundCurrency(activeSip.monthlySip, activeFund.currency, sym)}/mo (${formatFundCurrency(activeSip.monthlySip * 12, activeFund.currency, sym)}/yr in Year 1)`}
+              className="font-medium text-[var(--ink-secondary)]"
+            >
+              Monthly SIP
+            </ConceptLabel>
+            <span className="font-mono font-bold text-[var(--ink-primary)] tabular-nums">
+              {formatFundCurrency(activeSip.monthlySip, activeFund.currency, sym)}/mo
+            </span>
+          </div>
+          <input
+            type="range"
+            className="aether-slider w-full"
+            min={sipMin}
+            max={sipMax}
+            step={sipStep}
+            value={Math.min(sipMax, Math.max(sipMin, activeSip.monthlySip))}
+            style={{
+              background: sliderBg(activeSip.monthlySip, sipMin, sipMax),
+            }}
+            onChange={(e) =>
+              onUpdateSip(activeFund.id, { monthlySip: Number(e.target.value) })
+            }
+          />
         </div>
 
-        {/* Column 3: Corpus Summary + Fund Scorecard + Asset Headlines */}
-        <div className="flex min-w-0 flex-col gap-3 lg:col-span-12 xl:col-span-1">
-          <section className="axiom-card rounded-3xl p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="micro-label">Projected Maturity</span>
-                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
-                  Corpus Breakdown
-                </h2>
-              </div>
+        {/* Initial Lump Sum */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <ConceptLabel
+              title="Initial Lump Sum"
+              definition="One-time upfront capital deployed on Day 1. Unlike SIPs, the entire lump sum compounds from Month 1 over the full horizon."
+              badgeText="Compounds from Day 1"
+              badgeTone="positive"
+              liveContext={`Upfront Capital: ${formatFundCurrency(activeSip.initialLumpSum, activeFund.currency, sym)}`}
+              className="font-medium text-[var(--ink-secondary)]"
+            >
+              Initial Lump Sum
+            </ConceptLabel>
+            <span className="font-mono font-bold text-[var(--ink-primary)] tabular-nums">
+              {formatFundCurrency(activeSip.initialLumpSum, activeFund.currency, sym)}
+            </span>
+          </div>
+          <input
+            type="range"
+            className="aether-slider w-full"
+            min={0}
+            max={lumpMax}
+            step={lumpStep}
+            value={Math.min(lumpMax, Math.max(0, activeSip.initialLumpSum))}
+            style={{
+              background: sliderBg(activeSip.initialLumpSum, 0, lumpMax),
+            }}
+            onChange={(e) =>
+              onUpdateSip(activeFund.id, { initialLumpSum: Number(e.target.value) })
+            }
+          />
+        </div>
+
+        {/* Annual Step-Up % */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <ConceptLabel
+              title="Annual Step-Up SIP %"
+              definition="Automatically increases your monthly SIP by a fixed percentage every year as your income grows—dramatically accelerating long-term corpus."
+              badgeText="Higher step-up ↑ boosts corpus"
+              badgeTone="positive"
+              liveContext={`+ ${activeSip.annualStepUpPct.toFixed(0)}% SIP increase every 12 months`}
+              className="font-medium text-[var(--ink-secondary)]"
+            >
+              Annual Step-Up SIP
+            </ConceptLabel>
+            <span className="font-mono font-bold text-[var(--ink-primary)] tabular-nums">
+              {activeSip.annualStepUpPct.toFixed(0)}% / yr
+            </span>
+          </div>
+          <input
+            type="range"
+            className="aether-slider w-full"
+            min={0}
+            max={25}
+            step={1}
+            value={activeSip.annualStepUpPct}
+            style={{
+              background: sliderBg(activeSip.annualStepUpPct, 0, 25),
+            }}
+            onChange={(e) =>
+              onUpdateSip(activeFund.id, { annualStepUpPct: Number(e.target.value) })
+            }
+          />
+        </div>
+
+        {/* Horizon */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <ConceptLabel
+              title="Investment Horizon"
+              definition="Total number of years your capital stays invested. Equity mutual funds reward longer horizons (7+ years) because compounding accelerates in later years."
+              badgeText="Longer horizon ↑ multiplies wealth"
+              badgeTone="positive"
+              liveContext={`${activeSip.horizonYears} Years (${activeSip.horizonYears * 12} monthly contributions)`}
+              className="font-medium text-[var(--ink-secondary)]"
+            >
+              Investment Horizon
+            </ConceptLabel>
+            <span className="font-mono font-bold text-[var(--ink-primary)] tabular-nums">
+              {activeSip.horizonYears} Years
+            </span>
+          </div>
+          <input
+            type="range"
+            className="aether-slider w-full"
+            min={1}
+            max={25}
+            step={1}
+            value={activeSip.horizonYears}
+            style={{
+              background: sliderBg(activeSip.horizonYears, 1, 25),
+            }}
+            onChange={(e) =>
+              onUpdateSip(activeFund.id, { horizonYears: Number(e.target.value) })
+            }
+          />
+        </div>
+
+        {/* Expected CAGR */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <ConceptLabel
+              title="Expected CAGR (Annual Return)"
+              definition="Compound Annual Growth Rate: the steady yearly return percentage assumed across your holding period, compounded monthly."
+              badgeText="Higher CAGR ↑ raises final corpus"
+              badgeTone="positive"
+              liveContext={`Model Return: ${activeSip.expectedCagrPct.toFixed(1)}% vs 3Y Actual: ${activeFund.cagr3Y !== null ? `${activeFund.cagr3Y.toFixed(1)}%` : 'N/A'}`}
+              className="font-medium text-[var(--ink-secondary)]"
+            >
+              Expected CAGR
+            </ConceptLabel>
+            <span className="font-mono font-bold text-[var(--ink-primary)] tabular-nums">
+              {activeSip.expectedCagrPct.toFixed(1)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            className="aether-slider w-full"
+            min={6}
+            max={20}
+            step={0.5}
+            value={activeSip.expectedCagrPct}
+            style={{
+              background: sliderBg(activeSip.expectedCagrPct, 6, 20),
+            }}
+            onChange={(e) =>
+              onUpdateSip(activeFund.id, { expectedCagrPct: Number(e.target.value) })
+            }
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {activeFund.cagr3Y !== null ? (
               <button
                 type="button"
-                onClick={() => setNavModalFund(activeFund)}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-              >
-                <LineChart className="h-3 w-3" />
-                <span>NAV Chart</span>
-              </button>
-            </div>
-
-            <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-              <div className="font-mono text-[11px] text-[var(--ink-muted)]">
-                FINAL CORPUS ({activeSip.horizonYears}Y @ {activeSip.expectedCagrPct.toFixed(1)}%)
-              </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-[var(--ink-primary)]">
-                {formatFundCurrency(projection.finalCorpus, activeFund.currency, sym)}
-              </div>
-              <div
-                className="mt-1 font-mono text-xs font-semibold"
-                style={{ color: 'var(--pos-ink)' }}
-              >
-                {projection.wealthMultiple.toFixed(2)}× total invested capital
-              </div>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-2 font-mono">
-              <div className="axiom-subcard rounded-2xl p-3">
-                <ConceptLabel
-                  title="Total Invested Capital"
-                  definition="Total out-of-pocket cash contributed across your initial lump sum plus all stepped-up monthly SIP installments."
-                  badgeText="Your principal"
-                  className="text-[10px] text-[var(--ink-muted)]"
-                >
-                  TOTAL INVESTED
-                </ConceptLabel>
-                <div className="mt-1 text-sm font-bold text-[var(--ink-primary)]">
-                  {formatFundCurrency(projection.totalInvested, activeFund.currency, sym)}
-                </div>
-              </div>
-              <div className="axiom-subcard rounded-2xl p-3">
-                <ConceptLabel
-                  title="Estimated Wealth Gained"
-                  definition="Pure investment profit earned above your principal: Projected Final Corpus minus Total Invested Capital."
-                  badgeText="Compounding profit"
-                  badgeTone="positive"
-                  liveContext={`${projection.wealthMultiple.toFixed(2)}× total invested capital`}
-                  className="text-[10px] text-[var(--ink-muted)]"
-                >
-                  WEALTH GAINED
-                </ConceptLabel>
-                <div className="mt-1 text-sm font-bold" style={{ color: 'var(--pos-ink)' }}>
-                  +{formatFundCurrency(projection.wealthGained, activeFund.currency, sym)}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <div className="hidden lg:block">
-            <AssetHeadlinesCard
-              symbol={activeFund.symbol}
-              query={activeFund.amc || activeFund.name}
-              onOpenAllNews={onOpenAllNews}
-            />
-          </div>
-
-          {/* Zero-Jargon Fund Scorecard */}
-          <section className="axiom-card rounded-3xl p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <span className="micro-label">Zero-Jargon Audit</span>
-                <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
-                  Fund Scorecard
-                </h2>
-              </div>
-              <ConceptLabel
-                title="Plan Type & Expense Ratio Drag"
-                definition="Direct Plans & ETFs avoid distributor trail commissions (~0.8%–1.2%/yr), keeping significantly more compounding inside your portfolio compared to Regular Plans."
-                badgeText={
-                  activeFund.plan === 'Regular'
-                    ? 'Higher expense ratio drag'
-                    : 'Lower cost share class'
+                onClick={() =>
+                  onUpdateSip(activeFund.id, {
+                    expectedCagrPct: Math.min(20, Math.max(6, activeFund.cagr3Y!)),
+                  })
                 }
-                badgeTone={activeFund.plan === 'Regular' ? 'negative' : 'positive'}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)]"
+                className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
               >
-                {activeFund.plan === 'Regular' ? (
-                  <ShieldAlert className="h-3 w-3 text-[var(--neg-color)]" />
-                ) : (
-                  <CheckCircle2 className="h-3 w-3 text-[var(--pos-color)]" />
-                )}
-                <span>{activeFund.plan}</span>
-              </ConceptLabel>
-            </div>
-
-            <div className="space-y-3">
-              <div
-                className="rounded-2xl border p-3"
-                style={{
-                  borderColor: 'var(--pos-border)',
-                  backgroundColor: 'var(--pos-bg)',
-                }}
+                Match 3Y ({activeFund.cagr3Y.toFixed(1)}%)
+              </button>
+            ) : null}
+            {activeFund.cagr5Y !== null ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateSip(activeFund.id, {
+                    expectedCagrPct: Math.min(20, Math.max(6, activeFund.cagr5Y!)),
+                  })
+                }
+                className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
               >
-                <div
-                  className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold"
-                  style={{ color: 'var(--pos-ink)' }}
-                >
-                  <ThumbsUp className="h-3.5 w-3.5" />
-                  <span>What&apos;s Good</span>
-                </div>
-                <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ink-primary)]">
-                  {projection.whatsGood.map((line, i) => (
-                    <li key={i}>• {line}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div
-                className="rounded-2xl border p-3"
-                style={{
-                  borderColor: 'var(--neg-border)',
-                  backgroundColor: 'var(--neg-bg)',
-                }}
-              >
-                <div
-                  className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold"
-                  style={{ color: 'var(--neg-ink)' }}
-                >
-                  <ThumbsDown className="h-3.5 w-3.5" />
-                  <span>What&apos;s Bad / Watch Out</span>
-                </div>
-                <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ink-primary)]">
-                  {projection.whatsBad.map((line, i) => (
-                    <li key={i}>• {line}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </section>
+                Match 5Y ({activeFund.cagr5Y.toFixed(1)}%)
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
+    </section>
+  );
+
+  const mobileSheetSummary = (
+    <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2">
+      <div>
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          Invested
+        </div>
+        <div className="font-mono text-xs font-bold text-[var(--ink-primary)] tabular-nums">
+          {formatFundCurrency(projection.totalInvested, activeFund.currency, sym)}
+        </div>
+      </div>
+      <div>
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          Corpus
+        </div>
+        <div className="font-mono text-xs font-bold text-[var(--ink-primary)] tabular-nums">
+          {formatFundCurrency(projection.finalCorpus, activeFund.currency, sym)}
+        </div>
+      </div>
+      <div className="text-right">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          Gain
+        </div>
+        <div
+          className="font-mono text-xs font-bold tabular-nums"
+          style={{ color: 'var(--pos-ink)' }}
+        >
+          +{formatFundCurrency(projection.wealthGained, activeFund.currency, sym)}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="pb-12">
+      <TerminalValuationHeader
+        title={activeFund.name}
+        subtitle={`${activeFund.amc} · ${activeFund.category} · ${activeFund.plan} Plan · NAV ${activeFund.navDate}`}
+        metrics={headerMetrics}
+        isStarred={isStarred}
+        onToggleStar={onToggleStar}
+        watchlistTitle="Mutual Funds & ETFs Watchlist"
+        watchlistItems={watchlistItems}
+        activeWatchlistId={activeFund.id}
+        canRemoveWatchlistItem={canRemoveWatchlist}
+        watchlistPinned={watchlistPinned}
+        hasRemovedSeeds={removedSeedIds.length > 0}
+        onSelectWatchlistItem={onSelectFund}
+        onRemoveWatchlistItem={(id) => {
+          const found = fundById.get(id);
+          if (found) onRemoveFund(found);
+        }}
+        onOpenChartFromWatchlist={(id) => {
+          const found = fundById.get(id);
+          if (found) setNavModalFund(found);
+        }}
+        onOpenAddWatchlist={() => onSetSearchOpen(true)}
+        onTogglePinWatchlist={onToggleWatchlistPinned}
+        onRestoreWatchlistDefaults={onRestoreDefaults}
+        onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
+        mobileAssumptionsLabel="SIP Inputs"
+      />
+
+      <TerminalSubNav
+        items={MF_TERMINAL_TABS}
+        activeId={terminalTab}
+        onSelect={handleTabChange}
+        layoutId="mf-terminal-subnav"
+        onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
+        assumptionsLabel="SIP Inputs"
+      />
+
+      <div className="axiom-container pt-5 md:pt-6">
+        {isLeftCollapsed ? (
+          <div className="mb-4 hidden items-center lg:flex">
+            <button
+              type="button"
+              onClick={handleToggleLeftCollapse}
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Show SIP Inputs</span>
+            </button>
+          </div>
+        ) : null}
+
+        <div
+          className={`grid grid-cols-1 gap-6 ${
+            isLeftCollapsed
+              ? ''
+              : 'lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,360px)_minmax(0,1fr)]'
+          }`}
+        >
+          {!isLeftCollapsed ? (
+            <aside className="hidden min-w-0 space-y-5 lg:block">
+              {watchlistPinned ? (
+                <section className="axiom-card rounded-3xl p-4 sm:p-5">
+                  <WatchlistListContent
+                    title="Mutual Funds Watchlist"
+                    items={watchlistItems}
+                    activeId={activeFund.id}
+                    canRemove={canRemoveWatchlist}
+                    pinned={watchlistPinned}
+                    hasRemovedSeeds={removedSeedIds.length > 0}
+                    onSelect={onSelectFund}
+                    onRemove={(id) => {
+                      const found = fundById.get(id);
+                      if (found) onRemoveFund(found);
+                    }}
+                    onOpenChart={(id) => {
+                      const found = fundById.get(id);
+                      if (found) setNavModalFund(found);
+                    }}
+                    onOpenAdd={() => onSetSearchOpen(true)}
+                    onTogglePin={onToggleWatchlistPinned}
+                    onRestoreDefaults={onRestoreDefaults}
+                    compactMaxHeightClass="max-h-[250px]"
+                  />
+                </section>
+              ) : null}
+
+              <div
+                style={{ top: 'calc(var(--axiom-header-h, 56px) + 1rem)' }}
+                className="sticky"
+              >
+                {sipInputsPanel(false)}
+              </div>
+            </aside>
+          ) : null}
+
+          <div className="min-w-0 space-y-6">
+            {terminalTab === 'overview' ? (
+              <>
+                {/* Wealth Compounding Trajectory Chart */}
+                <section className="axiom-card group rounded-3xl p-5 sm:p-6">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setWealthModalOpen(true)}
+                      title="Expand Wealth Compounding Trajectory"
+                      className="cursor-pointer text-left"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="micro-label">Step-Up Compounding Curve</span>
+                        <ArrowUpRight
+                          className="h-3.5 w-3.5 text-[var(--ink-muted)] opacity-55 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink-primary)] group-hover:opacity-100"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                        Invested Capital vs. Projected Corpus
+                      </h2>
+                    </button>
+                    {activePoint ? (
+                      <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
+                        <span className="text-[var(--ink-muted)]">
+                          {activePoint.label}:{' '}
+                          <strong className="text-[var(--ink-primary)]">
+                            {formatFundCurrency(activePoint.corpus, activeFund.currency, sym)}
+                          </strong>
+                        </span>
+                        <span style={{ color: 'var(--pos-ink)' }}>
+                          +{formatFundCurrency(activePoint.wealthGained, activeFund.currency, sym)}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div
+                    ref={mfChartRef}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setWealthModalOpen(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setWealthModalOpen(true);
+                      }
+                    }}
+                    title="Click to expand Compounding Curve"
+                    className="group/chart relative cursor-pointer overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 transition-colors hover:border-[var(--border-strong)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)]/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-muted)] opacity-0 backdrop-blur-sm transition-opacity group-hover/chart:opacity-100"
+                    >
+                      <span>Expand</span>
+                      <ArrowUpRight className="h-3 w-3" />
+                    </span>
+                    <svg
+                      viewBox={`0 0 ${chartGeom.w} ${chartGeom.h}`}
+                      style={{ height: `${chartGeom.h}px` }}
+                      className="block w-full select-none"
+                      onMouseLeave={() => setHoverYearIdx(null)}
+                    >
+                      <defs>
+                        <linearGradient id="mf-corpus-grad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--chart-fcff)" stopOpacity="0.28" />
+                          <stop offset="100%" stopColor="var(--chart-fcff)" stopOpacity="0.02" />
+                        </linearGradient>
+                      </defs>
+
+                      {[0.25, 0.5, 0.75].map((frac) => {
+                        const y = chartGeom.padT + chartGeom.plotH * frac;
+                        return (
+                          <line
+                            key={frac}
+                            x1={16}
+                            x2={chartGeom.w - 16}
+                            y1={y}
+                            y2={y}
+                            stroke="var(--grid-line)"
+                            strokeDasharray="3 4"
+                          />
+                        );
+                      })}
+
+                      {chartGeom.areaPath ? (
+                        <path d={chartGeom.areaPath} fill="url(#mf-corpus-grad)" />
+                      ) : null}
+
+                      {chartGeom.investedPath ? (
+                        <path
+                          d={chartGeom.investedPath}
+                          fill="none"
+                          stroke="var(--ink-muted)"
+                          strokeWidth={2}
+                          strokeDasharray="5 4"
+                        />
+                      ) : null}
+
+                      {chartGeom.corpusPath ? (
+                        <path
+                          d={chartGeom.corpusPath}
+                          fill="none"
+                          stroke="var(--chart-fcff)"
+                          strokeWidth={2.5}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      ) : null}
+
+                      {chartGeom.pts.map((pt, idx) => (
+                        <g key={pt.year}>
+                          <rect
+                            x={pt.x - 14}
+                            y={chartGeom.padT}
+                            width={28}
+                            height={chartGeom.plotH}
+                            fill="transparent"
+                            onMouseEnter={() => setHoverYearIdx(idx)}
+                          />
+                          <circle
+                            cx={pt.x}
+                            cy={pt.yCorpus}
+                            r={hoverYearIdx === idx ? 5 : 3}
+                            fill="var(--chart-fcff)"
+                            stroke="var(--bg-panel)"
+                            strokeWidth={1.5}
+                          />
+                          {chartGeom.pts.length <= 12 ||
+                          idx % 2 === 0 ||
+                          idx === chartGeom.pts.length - 1 ? (
+                            <text
+                              x={pt.x}
+                              y={chartGeom.h - 6}
+                              textAnchor="middle"
+                              className="fill-[var(--ink-muted)] font-mono text-[10px]"
+                            >
+                              {pt.label}
+                            </text>
+                          ) : null}
+                        </g>
+                      ))}
+                    </svg>
+
+                    <div className="mt-2 flex items-center justify-between px-1 font-mono text-[11px] text-[var(--ink-muted)]">
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block h-2 w-2 rounded-full bg-[var(--chart-fcff)]" />
+                        Projected Corpus
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[var(--ink-muted)]" />
+                        Total Invested
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 2-Column Corpus Breakdown + Fund Scorecard */}
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                  <section className="axiom-card flex flex-col justify-between rounded-3xl p-5 sm:p-6">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="micro-label">Projected Maturity</span>
+                          <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                            Corpus &amp; Historical Returns
+                          </h2>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setNavModalFund(activeFund)}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 font-mono text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+                        >
+                          <LineChart className="h-3.5 w-3.5" />
+                          <span>NAV History</span>
+                        </button>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3 font-mono tabular-nums">
+                        <div className="axiom-subcard rounded-2xl p-3">
+                          <ConceptLabel
+                            title="Total Invested Capital"
+                            definition="Total out-of-pocket cash contributed across your initial lump sum plus all stepped-up monthly SIP installments."
+                            badgeText="Your principal"
+                            className="text-[10px] text-[var(--ink-muted)]"
+                          >
+                            TOTAL INVESTED
+                          </ConceptLabel>
+                          <div className="mt-1 text-base font-bold text-[var(--ink-primary)]">
+                            {formatFundCurrency(projection.totalInvested, activeFund.currency, sym)}
+                          </div>
+                        </div>
+                        <div className="axiom-subcard rounded-2xl p-3">
+                          <ConceptLabel
+                            title="Estimated Wealth Gained"
+                            definition="Pure investment profit earned above your principal: Projected Final Corpus minus Total Invested Capital."
+                            badgeText="Compounding profit"
+                            badgeTone="positive"
+                            liveContext={`${projection.wealthMultiple.toFixed(2)}× total invested capital`}
+                            className="text-[10px] text-[var(--ink-muted)]"
+                          >
+                            WEALTH GAINED
+                          </ConceptLabel>
+                          <div
+                            className="mt-1 text-base font-bold"
+                            style={{ color: 'var(--pos-ink)' }}
+                          >
+                            +{formatFundCurrency(projection.wealthGained, activeFund.currency, sym)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-3 gap-2">
+                      {[
+                        { label: '1Y CAGR', val: activeFund.cagr1Y },
+                        { label: '3Y CAGR', val: activeFund.cagr3Y },
+                        { label: '5Y CAGR', val: activeFund.cagr5Y },
+                      ].map((item) => (
+                        <div
+                          key={item.label}
+                          className="axiom-subcard flex items-center justify-between rounded-2xl px-3 py-2.5"
+                        >
+                          <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                            {item.label}
+                          </span>
+                          <span
+                            className="font-mono text-xs font-bold tabular-nums"
+                            style={{
+                              color:
+                                item.val === null
+                                  ? 'var(--ink-muted)'
+                                  : item.val >= 0
+                                    ? 'var(--pos-ink)'
+                                    : 'var(--neg-ink)',
+                            }}
+                          >
+                            {item.val !== null ? `${item.val.toFixed(1)}%` : 'N/A'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="axiom-card rounded-3xl p-5 sm:p-6">
+                    <div className="mb-3 flex items-center justify-between">
+                      <div>
+                        <span className="micro-label">Zero-Jargon Audit</span>
+                        <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                          Fund Scorecard
+                        </h2>
+                      </div>
+                      <ConceptLabel
+                        title="Plan Type & Expense Ratio Drag"
+                        definition="Direct Plans & ETFs avoid distributor trail commissions (~0.8%–1.2%/yr), keeping significantly more compounding inside your portfolio compared to Regular Plans."
+                        badgeText={
+                          activeFund.plan === 'Regular'
+                            ? 'Higher expense ratio drag'
+                            : 'Lower cost share class'
+                        }
+                        badgeTone={activeFund.plan === 'Regular' ? 'negative' : 'positive'}
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-secondary)]"
+                      >
+                        {activeFund.plan === 'Regular' ? (
+                          <ShieldAlert className="h-3 w-3 text-[var(--neg-color)]" />
+                        ) : (
+                          <CheckCircle2 className="h-3 w-3 text-[var(--pos-color)]" />
+                        )}
+                        <span>{activeFund.plan}</span>
+                      </ConceptLabel>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div
+                        className="rounded-2xl border p-3"
+                        style={{
+                          borderColor: 'var(--pos-border)',
+                          backgroundColor: 'var(--pos-bg)',
+                        }}
+                      >
+                        <div
+                          className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold"
+                          style={{ color: 'var(--pos-ink)' }}
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                          <span>What&apos;s Good</span>
+                        </div>
+                        <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ink-primary)]">
+                          {projection.whatsGood.map((line, i) => (
+                            <li key={i}>• {line}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div
+                        className="rounded-2xl border p-3"
+                        style={{
+                          borderColor: 'var(--neg-border)',
+                          backgroundColor: 'var(--neg-bg)',
+                        }}
+                      >
+                        <div
+                          className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold"
+                          style={{ color: 'var(--neg-ink)' }}
+                        >
+                          <ThumbsDown className="h-3.5 w-3.5" />
+                          <span>What&apos;s Bad / Watch Out</span>
+                        </div>
+                        <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ink-primary)]">
+                          {projection.whatsBad.map((line, i) => (
+                            <li key={i}>• {line}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </>
+            ) : null}
+
+            {terminalTab === 'matrix' ? (
+              <section className="axiom-card rounded-3xl p-5 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="micro-label">5×5 Maturity Sensitivity</span>
+                    <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                      Return % (CAGR) vs. Horizon (Years)
+                    </h2>
+                  </div>
+                  <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                    Click any tile to snap horizon and expected CAGR
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-separate border-spacing-2 font-mono text-xs tabular-nums">
+                    <thead>
+                      <tr>
+                        <th className="px-2 py-1 text-left text-[11px] font-semibold text-[var(--ink-muted)]">
+                          CAGR \ YRS
+                        </th>
+                        {projection.horizonAxis.map((h) => (
+                          <th
+                            key={h}
+                            className="px-2 py-1 text-center text-xs font-semibold text-[var(--ink-secondary)]"
+                          >
+                            {h}Y
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {projection.matrix.map((row, rIdx) => (
+                        <tr key={projection.cagrAxis[rIdx]}>
+                          <td className="px-2 py-1 text-xs font-semibold text-[var(--ink-secondary)]">
+                            {projection.cagrAxis[rIdx].toFixed(1)}%
+                          </td>
+                          {row.map((cell) => (
+                            <td key={`${cell.cagrPct}-${cell.horizonYears}`}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateSip(activeFund.id, {
+                                    horizonYears: cell.horizonYears,
+                                    expectedCagrPct: cell.cagrPct,
+                                  })
+                                }
+                                className={`flex w-full min-h-[54px] flex-col items-center justify-center rounded-2xl px-2.5 py-2.5 transition-transform hover:scale-[1.02] ${
+                                  cell.isCurrent
+                                    ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)] shadow-sm'
+                                    : 'border border-[var(--pos-border)] bg-[var(--pos-bg)] text-[var(--pos-ink)]'
+                                }`}
+                              >
+                                <span className="text-xs font-bold">
+                                  {formatFundCurrency(cell.finalCorpus, activeFund.currency, sym)}
+                                </span>
+                                <span className="mt-0.5 text-[10px] opacity-80">
+                                  +{formatFundCurrency(cell.wealthGained, activeFund.currency, sym)}
+                                </span>
+                              </button>
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ) : null}
+
+            {terminalTab === 'news' ? (
+              <AssetHeadlinesCard
+                symbol={activeFund.symbol}
+                title={`${activeFund.amc || activeFund.name} Headlines`}
+                query={activeFund.amc || activeFund.name}
+                maxItems={10}
+                onOpenAllNews={onOpenAllNews}
+              />
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile SIP Inputs Bottom Sheet */}
+      <MobileBottomSheet
+        open={mobileInputsOpen}
+        onClose={() => setMobileInputsOpen(false)}
+        title="SIP & Lump-Sum Inputs"
+        subtitle={activeFund.amc}
+        headerSummary={mobileSheetSummary}
+      >
+        {sipInputsPanel(true)}
+      </MobileBottomSheet>
 
       {/* Mutual Fund Search Modal */}
       <AssetSearchModal
@@ -1062,10 +1254,14 @@ export function MutualFundWorkspace({
                 ) : null;
               })()}
 
-              <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+              <div
+                ref={mfModalChartRef}
+                className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+              >
                 <svg
-                  viewBox={`0 0 ${chartGeom.w} ${chartGeom.h}`}
-                  className="h-72 w-full select-none"
+                  viewBox={`0 0 ${modalChartGeom.w} ${modalChartGeom.h}`}
+                  style={{ height: `${modalChartGeom.h}px` }}
+                  className="block w-full select-none"
                   onMouseLeave={() => setWealthModalHoverIdx(null)}
                 >
                   <defs>
@@ -1075,12 +1271,12 @@ export function MutualFundWorkspace({
                     </linearGradient>
                   </defs>
                   {[0.25, 0.5, 0.75].map((frac) => {
-                    const y = chartGeom.padT + chartGeom.plotH * frac;
+                    const y = modalChartGeom.padT + modalChartGeom.plotH * frac;
                     return (
                       <line
                         key={`wm-grid-${frac}`}
-                        x1={12}
-                        x2={chartGeom.w - 12}
+                        x1={16}
+                        x2={modalChartGeom.w - 16}
                         y1={y}
                         y2={y}
                         stroke="var(--grid-line)"
@@ -1088,21 +1284,21 @@ export function MutualFundWorkspace({
                       />
                     );
                   })}
-                  {chartGeom.areaPath ? (
-                    <path d={chartGeom.areaPath} fill="url(#mf-corpus-grad-modal)" />
+                  {modalChartGeom.areaPath ? (
+                    <path d={modalChartGeom.areaPath} fill="url(#mf-corpus-grad-modal)" />
                   ) : null}
-                  {chartGeom.investedPath ? (
+                  {modalChartGeom.investedPath ? (
                     <path
-                      d={chartGeom.investedPath}
+                      d={modalChartGeom.investedPath}
                       fill="none"
                       stroke="var(--ink-muted)"
                       strokeWidth={2}
                       strokeDasharray="5 4"
                     />
                   ) : null}
-                  {chartGeom.corpusPath ? (
+                  {modalChartGeom.corpusPath ? (
                     <path
-                      d={chartGeom.corpusPath}
+                      d={modalChartGeom.corpusPath}
                       fill="none"
                       stroke="var(--chart-fcff)"
                       strokeWidth={2.5}
@@ -1110,13 +1306,13 @@ export function MutualFundWorkspace({
                       strokeLinejoin="round"
                     />
                   ) : null}
-                  {chartGeom.pts.map((pt, idx) => (
+                  {modalChartGeom.pts.map((pt, idx) => (
                     <g key={`wm-${pt.year}`}>
                       <rect
                         x={pt.x - 14}
-                        y={chartGeom.padT}
+                        y={modalChartGeom.padT}
                         width={28}
-                        height={chartGeom.plotH}
+                        height={modalChartGeom.plotH}
                         fill="transparent"
                         onMouseEnter={() => setWealthModalHoverIdx(idx)}
                       />
@@ -1128,12 +1324,12 @@ export function MutualFundWorkspace({
                         stroke="var(--bg-panel)"
                         strokeWidth={1.5}
                       />
-                      {chartGeom.pts.length <= 12 ||
+                      {modalChartGeom.pts.length <= 12 ||
                       idx % 2 === 0 ||
-                      idx === chartGeom.pts.length - 1 ? (
+                      idx === modalChartGeom.pts.length - 1 ? (
                         <text
                           x={pt.x}
-                          y={chartGeom.h - 6}
+                          y={modalChartGeom.h - 6}
                           textAnchor="middle"
                           className="fill-[var(--ink-muted)] font-mono text-[10px]"
                         >
@@ -1148,13 +1344,14 @@ export function MutualFundWorkspace({
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </>
+    </div>
   );
 }
 
 function NavHistorySvg({ fund }: { fund: MutualFundProfile }) {
   const [navRange, setNavRange] = useState<'1M' | '6M' | '1Y' | '3Y' | 'MAX'>('3Y');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { ref: navBoxRef, width: navBoxW } = useElementSize<HTMLDivElement>(620, 224);
 
   const pts = useMemo(() => {
     const all = fund.history;
@@ -1182,8 +1379,8 @@ function NavHistorySvg({ fund }: { fund: MutualFundProfile }) {
       </p>
     );
   }
-  const w = 600;
-  const h = 230;
+  const w = Math.max(280, navBoxW - 24);
+  const h = 224;
   const pad = 16;
   const navs = pts.map((p) => p.nav);
   const min = Math.min(...navs);
@@ -1253,10 +1450,14 @@ function NavHistorySvg({ fund }: { fund: MutualFundProfile }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+      <div
+        ref={navBoxRef}
+        className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+      >
         <svg
           viewBox={`0 0 ${w} ${h}`}
-          className="h-56 w-full"
+          style={{ height: `${h}px` }}
+          className="block w-full select-none"
           onMouseLeave={() => setHoverIdx(null)}
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();

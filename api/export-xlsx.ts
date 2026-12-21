@@ -546,6 +546,8 @@ export async function POST(request: Request): Promise<Response> {
   const capexPct = clamp(assumptions.capexPctRev, 0, 80, 4.5);
   const nwcPct = clamp(assumptions.nwcPctDeltaRev, -50, 50, 2.0);
   const tg = clamp(assumptions.terminalGrowth, -5, 15, 4.0);
+  const exitMultiple = clamp(assumptions.exitMultiple, 0.5, 80, isBank ? 2.5 : 14);
+  const terminalMethod = assumptions.terminalMethod === 'multiple' ? 'multiple' : 'gordon';
   const roe = clamp(assumptions.roe, -50, 200, 16);
   const retention = clamp(assumptions.retentionRatio, 0, 100, 75);
   const useCustomWacc = Boolean(assumptions.useCustomWacc);
@@ -639,6 +641,8 @@ export async function POST(request: Request): Promise<Response> {
     [26, 'Current Book Value (Banks)', finite(currentBookValue), '#,##0.0'],
     [27, 'Target ROE (Banks)', finite(roeDec), '0.0%'],
     [28, 'Retention Ratio (Banks)', finite(retentionDec), '0.0%'],
+    [29, isBank ? 'Exit P/B Multiple' : 'Exit EV/EBITDA Multiple', finite(exitMultiple), '0.0"x"'],
+    [30, 'Terminal Method (gordon/multiple)', terminalMethod, '@'],
   ];
 
   for (const [r, label, val, fmt] of assumpRows) {
@@ -834,9 +838,24 @@ export async function POST(request: Request): Promise<Response> {
 
     const lastFcff = fcffSchedule[fcffSchedule.length - 1] ?? 0;
     const isConvergent = discountRateDec > tgDec;
-    const tvVal = isConvergent
-      ? (lastFcff * (1 + tgDec)) / (discountRateDec - tgDec)
-      : 0;
+    const lastEbit =
+      overrides[`${horizon - 1}:ebit`] !== undefined
+        ? Number(overrides[`${horizon - 1}:ebit`])
+        : (overrides[`${horizon - 1}:revenue`] !== undefined
+            ? Number(overrides[`${horizon - 1}:revenue`])
+            : ltmRevenue * Math.pow(1 + revGrowthDec, horizon)) * ebitMarginDec;
+    const lastDa =
+      overrides[`${horizon - 1}:da`] !== undefined
+        ? Number(overrides[`${horizon - 1}:da`])
+        : (overrides[`${horizon - 1}:revenue`] !== undefined
+            ? Number(overrides[`${horizon - 1}:revenue`])
+            : ltmRevenue * Math.pow(1 + revGrowthDec, horizon)) * daDec;
+    const tvVal =
+      terminalMethod === 'multiple'
+        ? Math.max(0, lastEbit + lastDa) * exitMultiple
+        : isConvergent
+          ? (lastFcff * (1 + tgDec)) / (discountRateDec - tgDec)
+          : 0;
     const pvTvVal = tvVal * lastDf;
     const evVal = pvExplicitSum + pvTvVal;
     const eqVal = evVal + cash - debt - minority - preferred;
@@ -848,8 +867,8 @@ export async function POST(request: Request): Promise<Response> {
       [14, 'PV of Explicit FCFF', `SUM(B12:${lastCol}12)`, pvExplicitSum, '#,##0.0', false],
       [
         15,
-        'Terminal Value (Gordon Growth)',
-        `IF(Assumptions!$B$14<=Assumptions!$B$20,0,(${lastCol}10*(1+Assumptions!$B$20))/(Assumptions!$B$14-Assumptions!$B$20))`,
+        terminalMethod === 'multiple' ? 'Terminal Value (Exit Multiple)' : 'Terminal Value (Gordon Growth)',
+        `IF(Assumptions!$B$30="multiple",MAX(0,${lastCol}5+${lastCol}7)*Assumptions!$B$29,IF(Assumptions!$B$14<=Assumptions!$B$20,0,(${lastCol}10*(1+Assumptions!$B$20))/(Assumptions!$B$14-Assumptions!$B$20)))`,
         tvVal,
         '#,##0.0',
         false,
@@ -971,9 +990,12 @@ export async function POST(request: Request): Promise<Response> {
 
     const lastExcess = excessReturnSchedule[excessReturnSchedule.length - 1] ?? 0;
     const isConvergent = discountRateDec > tgDec;
-    const pvTerminalExcess = isConvergent
-      ? ((lastExcess * (1 + tgDec)) / (discountRateDec - tgDec)) * lastDf
-      : 0;
+    const pvTerminalExcess =
+      terminalMethod === 'multiple'
+        ? Math.max(0, exitMultiple * 0.25) * prevEndBv * lastDf
+        : isConvergent
+          ? ((lastExcess * (1 + tgDec)) / (discountRateDec - tgDec)) * lastDf
+          : 0;
     const eqVal = currentBookValue + pvExcessSum + pvTerminalExcess;
     const intrinsicPerShare = Math.max(0, eqVal / Math.max(dilutedShares, 0.0001));
     const upsideDec =
@@ -985,7 +1007,7 @@ export async function POST(request: Request): Promise<Response> {
       [
         16,
         'PV of Terminal Excess Return',
-        `IF(Assumptions!$B$14<=Assumptions!$B$20,0,((${lastCol}7*(1+Assumptions!$B$20))/(Assumptions!$B$14-Assumptions!$B$20))*${lastCol}8)`,
+        `IF(Assumptions!$B$30="multiple",MAX(0,Assumptions!$B$29*0.25)*${lastCol}10*${lastCol}8,IF(Assumptions!$B$14<=Assumptions!$B$20,0,((${lastCol}7*(1+Assumptions!$B$20))/(Assumptions!$B$14-Assumptions!$B$20))*${lastCol}8))`,
         pvTerminalExcess,
         '#,##0.0',
         false,
@@ -1112,6 +1134,999 @@ export async function POST(request: Request): Promise<Response> {
       cell.border = thinBorder;
     }
   }
+
+  // Helper for inline deterministic DCF evaluation inside export-xlsx fallback/reconciliation
+  const evalSimpleEquity = (p: {
+    revGrowthDec: number;
+    ebitMarginDec: number;
+    discountDec: number;
+    tgDec: number;
+    taxDec: number;
+    capexDec: number;
+    daDec: number;
+    nwcDec: number;
+    exitMult: number;
+    roeDec: number;
+    retDec: number;
+  }): { ev: number; eq: number; fv: number; rows: Array<{ rev: number; fcff: number; ebv: number; er: number }> } => {
+    const outRows: Array<{ rev: number; fcff: number; ebv: number; er: number }> = [];
+    if (!isBank) {
+      let prevR = ltmRevenue;
+      let pvSum = 0;
+      let lastF = 0;
+      let lastEbit = 0;
+      let lastDa = 0;
+      let lastDf = 1;
+      for (let y = 1; y <= horizon; y++) {
+        const idx = y - 1;
+        const r =
+          overrides[`${idx}:revenue`] !== undefined && Number.isFinite(Number(overrides[`${idx}:revenue`]))
+            ? Math.max(0, Number(overrides[`${idx}:revenue`]))
+            : prevR * (1 + p.revGrowthDec);
+        const eb =
+          overrides[`${idx}:ebit`] !== undefined && Number.isFinite(Number(overrides[`${idx}:ebit`]))
+            ? Number(overrides[`${idx}:ebit`])
+            : r * p.ebitMarginDec;
+        const nop = eb * (1 - p.taxDec);
+        const da =
+          overrides[`${idx}:da`] !== undefined && Number.isFinite(Number(overrides[`${idx}:da`]))
+            ? Number(overrides[`${idx}:da`])
+            : r * p.daDec;
+        const cap =
+          overrides[`${idx}:capex`] !== undefined && Number.isFinite(Number(overrides[`${idx}:capex`]))
+            ? Number(overrides[`${idx}:capex`])
+            : r * p.capexDec;
+        const nwc =
+          overrides[`${idx}:nwcChange`] !== undefined && Number.isFinite(Number(overrides[`${idx}:nwcChange`]))
+            ? Number(overrides[`${idx}:nwcChange`])
+            : (r - prevR) * p.nwcDec;
+        const fcff = nop + da - cap - nwc;
+        const df = 1 / Math.pow(1 + p.discountDec, y);
+        pvSum += fcff * df;
+        lastF = fcff;
+        lastEbit = eb;
+        lastDa = da;
+        lastDf = df;
+        prevR = r;
+        outRows.push({ rev: r, fcff, ebv: 0, er: 0 });
+      }
+      const tv =
+        terminalMethod === 'multiple'
+          ? Math.max(0, lastEbit + lastDa) * p.exitMult
+          : p.discountDec > p.tgDec
+            ? (lastF * (1 + p.tgDec)) / (p.discountDec - p.tgDec)
+            : 0;
+      const ev = pvSum + tv * lastDf;
+      const eq = ev + cash - debt - minority - preferred;
+      const fv = Math.max(0, eq / Math.max(dilutedShares, 0.0001));
+      return { ev, eq, fv, rows: outRows };
+    } else {
+      let prevB = currentBookValue;
+      let pvSum = 0;
+      let lastEr = 0;
+      let lastDf = 1;
+      for (let y = 1; y <= horizon; y++) {
+        const idx = y - 1;
+        const bb =
+          overrides[`${idx}:bookValue`] !== undefined && Number.isFinite(Number(overrides[`${idx}:bookValue`]))
+            ? Math.max(0, Number(overrides[`${idx}:bookValue`]))
+            : prevB;
+        const ni =
+          overrides[`${idx}:netIncome`] !== undefined && Number.isFinite(Number(overrides[`${idx}:netIncome`]))
+            ? Number(overrides[`${idx}:netIncome`])
+            : bb * p.roeDec;
+        const er = ni - bb * p.discountDec;
+        const df = 1 / Math.pow(1 + p.discountDec, y);
+        pvSum += er * df;
+        const eb = bb + ni * p.retDec;
+        lastEr = er;
+        lastDf = df;
+        prevB = eb;
+        outRows.push({ rev: 0, fcff: er, ebv: eb, er });
+      }
+      const tv =
+        terminalMethod === 'multiple'
+          ? Math.max(0, p.exitMult * 0.25) * prevB
+          : p.discountDec > p.tgDec
+            ? (lastEr * (1 + p.tgDec)) / (p.discountDec - p.tgDec)
+            : 0;
+      const eq = currentBookValue + pvSum + tv * lastDf;
+      const fv = Math.max(0, eq / Math.max(dilutedShares, 0.0001));
+      return { ev: eq, eq, fv, rows: outRows };
+    }
+  };
+
+  const baseSimple = evalSimpleEquity({
+    revGrowthDec,
+    ebitMarginDec,
+    discountDec: discountRateDec,
+    tgDec,
+    taxDec,
+    capexDec,
+    daDec,
+    nwcDec,
+    exitMult: exitMultiple,
+    roeDec,
+    retDec: retentionDec,
+  });
+
+  // =========================================================================
+  // SHEET 4: Reverse DCF
+  // =========================================================================
+  const wsR = wb.addWorksheet('Reverse DCF');
+  wsR.mergeCells(`A1:${lastCol}1`);
+  wsR.getCell('A1').value = `AXIOM // REVERSE DCF — MARKET-IMPLIED EXPECTATIONS — ${symbol}`;
+  wsR.getCell('A1').fill = headerFill;
+  wsR.getCell('A1').font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  wsR.getCell('A1').alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  wsR.getRow(1).height = 28;
+  wsR.getColumn('A').width = 36;
+
+  const revDcfBody = (body.reverseDcf || {}) as Record<string, unknown>;
+  const revTargetPrice =
+    typeof revDcfBody.targetPrice === 'number' && Number.isFinite(revDcfBody.targetPrice) && revDcfBody.targetPrice > 0
+      ? revDcfBody.targetPrice
+      : spotPrice;
+  const revStatusStr = String(revDcfBody.status || 'solved');
+  const solvedRatePctNum =
+    typeof revDcfBody.solvedRatePct === 'number' && Number.isFinite(revDcfBody.solvedRatePct)
+      ? revDcfBody.solvedRatePct
+      : null;
+
+  // Fallback solver if caller did not attach reverseDcf payload
+  let solvedDec = solvedRatePctNum !== null ? solvedRatePctNum / 100 : (isBank ? roeDec : revGrowthDec);
+  let solvedValid = solvedRatePctNum !== null;
+  if (solvedRatePctNum === null && revDcfBody.status === undefined) {
+    const minB = isBank ? 0.01 : -0.35;
+    const maxB = isBank ? 0.45 : 0.60;
+    let lo = minB;
+    let hi = maxB;
+    const evalR = (r: number) =>
+      evalSimpleEquity({
+        revGrowthDec: isBank ? revGrowthDec : r,
+        ebitMarginDec,
+        discountDec: discountRateDec,
+        tgDec,
+        taxDec,
+        capexDec,
+        daDec,
+        nwcDec,
+        exitMult: exitMultiple,
+        roeDec: isBank ? r : roeDec,
+        retDec: retentionDec,
+      }).fv - revTargetPrice;
+    const fLo = evalR(lo);
+    const fHi = evalR(hi);
+    if (fLo * fHi <= 0) {
+      let curLo = fLo;
+      for (let it = 0; it < 50; it++) {
+        const mid = 0.5 * (lo + hi);
+        const fMid = evalR(mid);
+        if (Math.abs(fMid) < 1e-4) {
+          lo = mid;
+          hi = mid;
+          break;
+        }
+        if (curLo * fMid <= 0) hi = mid;
+        else {
+          lo = mid;
+          curLo = fMid;
+        }
+      }
+      solvedDec = 0.5 * (lo + hi);
+      solvedValid = true;
+    }
+  }
+
+  const histCagrVal =
+    typeof revDcfBody.historicalCagrPct === 'number' && Number.isFinite(revDcfBody.historicalCagrPct)
+      ? revDcfBody.historicalCagrPct / 100
+      : null;
+
+  const revSolvedEval = evalSimpleEquity({
+    revGrowthDec: isBank ? revGrowthDec : solvedDec,
+    ebitMarginDec,
+    discountDec: discountRateDec,
+    tgDec,
+    taxDec,
+    capexDec,
+    daDec,
+    nwcDec,
+    exitMult: exitMultiple,
+    roeDec: isBank ? solvedDec : roeDec,
+    retDec: retentionDec,
+  });
+
+  const revTermCol = colLetter(horizon + 1);
+  const revReconRow = isBank ? 28 : 31;
+  const revSummaryRows: Array<[number, string, string | number | { formula: string; result: number | string }, string, boolean]> = [
+    [3, 'Target Share Price (Editable)', finite(revTargetPrice), '0.00', false],
+    [4, 'Current Spot Price', { formula: 'Assumptions!$B$5', result: finite(spotPrice) }, '0.00', false],
+    [5, 'Solver Status', solvedValid ? 'Solved (Unique Root)' : revStatusStr, '@', false],
+    [6, isBank ? 'Solved Market-Implied ROE' : 'Solved Market-Implied Revenue Growth', solvedValid ? finite(solvedDec) : 'N/A', solvedValid ? '0.00%' : '@', true],
+    [7, isBank ? 'Historical Average ROE' : 'Historical Revenue CAGR', histCagrVal !== null ? finite(histCagrVal) : 'N/A', histCagrVal !== null ? '0.00%' : '@', false],
+    [8, isBank ? 'Base Case Target ROE' : 'Base Case Revenue Growth', { formula: isBank ? 'Assumptions!$B$27' : 'Assumptions!$B$15', result: finite(isBank ? roeDec : revGrowthDec) }, '0.00%', false],
+    [9, 'Implied vs Base Spread (pp)', { formula: 'IF(ISNUMBER(B6),B6-B8,"N/A")', result: solvedValid ? finite(solvedDec - (isBank ? roeDec : revGrowthDec)) : 'N/A' }, '0.00%', false],
+    [10, 'Implied vs Historical Spread (pp)', { formula: 'IF(AND(ISNUMBER(B6),ISNUMBER(B7)),B6-B7,"N/A")', result: solvedValid && histCagrVal !== null ? finite(solvedDec - histCagrVal) : 'N/A' }, '0.00%', false],
+    [11, isBank ? `Implied Year-${horizon} Book Value` : `Implied Year-${horizon} Revenue`, { formula: `IF(ISNUMBER(B6),${revTermCol}${isBank ? 23 : 17},"N/A")`, result: solvedValid ? finite(isBank ? revSolvedEval.rows[horizon - 1]?.ebv ?? 0 : revSolvedEval.rows[horizon - 1]?.rev ?? 0) : 'N/A' }, '#,##0.0', false],
+    [12, 'Reconstructed Share Price (Formula)', { formula: `IF(ISNUMBER(B6),B${revReconRow},"N/A")`, result: solvedValid ? finite(revSolvedEval.fv) : 'N/A' }, '0.00', true],
+    [13, 'Pricing Residual (Reconstructed - Target)', { formula: 'IF(ISNUMBER(B12),B12-B3,"N/A")', result: solvedValid ? finite(revSolvedEval.fv - revTargetPrice) : 'N/A' }, '0.0000', false],
+  ];
+
+  for (const [r, lbl, val, fmt, bold] of revSummaryRows) {
+    const ca = wsR.getCell(`A${r}`);
+    ca.value = lbl;
+    ca.fill = bold ? hiFill : subFill;
+    ca.font = { name: 'Calibri', size: 10, bold };
+    ca.border = thinBorder;
+
+    const cb = wsR.getCell(`B${r}`);
+    cb.value = val as ExcelJS.CellValue;
+    cb.numFmt = fmt;
+    cb.fill = bold ? hiFill : r === 3 || r === 6 ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } } : subFill;
+    cb.font = { name: 'Calibri', size: 10, bold };
+    cb.border = thinBorder;
+    cb.alignment = { horizontal: 'right' };
+  }
+
+  wsR.getCell('A15').value = isBank ? 'PRICE RECONCILIATION (RESIDUAL INCOME AT SOLVED ROE)' : 'PRICE RECONCILIATION (FCFF AT SOLVED GROWTH)';
+  wsR.getCell('A15').font = { name: 'Calibri', size: 10, bold: true };
+  wsR.getCell('A16').value = 'LINE ITEM';
+  wsR.getCell('A16').fill = hiFill;
+  wsR.getCell('A16').font = { name: 'Calibri', size: 10, bold: true };
+  wsR.getCell('A16').border = thinBorder;
+
+  for (let y = 1; y <= horizon; y++) {
+    const col = colLetter(y + 1);
+    wsR.getColumn(col).width = 15;
+    const ch = wsR.getCell(`${col}16`);
+    ch.value = `Year ${y}`;
+    ch.fill = hiFill;
+    ch.font = { name: 'Calibri', size: 10, bold: true };
+    ch.border = thinBorder;
+    ch.alignment = { horizontal: 'right' };
+  }
+
+  if (!isBank) {
+    const rLabels: Array<[number, string, boolean]> = [
+      [17, 'Implied Revenue', false],
+      [18, 'EBIT', false],
+      [19, 'NOPAT', false],
+      [20, '(+) D&A', false],
+      [21, '(-) CapEx', false],
+      [22, '(-) dNWC', false],
+      [23, 'Unlevered FCFF', true],
+      [24, 'Discount Factor', false],
+      [25, 'PV of FCFF', true],
+    ];
+    for (const [r, lbl, bld] of rLabels) {
+      const c = wsR.getCell(`A${r}`);
+      c.value = lbl;
+      c.font = { name: 'Calibri', size: 10, bold: bld };
+      c.border = thinBorder;
+    }
+
+    let prevR = ltmRevenue;
+    let pvExpSum = 0;
+    let lastDfR = 1;
+    let lastFcffR = 0;
+    let lastEbitR = 0;
+    let lastDaR = 0;
+
+    for (let y = 1; y <= horizon; y++) {
+      const col = colLetter(y + 1);
+      const prevCol = colLetter(y);
+      const idx = y - 1;
+      const revOvr = overrides[`${idx}:revenue`];
+      const rVal = revOvr !== undefined && Number.isFinite(Number(revOvr)) ? Math.max(0, Number(revOvr)) : prevR * (1 + solvedDec);
+      const ebOvr = overrides[`${idx}:ebit`];
+      const ebVal = ebOvr !== undefined && Number.isFinite(Number(ebOvr)) ? Number(ebOvr) : rVal * ebitMarginDec;
+      const nopVal = ebVal * (1 - taxDec);
+      const daOvr = overrides[`${idx}:da`];
+      const dVal = daOvr !== undefined && Number.isFinite(Number(daOvr)) ? Number(daOvr) : rVal * daDec;
+      const capOvr = overrides[`${idx}:capex`];
+      const cVal = capOvr !== undefined && Number.isFinite(Number(capOvr)) ? Number(capOvr) : rVal * capexDec;
+      const nwcOvr = overrides[`${idx}:nwcChange`];
+      const nVal = nwcOvr !== undefined && Number.isFinite(Number(nwcOvr)) ? Number(nwcOvr) : (rVal - prevR) * nwcDec;
+      const fVal = nopVal + dVal - cVal - nVal;
+      const dfVal = 1 / Math.pow(1 + discountRateDec, y);
+      const pvVal = fVal * dfVal;
+      pvExpSum += pvVal;
+      lastDfR = dfVal;
+      lastFcffR = fVal;
+      lastEbitR = ebVal;
+      lastDaR = dVal;
+      prevR = rVal;
+
+      wsR.getCell(`${col}17`).value = revOvr !== undefined ? finite(rVal) : { formula: y === 1 ? 'Assumptions!$B$21*(1+$B$6)' : `${prevCol}17*(1+$B$6)`, result: finite(rVal) };
+      wsR.getCell(`${col}18`).value = ebOvr !== undefined ? finite(ebVal) : { formula: `${col}17*Assumptions!$B$16`, result: finite(ebVal) };
+      wsR.getCell(`${col}19`).value = { formula: `${col}18*(1-Assumptions!$B$13)`, result: finite(nopVal) };
+      wsR.getCell(`${col}20`).value = daOvr !== undefined ? finite(dVal) : { formula: `${col}17*Assumptions!$B$17`, result: finite(dVal) };
+      wsR.getCell(`${col}21`).value = capOvr !== undefined ? finite(cVal) : { formula: `${col}17*Assumptions!$B$18`, result: finite(cVal) };
+      wsR.getCell(`${col}22`).value = nwcOvr !== undefined ? finite(nVal) : { formula: y === 1 ? `(${col}17-Assumptions!$B$21)*Assumptions!$B$19` : `(${col}17-${prevCol}17)*Assumptions!$B$19`, result: finite(nVal) };
+      wsR.getCell(`${col}23`).value = { formula: `${col}19+${col}20-${col}21-${col}22`, result: finite(fVal) };
+      wsR.getCell(`${col}24`).value = { formula: `1/((1+Assumptions!$B$14)^${y})`, result: finite(dfVal) };
+      wsR.getCell(`${col}25`).value = { formula: `${col}23*${col}24`, result: finite(pvVal) };
+      for (let rr = 17; rr <= 25; rr++) {
+        const cell = wsR.getCell(`${col}${rr}`);
+        cell.numFmt = rr === 24 ? '0.000' : '#,##0.0';
+        cell.font = { name: 'Calibri', size: 10, bold: rr === 23 || rr === 25 };
+        cell.border = thinBorder;
+      }
+    }
+
+    const tvR = terminalMethod === 'multiple'
+      ? Math.max(0, lastEbitR + lastDaR) * exitMultiple
+      : discountRateDec > tgDec ? (lastFcffR * (1 + tgDec)) / (discountRateDec - tgDec) : 0;
+    const pvTvR = tvR * lastDfR;
+    const evR = pvExpSum + pvTvR;
+    const eqR = evR + cash - debt - minority - preferred;
+    const fvR = Math.max(0, eqR / Math.max(dilutedShares, 0.0001));
+
+    const rBridge: Array<[number, string, string, number, string, boolean]> = [
+      [27, 'PV of Explicit FCFF', `SUM(B25:${revTermCol}25)`, pvExpSum, '#,##0.0', false],
+      [28, 'PV of Terminal Value', `IF(Assumptions!$B$30="multiple",MAX(0,${revTermCol}18+${revTermCol}20)*Assumptions!$B$29*${revTermCol}24,IF(Assumptions!$B$14<=Assumptions!$B$20,0,((${revTermCol}23*(1+Assumptions!$B$20))/(Assumptions!$B$14-Assumptions!$B$20))*${revTermCol}24))`, pvTvR, '#,##0.0', false],
+      [29, 'Reconstructed Enterprise Value', 'B27+B28', evR, '#,##0.0', true],
+      [30, 'Reconstructed Equity Value', 'B29+Assumptions!$B$22-Assumptions!$B$23-Assumptions!$B$24-Assumptions!$B$25', eqR, '#,##0.0', true],
+      [31, 'Reconstructed Share Price', 'MAX(0,B30/Assumptions!$B$6)', fvR, '0.00', true],
+    ];
+    for (const [rr, lbl, formula, resVal, fmt, bld] of rBridge) {
+      const ca = wsR.getCell(`A${rr}`);
+      ca.value = lbl;
+      ca.fill = bld ? hiFill : subFill;
+      ca.font = { name: 'Calibri', size: 10, bold: bld };
+      ca.border = thinBorder;
+      const cb = wsR.getCell(`B${rr}`);
+      cb.value = { formula, result: finite(resVal) };
+      cb.numFmt = fmt;
+      cb.fill = bld ? hiFill : subFill;
+      cb.font = { name: 'Calibri', size: 10, bold: bld };
+      cb.border = thinBorder;
+    }
+  } else {
+    const rLabels: Array<[number, string, boolean]> = [
+      [17, 'Beginning Book Value', false],
+      [18, 'Net Income (at Implied ROE)', false],
+      [19, 'Equity Charge (Ke)', false],
+      [20, 'Excess Return', true],
+      [21, 'Discount Factor', false],
+      [22, 'PV of Excess Return', true],
+      [23, 'Ending Book Value', false],
+    ];
+    for (const [r, lbl, bld] of rLabels) {
+      const c = wsR.getCell(`A${r}`);
+      c.value = lbl;
+      c.font = { name: 'Calibri', size: 10, bold: bld };
+      c.border = thinBorder;
+    }
+    let prevB = currentBookValue;
+    let pvExSum = 0;
+    let lastDfR = 1;
+    let lastErR = 0;
+    for (let y = 1; y <= horizon; y++) {
+      const col = colLetter(y + 1);
+      const prevCol = colLetter(y);
+      const idx = y - 1;
+      const bvOvr = overrides[`${idx}:bookValue`];
+      const bbVal = bvOvr !== undefined && Number.isFinite(Number(bvOvr)) ? Math.max(0, Number(bvOvr)) : prevB;
+      const niOvr = overrides[`${idx}:netIncome`];
+      const niVal = niOvr !== undefined && Number.isFinite(Number(niOvr)) ? Number(niOvr) : bbVal * solvedDec;
+      const eqC = bbVal * discountRateDec;
+      const erVal = niVal - eqC;
+      const dfVal = 1 / Math.pow(1 + discountRateDec, y);
+      const pvVal = erVal * dfVal;
+      const ebVal = bbVal + niVal * retentionDec;
+      pvExSum += pvVal;
+      lastDfR = dfVal;
+      lastErR = erVal;
+      prevB = ebVal;
+
+      wsR.getCell(`${col}17`).value = bvOvr !== undefined ? finite(bbVal) : { formula: y === 1 ? 'Assumptions!$B$26' : `${prevCol}23`, result: finite(bbVal) };
+      wsR.getCell(`${col}18`).value = niOvr !== undefined ? finite(niVal) : { formula: `${col}17*$B$6`, result: finite(niVal) };
+      wsR.getCell(`${col}19`).value = { formula: `${col}17*Assumptions!$B$14`, result: finite(eqC) };
+      wsR.getCell(`${col}20`).value = { formula: `${col}18-${col}19`, result: finite(erVal) };
+      wsR.getCell(`${col}21`).value = { formula: `1/((1+Assumptions!$B$14)^${y})`, result: finite(dfVal) };
+      wsR.getCell(`${col}22`).value = { formula: `${col}20*${col}21`, result: finite(pvVal) };
+      wsR.getCell(`${col}23`).value = { formula: `${col}17+${col}18*Assumptions!$B$28`, result: finite(ebVal) };
+      for (let rr = 17; rr <= 23; rr++) {
+        const cell = wsR.getCell(`${col}${rr}`);
+        cell.numFmt = rr === 21 ? '0.000' : '#,##0.0';
+        cell.font = { name: 'Calibri', size: 10, bold: rr === 20 || rr === 22 };
+        cell.border = thinBorder;
+      }
+    }
+    const pvTvR = terminalMethod === 'multiple'
+      ? Math.max(0, exitMultiple * 0.25) * prevB * lastDfR
+      : discountRateDec > tgDec ? ((lastErR * (1 + tgDec)) / (discountRateDec - tgDec)) * lastDfR : 0;
+    const eqR = currentBookValue + pvExSum + pvTvR;
+    const fvR = Math.max(0, eqR / Math.max(dilutedShares, 0.0001));
+    const rBridge: Array<[number, string, string, number, string, boolean]> = [
+      [25, 'Current Book Value', 'Assumptions!$B$26', currentBookValue, '#,##0.0', false],
+      [26, 'PV of Explicit Excess Returns', `SUM(B22:${revTermCol}22)`, pvExSum, '#,##0.0', false],
+      [27, 'PV of Terminal Excess Return', `IF(Assumptions!$B$30="multiple",MAX(0,Assumptions!$B$29*0.25)*${revTermCol}23*${revTermCol}21,IF(Assumptions!$B$14<=Assumptions!$B$20,0,((${revTermCol}20*(1+Assumptions!$B$20))/(Assumptions!$B$14-Assumptions!$B$20))*${revTermCol}21))`, pvTvR, '#,##0.0', false],
+      [28, 'Reconstructed Share Price', 'MAX(0,(B25+B26+B27)/Assumptions!$B$6)', fvR, '0.00', true],
+    ];
+    for (const [rr, lbl, formula, resVal, fmt, bld] of rBridge) {
+      const ca = wsR.getCell(`A${rr}`);
+      ca.value = lbl;
+      ca.fill = bld ? hiFill : subFill;
+      ca.font = { name: 'Calibri', size: 10, bold: bld };
+      ca.border = thinBorder;
+      const cb = wsR.getCell(`B${rr}`);
+      cb.value = { formula, result: finite(resVal) };
+      cb.numFmt = fmt;
+      cb.fill = bld ? hiFill : subFill;
+      cb.font = { name: 'Calibri', size: 10, bold: bld };
+      cb.border = thinBorder;
+    }
+  }
+
+  // =========================================================================
+  // SHEET 5: Scenarios
+  // =========================================================================
+  const wsSc = wb.addWorksheet('Scenarios');
+  wsSc.mergeCells(`A1:${lastCol}1`);
+  wsSc.getCell('A1').value = `AXIOM // SCENARIO ANALYSIS — BEAR / BASE / BULL — ${symbol}`;
+  wsSc.getCell('A1').fill = headerFill;
+  wsSc.getCell('A1').font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  wsSc.getCell('A1').alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  wsSc.getRow(1).height = 28;
+  wsSc.getColumn('A').width = 34;
+  wsSc.getColumn('B').width = 18;
+  wsSc.getColumn('C').width = 18;
+  wsSc.getColumn('D').width = 18;
+
+  const scenBody = (body.scenarios || {}) as Record<string, unknown>;
+  const orderedBody = Array.isArray(scenBody.ordered)
+    ? (scenBody.ordered as Array<Record<string, unknown>>)
+    : null;
+
+  const buildFallbackScen = (id: 'bear' | 'base' | 'bull') => {
+    const mult = id === 'bear' ? -1 : id === 'bull' ? 1 : 0;
+    const wShift = id === 'bear' ? 0.01 : id === 'bull' ? -0.0075 : 0;
+    const wVal = clamp(discountRateDec + wShift, 0.02, 0.30);
+    const tgVal = clamp(tgDec + mult * 0.005, 0, Math.max(0, wVal - 0.005));
+    return {
+      id,
+      label: id === 'bear' ? 'Bear Case' : id === 'bull' ? 'Bull Case' : 'Base Case',
+      probability: id === 'base' ? 0.5 : 0.25,
+      revGrowthDec: isBank ? revGrowthDec : clamp(revGrowthDec + mult * 0.03, -0.20, 0.45),
+      ebitMarginDec: isBank ? ebitMarginDec : clamp(ebitMarginDec + mult * 0.02, 0.01, 0.75),
+      discountDec: wVal,
+      tgDec: tgVal,
+      taxDec: clamp(taxDec - mult * 0.01, 0, 0.55),
+      capexDec: isBank ? capexDec : clamp(capexDec - mult * 0.005, 0, 0.45),
+      exitMult: clamp(Math.round(exitMultiple * (1 + mult * 0.15) * 2) / 2, isBank ? 0.5 : 2.0, isBank ? 12.0 : 60.0),
+      roeDec: isBank ? clamp(roeDec + mult * 0.025, 0.02, 0.45) : roeDec,
+      retDec: isBank ? clamp(retentionDec + mult * 0.05, 0.05, 0.95) : retentionDec,
+    };
+  };
+
+  const scenDefs = (['bear', 'base', 'bull'] as const).map((id) => {
+    const found = orderedBody?.find((o) => o.id === id);
+    const a = (found?.assumptions || {}) as Record<string, unknown>;
+    const fb = buildFallbackScen(id);
+    return {
+      id,
+      label: fb.label,
+      probability: found && typeof found.probability === 'number' ? found.probability / 100 : fb.probability,
+      revGrowthDec: typeof a.revenueGrowth === 'number' ? a.revenueGrowth / 100 : fb.revGrowthDec,
+      ebitMarginDec: typeof a.ebitMargin === 'number' ? a.ebitMargin / 100 : fb.ebitMarginDec,
+      discountDec: typeof a.wacc === 'number' ? a.wacc / 100 : fb.discountDec,
+      tgDec: typeof a.terminalGrowth === 'number' ? a.terminalGrowth / 100 : fb.tgDec,
+      taxDec: typeof a.taxRate === 'number' ? a.taxRate / 100 : fb.taxDec,
+      capexDec: typeof a.capexPctRev === 'number' ? a.capexPctRev / 100 : fb.capexDec,
+      exitMult: typeof a.exitMultiple === 'number' ? a.exitMultiple : fb.exitMult,
+      roeDec: typeof a.roe === 'number' ? a.roe / 100 : fb.roeDec,
+      retDec: typeof a.retentionRatio === 'number' ? a.retentionRatio / 100 : fb.retDec,
+    };
+  });
+
+  wsSc.getCell('A3').value = 'Metric';
+  wsSc.getCell('A3').fill = hiFill;
+  wsSc.getCell('A3').font = { name: 'Calibri', size: 10, bold: true };
+  wsSc.getCell('A3').border = thinBorder;
+  scenDefs.forEach((sc, idx) => {
+    const col = colLetter(2 + idx);
+    const c = wsSc.getCell(`${col}3`);
+    c.value = sc.label;
+    c.fill = hiFill;
+    c.font = { name: 'Calibri', size: 10, bold: true };
+    c.border = thinBorder;
+    c.alignment = { horizontal: 'right' };
+  });
+
+  const scenInputLabels: Array<[number, string, string, (s: typeof scenDefs[0]) => number]> = isBank
+    ? [
+        [4, 'Return on Equity (ROE)', '0.0%', (s) => s.roeDec],
+        [5, 'Retention Ratio', '0.0%', (s) => s.retDec],
+        [6, 'Cost of Equity (Ke)', '0.00%', (s) => s.discountDec],
+        [7, 'Terminal Growth (g)', '0.00%', (s) => s.tgDec],
+        [8, 'Tax Rate', '0.0%', (s) => s.taxDec],
+        [9, 'D&A / CapEx (N/A for Banks)', '0.0%', () => 0],
+        [10, 'Exit P/B Multiple', '0.0"x"', (s) => s.exitMult],
+        [11, 'Probability (%)', '0.0%', (s) => s.probability],
+      ]
+    : [
+        [4, 'Revenue Growth', '0.0%', (s) => s.revGrowthDec],
+        [5, 'Operating Margin (EBIT)', '0.0%', (s) => s.ebitMarginDec],
+        [6, 'Discount Rate (WACC)', '0.00%', (s) => s.discountDec],
+        [7, 'Terminal Growth (g)', '0.00%', (s) => s.tgDec],
+        [8, 'Tax Rate', '0.0%', (s) => s.taxDec],
+        [9, 'CapEx % of Revenue', '0.0%', (s) => s.capexDec],
+        [10, 'Exit EV/EBITDA Multiple', '0.0"x"', (s) => s.exitMult],
+        [11, 'Probability (%)', '0.0%', (s) => s.probability],
+      ];
+
+  for (const [rr, lbl, fmt, getter] of scenInputLabels) {
+    const ca = wsSc.getCell(`A${rr}`);
+    ca.value = lbl;
+    ca.fill = subFill;
+    ca.font = { name: 'Calibri', size: 10, bold: rr === 11 };
+    ca.border = thinBorder;
+    scenDefs.forEach((sc, idx) => {
+      const col = colLetter(2 + idx);
+      const cb = wsSc.getCell(`${col}${rr}`);
+      cb.value = finite(getter(sc));
+      cb.numFmt = fmt;
+      cb.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+      cb.font = { name: 'Calibri', size: 10, bold: rr === 11 };
+      cb.border = thinBorder;
+      cb.alignment = { horizontal: 'right' };
+    });
+  }
+
+  // Scenario Cash Flow Calculation Block (rows 25..31) so Scenario EV/Eq/FV are 100% live formulas
+  wsSc.getCell('A24').value = 'SCENARIO VALUATION SCHEDULE (LIVE FORMULAS)';
+  wsSc.getCell('A24').font = { name: 'Calibri', size: 10, bold: true };
+  for (let y = 1; y <= horizon; y++) {
+    const col = colLetter(y + 1);
+    const ch = wsSc.getCell(`${col}24`);
+    ch.value = `Year ${y}`;
+    ch.fill = hiFill;
+    ch.font = { name: 'Calibri', size: 10, bold: true };
+    ch.border = thinBorder;
+    ch.alignment = { horizontal: 'right' };
+  }
+
+  const scenComputed = scenDefs.map((sc, scIdx) => {
+    const scCol = colLetter(2 + scIdx);
+    const pvRow = 25 + scIdx;
+    const labelCell = wsSc.getCell(`A${pvRow}`);
+    labelCell.value = `${sc.label} — PV of ${isBank ? 'Excess Return' : 'FCFF'}`;
+    labelCell.fill = subFill;
+    labelCell.font = { name: 'Calibri', size: 10 };
+    labelCell.border = thinBorder;
+
+    const evalRes = evalSimpleEquity({
+      revGrowthDec: sc.revGrowthDec,
+      ebitMarginDec: sc.ebitMarginDec,
+      discountDec: sc.discountDec,
+      tgDec: sc.tgDec,
+      taxDec: sc.taxDec,
+      capexDec: sc.capexDec,
+      daDec,
+      nwcDec,
+      exitMult: sc.exitMult,
+      roeDec: sc.roeDec,
+      retDec: sc.retDec,
+    });
+
+    for (let y = 1; y <= horizon; y++) {
+      const col = colLetter(y + 1);
+      const c = wsSc.getCell(`${col}${pvRow}`);
+      const rowData = evalRes.rows[y - 1];
+      const df = 1 / Math.pow(1 + sc.discountDec, y);
+      const pvVal = (rowData?.fcff ?? 0) * df;
+
+      let formula: string;
+      if (!isBank) {
+        const revExpr = `Assumptions!$B$21*POWER(1+${scCol}$4,${y})`;
+        const prevRevExpr = y === 1 ? 'Assumptions!$B$21' : `Assumptions!$B$21*POWER(1+${scCol}$4,${y - 1})`;
+        const fcffExpr = `(${revExpr}*${scCol}$5*(1-${scCol}$8)+${revExpr}*Assumptions!$B$17-${revExpr}*${scCol}$9-(${revExpr}-${prevRevExpr})*Assumptions!$B$19)`;
+        formula = `${fcffExpr}/POWER(1+${scCol}$6,${y})`;
+      } else {
+        const growthRateExpr = `(${scCol}$4*${scCol}$5)`;
+        const begBookExpr = `Assumptions!$B$26*POWER(1+${growthRateExpr},${y - 1})`;
+        const exRetExpr = `${begBookExpr}*(${scCol}$4-${scCol}$6)`;
+        formula = `${exRetExpr}/POWER(1+${scCol}$6,${y})`;
+      }
+
+      c.value = { formula, result: finite(pvVal) };
+      c.numFmt = '#,##0.0';
+      c.font = { name: 'Calibri', size: 10 };
+      c.border = thinBorder;
+    }
+
+    // Terminal PV formula cell in row 29 + scIdx
+    const tvRow = 29 + scIdx;
+    wsSc.getCell(`A${tvRow}`).value = `${sc.label} — PV of Terminal Value`;
+    wsSc.getCell(`A${tvRow}`).fill = subFill;
+    wsSc.getCell(`A${tvRow}`).font = { name: 'Calibri', size: 10 };
+    wsSc.getCell(`A${tvRow}`).border = thinBorder;
+
+    const termRevExpr = `Assumptions!$B$21*POWER(1+${scCol}$4,${horizon})`;
+    const termPrevRevExpr = `Assumptions!$B$21*POWER(1+${scCol}$4,${horizon - 1})`;
+    const termFcffExpr = `(${termRevExpr}*${scCol}$5*(1-${scCol}$8)+${termRevExpr}*Assumptions!$B$17-${termRevExpr}*${scCol}$9-(${termRevExpr}-${termPrevRevExpr})*Assumptions!$B$19)`;
+    const termGrowthExpr = `(${scCol}$4*${scCol}$5)`;
+    const termBegBookExpr = `Assumptions!$B$26*POWER(1+${termGrowthExpr},${horizon - 1})`;
+    const termEndBookExpr = `Assumptions!$B$26*POWER(1+${termGrowthExpr},${horizon})`;
+    const termExRetExpr = `${termBegBookExpr}*(${scCol}$4-${scCol}$6)`;
+
+    const pvTvFormula = !isBank
+      ? `IF(Assumptions!$B$30="multiple",(MAX(0,${termRevExpr}*(${scCol}$5+Assumptions!$B$17))*${scCol}$10)/POWER(1+${scCol}$6,${horizon}),IF(${scCol}$6<=${scCol}$7,0,(${termFcffExpr}*(1+${scCol}$7)/(${scCol}$6-${scCol}$7))/POWER(1+${scCol}$6,${horizon})))`
+      : `IF(Assumptions!$B$30="multiple",(MAX(0,${scCol}$10*0.25)*${termEndBookExpr})/POWER(1+${scCol}$6,${horizon}),IF(${scCol}$6<=${scCol}$7,0,(${termExRetExpr}*(1+${scCol}$7)/(${scCol}$6-${scCol}$7))/POWER(1+${scCol}$6,${horizon})))`;
+
+    const pvTvNum = evalRes.ev - evalRes.rows.reduce((s, r, idx) => s + r.fcff / Math.pow(1 + sc.discountDec, idx + 1), 0) - (isBank ? currentBookValue : 0);
+    wsSc.getCell(`B${tvRow}`).value = { formula: pvTvFormula, result: finite(pvTvNum) };
+    wsSc.getCell(`B${tvRow}`).numFmt = '#,##0.0';
+    wsSc.getCell(`B${tvRow}`).border = thinBorder;
+
+    return { sc, scCol, pvRow, tvRow, evalRes };
+  });
+
+  const scenOutRows: Array<[number, string, string, (x: typeof scenComputed[0]) => { formula: string; result: number }]> = [
+    [
+      13,
+      isBank ? 'Book Anchor + PV' : 'Enterprise Value',
+      '#,##0.0',
+      ({ pvRow, tvRow }) => ({
+        formula: isBank
+          ? `Assumptions!$B$26+SUM(B${pvRow}:${lastCol}${pvRow})+B${tvRow}`
+          : `SUM(B${pvRow}:${lastCol}${pvRow})+B${tvRow}`,
+        result: finite(
+          scenComputed.find((x) => x.pvRow === pvRow)!.evalRes.ev,
+        ),
+      }),
+    ],
+    [
+      14,
+      'Equity Value',
+      '#,##0.0',
+      ({ scCol, evalRes }) => ({
+        formula: isBank
+          ? `${scCol}13`
+          : `${scCol}13+Assumptions!$B$22-Assumptions!$B$23-Assumptions!$B$24-Assumptions!$B$25`,
+        result: finite(evalRes.eq),
+      }),
+    ],
+    [
+      15,
+      'Fair Value / Share',
+      '0.00',
+      ({ scCol, evalRes }) => ({
+        formula: `MAX(0,${scCol}14/Assumptions!$B$6)`,
+        result: finite(evalRes.fv),
+      }),
+    ],
+    [
+      16,
+      'Upside / (Downside)',
+      '0.0%',
+      ({ scCol, evalRes }) => ({
+        formula: `(${scCol}15-Assumptions!$B$5)/Assumptions!$B$5`,
+        result: finite(spotPrice > 0 ? (evalRes.fv - spotPrice) / spotPrice : 0),
+      }),
+    ],
+  ];
+
+  for (const [rr, lbl, fmt, builder] of scenOutRows) {
+    const ca = wsSc.getCell(`A${rr}`);
+    ca.value = lbl;
+    ca.fill = rr >= 15 ? hiFill : subFill;
+    ca.font = { name: 'Calibri', size: 10, bold: rr >= 15 };
+    ca.border = thinBorder;
+
+    for (const item of scenComputed) {
+      const built = builder(item);
+      const cell = wsSc.getCell(`${item.scCol}${rr}`);
+      cell.value = { formula: built.formula, result: built.result };
+      cell.numFmt = fmt;
+      cell.fill = rr >= 15 ? hiFill : subFill;
+      cell.font = { name: 'Calibri', size: 10, bold: rr >= 15 };
+      cell.border = thinBorder;
+    }
+  }
+
+  const probSum = scenDefs.reduce((s, x) => s + x.probability, 0);
+  const probValid = Math.abs(probSum - 1) < 0.001;
+  const pwFv = probValid
+    ? scenComputed.reduce((s, x) => s + x.evalRes.fv * x.sc.probability, 0)
+    : 0;
+  const pwUp = probValid && spotPrice > 0 ? (pwFv - spotPrice) / spotPrice : 0;
+
+  const pwRows: Array<[number, string, string, number | string, string]> = [
+    [18, 'Probability Sum Check (Must Equal 100%)', 'SUM(B11:D11)', finite(probSum), '0.0%'],
+    [19, 'Probability-Weighted Fair Value', 'IF(ABS(B18-1)<0.001,B15*B11+C15*C11+D15*D11,"Invalid Probabilities")', probValid ? finite(pwFv) : 'Invalid Probabilities', probValid ? '0.00' : '@'],
+    [20, 'Current Market Price', 'Assumptions!$B$5', finite(spotPrice), '0.00'],
+    [21, 'Expected Upside / (Downside)', 'IF(ISNUMBER(B19),(B19-B20)/B20,"N/A")', probValid ? finite(pwUp) : 'N/A', probValid ? '0.0%' : '@'],
+  ];
+  for (const [rr, lbl, formula, resVal, fmt] of pwRows) {
+    const ca = wsSc.getCell(`A${rr}`);
+    ca.value = lbl;
+    ca.fill = rr === 19 || rr === 21 ? hiFill : subFill;
+    ca.font = { name: 'Calibri', size: 10, bold: rr === 19 || rr === 21 };
+    ca.border = thinBorder;
+    const cb = wsSc.getCell(`B${rr}`);
+    cb.value = { formula, result: resVal };
+    cb.numFmt = fmt;
+    cb.fill = rr === 19 || rr === 21 ? hiFill : subFill;
+    cb.font = { name: 'Calibri', size: 10, bold: rr === 19 || rr === 21 };
+    cb.border = thinBorder;
+  }
+
+  // =========================================================================
+  // SHEET 6: Sensitivity (Configurable Grid + Conditional Formatting)
+  // =========================================================================
+  const wsSens = wb.addWorksheet('Sensitivity');
+  const sensBody = (body.sensitivity || {}) as Record<string, unknown>;
+  const sensXAxis = Array.isArray(sensBody.xAxis) && sensBody.xAxis.length >= 3
+    ? (sensBody.xAxis as number[])
+    : [-2, -1, 0, 1, 2].map((k) => Number((discountRateDec * 100 + k * 0.5).toFixed(2)));
+  const sensYAxis = Array.isArray(sensBody.yAxis) && sensBody.yAxis.length >= 3
+    ? (sensBody.yAxis as number[])
+    : [-2, -1, 0, 1, 2].map((k) => Number((tgDec * 100 + k * 0.5).toFixed(2)));
+  const sensXUnit = String(sensBody.xUnit || '%');
+  const sensYUnit = String(sensBody.yUnit || '%');
+  const sensXLabel = String(sensBody.xLabel || (isBank ? 'Cost of Equity (Ke)' : 'Discount Rate (WACC)'));
+  const sensYLabel = String(sensBody.yLabel || 'Terminal Growth Rate (g)');
+  const sensCells = Array.isArray(sensBody.cells)
+    ? (sensBody.cells as Array<Array<Record<string, unknown>>>)
+    : null;
+  const sensN = sensXAxis.length;
+  const sensEndCol = colLetter(2 + sensN);
+
+  wsSens.mergeCells(`A1:${sensEndCol}1`);
+  wsSens.getCell('A1').value = `AXIOM // ${sensN}x${sensN} SENSITIVITY — ${sensYLabel} vs ${sensXLabel} — ${symbol}`;
+  wsSens.getCell('A1').fill = headerFill;
+  wsSens.getCell('A1').font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  wsSens.getCell('A1').alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  wsSens.getRow(1).height = 28;
+  wsSens.getColumn('A').width = 4;
+  wsSens.getColumn('B').width = 28;
+
+  wsSens.getCell('B2').value = String(
+    sensBody.summaryText || `Sensitivity grid centered on Base Case (${baseSimple.fv.toFixed(2)}).`,
+  );
+  wsSens.getCell('B2').font = { name: 'Calibri', size: 10, italic: true };
+
+  wsSens.getCell('B3').value = `${sensYLabel} \\ ${sensXLabel}`;
+  wsSens.getCell('B3').fill = hiFill;
+  wsSens.getCell('B3').font = { name: 'Calibri', size: 10, bold: true };
+  wsSens.getCell('B3').border = thinBorder;
+
+  const halfIdx = Math.floor(sensN / 2);
+  for (let c = 0; c < sensN; c++) {
+    const col = colLetter(3 + c);
+    wsSens.getColumn(col).width = 15;
+    const ch = wsSens.getCell(`${col}3`);
+    ch.value = sensXUnit === '%' ? finite(sensXAxis[c] / 100) : finite(sensXAxis[c]);
+    ch.numFmt = sensXUnit === '%' ? '0.00%' : '0.0"x"';
+    ch.fill = hiFill;
+    ch.font = { name: 'Calibri', size: 10, bold: true };
+    ch.border = thinBorder;
+    ch.alignment = { horizontal: 'right' };
+  }
+
+  for (let r = 0; r < sensN; r++) {
+    const rowNum = 4 + r;
+    const rh = wsSens.getCell(`B${rowNum}`);
+    rh.value = sensYUnit === '%' ? finite(sensYAxis[r] / 100) : finite(sensYAxis[r]);
+    rh.numFmt = sensYUnit === '%' ? '0.00%' : '0.0"x"';
+    rh.fill = hiFill;
+    rh.font = { name: 'Calibri', size: 10, bold: true };
+    rh.border = thinBorder;
+    rh.alignment = { horizontal: 'right' };
+
+    for (let c = 0; c < sensN; c++) {
+      const col = colLetter(3 + c);
+      const cell = wsSens.getCell(`${col}${rowNum}`);
+      const preCell = sensCells?.[r]?.[c];
+      const isInv = Boolean(preCell?.isInvalid);
+      const fvVal = preCell && typeof preCell.fairValue === 'number'
+        ? preCell.fairValue
+        : baseSimple.fv;
+
+      if (isInv) {
+        cell.value = 'N/A';
+        cell.numFmt = '@';
+        cell.alignment = { horizontal: 'center' };
+      } else {
+        // When default WACC vs g, provide live cross-sheet formula; otherwise cached precise value
+        const cfgObj = (sensBody.config || {}) as Record<string, unknown>;
+        const isDefaultWaccTg =
+          (!cfgObj.xVar || cfgObj.xVar === 'wacc') &&
+          (!cfgObj.yVar || cfgObj.yVar === 'terminalGrowth') &&
+          terminalMethod === 'gordon';
+        if (isDefaultWaccTg) {
+          const formula = !isBank
+            ? `IF(${col}$3<=$B${rowNum},"N/A",MAX(0,(NPV(${col}$3,DCF_Model!$B$10:${lastCol}10)+((DCF_Model!$${lastCol}$10*(1+$B${rowNum}))/(${col}$3-$B${rowNum}))/((1+${col}$3)^${horizon})+Assumptions!$B$22-Assumptions!$B$23-Assumptions!$B$24-Assumptions!$B$25)/Assumptions!$B$6))`
+            : `IF(${col}$3<=$B${rowNum},"N/A",MAX(0,(Assumptions!$B$26+NPV(${col}$3,DCF_Model!$B$7:${lastCol}7)+((DCF_Model!$${lastCol}$7*(1+$B${rowNum}))/(${col}$3-$B${rowNum}))/((1+${col}$3)^${horizon}))/Assumptions!$B$6))`;
+          cell.value = { formula, result: finite(fvVal) };
+        } else {
+          cell.value = finite(fvVal);
+        }
+        cell.numFmt = '0.00';
+      }
+      const isCtr = r === halfIdx && c === halfIdx;
+      cell.fill = isCtr ? hiFill : subFill;
+      cell.font = { name: 'Calibri', size: 10, bold: isCtr };
+      cell.border = thinBorder;
+    }
+  }
+
+  wsSens.addConditionalFormatting({
+    ref: `C4:${sensEndCol}${3 + sensN}`,
+    rules: [
+      {
+        type: 'colorScale',
+        priority: 1,
+        cfvo: [{ type: 'min' }, { type: 'num', value: finite(spotPrice) }, { type: 'max' }],
+        color: [{ argb: 'FFFCA5A5' }, { argb: 'FFFFFFFF' }, { argb: 'FF86EFAC' }],
+      },
+    ],
+  });
+
+  // =========================================================================
+  // SHEET 7: Tornado Analysis
+  // =========================================================================
+  const wsT = wb.addWorksheet('Tornado Analysis');
+  wsT.mergeCells('A1:L1');
+  wsT.getCell('A1').value = `AXIOM // TORNADO ONE-AT-A-TIME SENSITIVITY ANALYSIS — ${symbol}`;
+  wsT.getCell('A1').fill = headerFill;
+  wsT.getCell('A1').font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  wsT.getCell('A1').alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  wsT.getRow(1).height = 28;
+
+  const tornadoBody = (body.tornado || {}) as Record<string, unknown>;
+  const tornadoBaseFv =
+    typeof tornadoBody.baseFairValue === 'number' && Number.isFinite(tornadoBody.baseFairValue)
+      ? tornadoBody.baseFairValue
+      : baseSimple.fv;
+
+  wsT.getCell('A3').value = 'Base Case Fair Value / Share';
+  wsT.getCell('A3').fill = hiFill;
+  wsT.getCell('A3').font = { name: 'Calibri', size: 10, bold: true };
+  wsT.getCell('A3').border = thinBorder;
+  wsT.getCell('B3').value = { formula: 'DCF_Model!$B$24', result: finite(tornadoBaseFv) };
+  wsT.getCell('B3').numFmt = '0.00';
+  wsT.getCell('B3').fill = hiFill;
+  wsT.getCell('B3').font = { name: 'Calibri', size: 10, bold: true };
+  wsT.getCell('B3').border = thinBorder;
+
+  const tHeaders = [
+    'Rank',
+    'Assumption',
+    'Base Input',
+    'Shock (±)',
+    'Low Input',
+    'High Input',
+    'Fair Value (Low)',
+    'Fair Value (High)',
+    'Low Impact',
+    'High Impact',
+    'Valuation Swing',
+    'Swing % of Base',
+  ];
+  tHeaders.forEach((h, idx) => {
+    const col = colLetter(1 + idx);
+    const cell = wsT.getCell(`${col}5`);
+    cell.value = h;
+    cell.fill = hiFill;
+    cell.font = { name: 'Calibri', size: 10, bold: true };
+    cell.border = thinBorder;
+    cell.alignment = { horizontal: idx <= 1 ? 'left' : 'right' };
+    wsT.getColumn(col).width = idx === 0 ? 7 : idx === 1 ? 26 : 16;
+  });
+
+  const tItemsRaw = Array.isArray(tornadoBody.items)
+    ? (tornadoBody.items as Array<Record<string, unknown>>)
+    : null;
+
+  const tRows: Array<{
+    label: string;
+    unit: '%' | 'x';
+    baseInput: number;
+    shock: number;
+    lowFv: number | null;
+    highFv: number | null;
+  }> = tItemsRaw
+    ? tItemsRaw.map((item) => ({
+        label: String(item.label || 'Variable'),
+        unit: item.unit === 'x' ? 'x' : '%',
+        baseInput: Number(item.baseInput ?? 0),
+        shock: Number(item.shockMagnitude ?? 0),
+        lowFv: typeof item.lowValue === 'number' ? item.lowValue : null,
+        highFv: typeof item.highValue === 'number' ? item.highValue : null,
+      }))
+    : [
+        {
+          label: isBank ? 'Cost of Equity (Ke)' : 'Discount Rate (WACC)',
+          unit: '%',
+          baseInput: discountRateDec * 100,
+          shock: 1.0,
+          lowFv: evalSimpleEquity({ revGrowthDec, ebitMarginDec, discountDec: Math.max(0.02, discountRateDec - 0.01), tgDec, taxDec, capexDec, daDec, nwcDec, exitMult: exitMultiple, roeDec, retDec: retentionDec }).fv,
+          highFv: evalSimpleEquity({ revGrowthDec, ebitMarginDec, discountDec: Math.min(0.30, discountRateDec + 0.01), tgDec, taxDec, capexDec, daDec, nwcDec, exitMult: exitMultiple, roeDec, retDec: retentionDec }).fv,
+        },
+        {
+          label: isBank ? 'Return on Equity (ROE)' : 'Revenue Growth (CAGR)',
+          unit: '%',
+          baseInput: (isBank ? roeDec : revGrowthDec) * 100,
+          shock: 2.0,
+          lowFv: evalSimpleEquity({ revGrowthDec: isBank ? revGrowthDec : revGrowthDec - 0.02, ebitMarginDec, discountDec: discountRateDec, tgDec, taxDec, capexDec, daDec, nwcDec, exitMult: exitMultiple, roeDec: isBank ? Math.max(0.01, roeDec - 0.02) : roeDec, retDec: retentionDec }).fv,
+          highFv: evalSimpleEquity({ revGrowthDec: isBank ? revGrowthDec : revGrowthDec + 0.02, ebitMarginDec, discountDec: discountRateDec, tgDec, taxDec, capexDec, daDec, nwcDec, exitMult: exitMultiple, roeDec: isBank ? Math.min(0.45, roeDec + 0.02) : roeDec, retDec: retentionDec }).fv,
+        },
+      ];
+
+  tRows.forEach((tr, idx) => {
+    const r = 6 + idx;
+    const isPct = tr.unit === '%';
+    const baseVal = isPct ? tr.baseInput / 100 : tr.baseInput;
+    const shockVal = isPct ? tr.shock / 100 : tr.shock;
+    const lowIn = baseVal - shockVal;
+    const highIn = baseVal + shockVal;
+    const inFmt = isPct ? '0.00%' : '0.0"x"';
+
+    wsT.getCell(`A${r}`).value = idx + 1;
+    wsT.getCell(`A${r}`).alignment = { horizontal: 'center' };
+    wsT.getCell(`B${r}`).value = tr.label;
+    wsT.getCell(`C${r}`).value = finite(baseVal);
+    wsT.getCell(`C${r}`).numFmt = inFmt;
+    wsT.getCell(`D${r}`).value = finite(shockVal);
+    wsT.getCell(`D${r}`).numFmt = inFmt;
+    wsT.getCell(`E${r}`).value = { formula: `C${r}-D${r}`, result: finite(lowIn) };
+    wsT.getCell(`E${r}`).numFmt = inFmt;
+    wsT.getCell(`F${r}`).value = { formula: `C${r}+D${r}`, result: finite(highIn) };
+    wsT.getCell(`F${r}`).numFmt = inFmt;
+
+    if (tr.lowFv !== null) {
+      wsT.getCell(`G${r}`).value = finite(tr.lowFv);
+      wsT.getCell(`G${r}`).numFmt = '0.00';
+      wsT.getCell(`I${r}`).value = { formula: `G${r}-$B$3`, result: finite(tr.lowFv - tornadoBaseFv) };
+      wsT.getCell(`I${r}`).numFmt = '+0.00;-0.00;0.00';
+    } else {
+      wsT.getCell(`G${r}`).value = 'N/A';
+      wsT.getCell(`I${r}`).value = 'N/A';
+    }
+
+    if (tr.highFv !== null) {
+      wsT.getCell(`H${r}`).value = finite(tr.highFv);
+      wsT.getCell(`H${r}`).numFmt = '0.00';
+      wsT.getCell(`J${r}`).value = { formula: `H${r}-$B$3`, result: finite(tr.highFv - tornadoBaseFv) };
+      wsT.getCell(`J${r}`).numFmt = '+0.00;-0.00;0.00';
+    } else {
+      wsT.getCell(`H${r}`).value = 'N/A';
+      wsT.getCell(`J${r}`).value = 'N/A';
+    }
+
+    const swingNum =
+      tr.lowFv !== null && tr.highFv !== null
+        ? Math.abs(tr.highFv - tr.lowFv)
+        : tr.lowFv !== null
+          ? Math.abs(tr.lowFv - tornadoBaseFv)
+          : tr.highFv !== null
+            ? Math.abs(tr.highFv - tornadoBaseFv)
+            : 0;
+    const swingPct = tornadoBaseFv > 0 ? swingNum / tornadoBaseFv : 0;
+
+    wsT.getCell(`K${r}`).value = {
+      formula: `IF(AND(ISNUMBER(G${r}),ISNUMBER(H${r})),ABS(H${r}-G${r}),IF(ISNUMBER(G${r}),ABS(G${r}-$B$3),IF(ISNUMBER(H${r}),ABS(H${r}-$B$3),0)))`,
+      result: finite(swingNum),
+    };
+    wsT.getCell(`K${r}`).numFmt = '0.00';
+    wsT.getCell(`L${r}`).value = {
+      formula: `IF($B$3>0,K${r}/$B$3,0)`,
+      result: finite(swingPct),
+    };
+    wsT.getCell(`L${r}`).numFmt = '0.0%';
+
+    for (let c = 1; c <= 12; c++) {
+      const cell = wsT.getCell(r, c);
+      cell.fill = idx === 0 ? hiFill : c === 4 ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } } : subFill;
+      cell.font = { name: 'Calibri', size: 10, bold: idx === 0 || c === 11 };
+      cell.border = thinBorder;
+    }
+  });
 
   const out = await wb.xlsx.writeBuffer();
   return new Response(out as ArrayBuffer, {

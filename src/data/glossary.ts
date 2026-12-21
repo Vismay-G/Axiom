@@ -248,4 +248,69 @@ export const GLOSSARY: Record<GlossaryTermKey, GlossaryEntry> = {
     getLiveContext: ({ ticker, valuation }) =>
       `Spot ${formatMoney(ticker.spotPrice, ticker.currencySymbol, 0)} vs DCF Range ${formatMoney(valuation.sensitivity.minPrice, ticker.currencySymbol, 0)}–${formatMoney(valuation.sensitivity.maxPrice, ticker.currencySymbol, 0)}`,
   },
+  'Reverse DCF': {
+    title: 'Reverse Discounted Cash Flow (Reverse DCF)',
+    definition:
+      'Works backward from today’s share price (or a custom target price) to solve for the constant annual growth rate—or ROE for banks—that investors are currently pricing in.',
+    impact: 'neutral',
+    impactText: 'Checks priced-in expectations',
+    getLiveContext: ({ ticker, assumptions, valuation }) =>
+      `Spot ${formatMoney(ticker.spotPrice, ticker.currencySymbol)} vs Base ${valuation.methodology === 'residual_income' ? `ROE ${assumptions.roe.toFixed(1)}%` : `Growth ${assumptions.revenueGrowth.toFixed(1)}%`}`,
+  },
+  'Market-Implied Growth': {
+    title: 'Market-Implied Growth Rate',
+    definition:
+      'The annual revenue growth rate (or sustained ROE for banks) required over your forecast horizon so the valuation model exactly reproduces the current market price.',
+    impact: 'neutral',
+    impactText: 'Compare vs historical track record',
+    getLiveContext: ({ assumptions, valuation }) =>
+      valuation.methodology === 'residual_income'
+        ? `Your Base ROE: ${assumptions.roe.toFixed(1)}% over ${assumptions.horizonYears}Y`
+        : `Your Base Sales Growth: ${assumptions.revenueGrowth.toFixed(1)}% over ${assumptions.horizonYears}Y`,
+  },
+  'Scenario Analysis': {
+    title: 'Bear / Base / Bull Scenario Analysis',
+    definition:
+      'Models three distinct operating environments—downside (Bear), central expectation (Base), and upside (Bull)—re-running the complete valuation engine for each case.',
+    impact: 'neutral',
+    impactText: 'Frames range of outcomes',
+    getLiveContext: ({ ticker, valuation }) =>
+      `Base Case Fair Value: ${formatMoney(valuation.bridge.intrinsicPerShare, ticker.currencySymbol)} vs Spot ${formatMoney(ticker.spotPrice, ticker.currencySymbol)}`,
+  },
+  'Probability-Weighted Fair Value': {
+    title: 'Probability-Weighted Fair Value',
+    definition:
+      'Expected value across Bear, Base, and Bull scenarios computed as (Bear FV × Bear %) + (Base FV × Base %) + (Bull FV × Bull %), requiring weights to sum to exactly 100%.',
+    impact: 'neutral',
+    impactText: 'Expected value across cases',
+    getLiveContext: ({ ticker, valuation }) =>
+      `Default weights: 25% Bear · 50% Base · 25% Bull (Base FV ${formatMoney(valuation.bridge.intrinsicPerShare, ticker.currencySymbol)})`,
+  },
+  'Sensitivity Analysis': {
+    title: 'Two-Variable Sensitivity Matrix',
+    definition:
+      'Tests how estimated fair value shifts across a grid (3×3, 5×5, or 7×7) when two independent drivers move together while all other inputs stay at Base Case.',
+    impact: 'neutral',
+    impactText: 'Maps joint assumption risk',
+    getLiveContext: ({ assumptions, valuation }) =>
+      `Center anchored at ${valuation.effectiveDiscountRate.toFixed(2)}% discount rate & ${assumptions.terminalMethod === 'multiple' ? `${assumptions.exitMultiple.toFixed(1)}x exit` : `${assumptions.terminalGrowth.toFixed(1)}% g`}`,
+  },
+  'Tornado Chart': {
+    title: 'Tornado Chart (One-at-a-Time Impact)',
+    definition:
+      'Ranks valuation inputs from highest to lowest impact by shocking each assumption individually above and below its Base Case value.',
+    impact: 'neutral',
+    impactText: 'Highlights primary risk drivers',
+    getLiveContext: ({ ticker, valuation }) =>
+      `Base Fair Value anchor: ${formatMoney(valuation.bridge.intrinsicPerShare, ticker.currencySymbol)} (${valuation.rows.length}Y ${valuation.methodology === 'residual_income' ? 'Residual Income' : 'FCFF'})`,
+  },
+  'Percentage Points': {
+    title: 'Percentage Points (pp) vs. Percentage (%)',
+    definition:
+      'Percentage points measure the arithmetic difference between two percentages (e.g., 10% to 12% is +2.0 pp), whereas a percentage change is relative (+20% higher).',
+    impact: 'neutral',
+    impactText: 'Arithmetic spread in % rates',
+    getLiveContext: ({ assumptions, valuation }) =>
+      `Example: WACC ${valuation.effectiveDiscountRate.toFixed(2)}% minus g ${assumptions.terminalGrowth.toFixed(1)}% = ${(valuation.effectiveDiscountRate - assumptions.terminalGrowth).toFixed(2)} pp spread`,
+  },
 };

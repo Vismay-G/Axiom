@@ -1,8 +1,10 @@
 import { buildEquitySnapshot } from '../interpretation/equityInterpreter';
 import type {
+  AssetScenarioState,
   DcfAssumptions,
   ScheduleOverrides,
   TickerProfile,
+  TornadoShockMap,
   ValuationResult,
   WaccInputs,
 } from '../../types/valuation';
@@ -14,6 +16,8 @@ export function adaptEquityToSnapshot(
   assumptions: DcfAssumptions,
   waccInputs: WaccInputs,
   overrides: ScheduleOverrides,
+  scenarioState?: AssetScenarioState,
+  tornadoShocks?: TornadoShockMap,
 ): EquitySnapshotModel {
   return buildEquitySnapshot({
     ticker,
@@ -21,5 +25,7 @@ export function adaptEquityToSnapshot(
     assumptions,
     waccInputs,
     overrides,
+    scenarioState,
+    tornadoShocks,
   });
 }
