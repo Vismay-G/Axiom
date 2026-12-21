@@ -1,6 +1,30 @@
 export type AppTab = 'dcf' | 'portfolio' | 'news';
+export type ExperienceMode = 'snapshot' | 'terminal';
 export type AssetWorkspace = 'indian_stocks' | 'global_stocks' | 'mutual_funds' | 'crypto';
 export type ThemeMode = 'dark' | 'light';
+
+export type DataFreshnessState =
+  | 'available'
+  | 'delayed'
+  | 'stale'
+  | 'partial'
+  | 'unavailable'
+  | 'illustrative';
+
+export interface DataProvenance {
+  quoteProvider: string;
+  fundamentalsProvider?: string;
+  quoteDelayNote?: string;
+  marketTimestamp?: string;
+  retrievedAt?: string;
+  reportingPeriod?: string;
+  isFallback?: boolean;
+  isDelayed?: boolean;
+  hasSyntheticPeers?: boolean;
+  missingFields?: string[];
+  estimatedFields?: string[];
+  sourceLinks?: Array<{ label: string; url: string }>;
+}
 
 export interface SearchQuote {
   symbol: string;
@@ -95,6 +119,10 @@ export interface TickerProfile {
   isSeed?: boolean;
   estimatedFields?: OverrideField[];
   lastUpdated?: string;
+  businessSummary?: string;
+  website?: string;
+  marketState?: string;
+  provenance?: DataProvenance;
 }
 
 export type OverrideField =
@@ -305,6 +333,7 @@ export interface MutualFundProfile {
   cagr5Y: number | null;
   history: MutualFundNavPoint[];
   isSeed?: boolean;
+  provenance?: DataProvenance;
 }
 
 export interface MutualFundSearchItem {
@@ -378,6 +407,7 @@ export interface CryptoProfile {
   sparkline: number[];
   isSeed?: boolean;
   lastUpdated?: string;
+  provenance?: DataProvenance;
 }
 
 export interface CryptoAssumptions {

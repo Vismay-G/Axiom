@@ -19,7 +19,7 @@ import type {
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
 import { CryptoWatchlistCard } from './CryptoWatchlistCard';
-import { ConceptLabel, LearnSubtitle } from './TermPopover';
+import { ConceptLabel } from './TermPopover';
 
 interface CryptoWorkspaceProps {
   activeSymbol: string;
@@ -190,7 +190,6 @@ export function CryptoWorkspace({
                 <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
                   Adoption & Dilution
                 </h2>
-                <LearnSubtitle text="Pick a preset or adjust Target Market Cap and Supply Dilution to see implied token price." />
               </div>
               <button
                 type="button"
@@ -585,7 +584,6 @@ export function CryptoWorkspace({
             <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
               Implied Token Valuation
             </h2>
-            <LearnSubtitle text="Target price derived from your Target Market Cap divided by expected diluted supply." />
 
             <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
               <ConceptLabel

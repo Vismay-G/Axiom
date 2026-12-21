@@ -1,14 +1,10 @@
-import {
-  Briefcase,
-  Calculator,
-  Newspaper,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { Calculator, Newspaper, SlidersHorizontal } from 'lucide-react';
 import { motion } from 'motion/react';
-import type { AppTab } from '../types/valuation';
+import type { AppTab, ExperienceMode } from '../types/valuation';
 
 interface LeftIconRailProps {
   activeTab: AppTab;
+  experienceMode: ExperienceMode;
   onSelectTab: (tab: AppTab) => void;
   onOpenSettings: () => void;
   backendOnline: boolean;
@@ -18,6 +14,7 @@ interface LeftIconRailProps {
 
 export function LeftIconRail({
   activeTab,
+  experienceMode,
   onSelectTab,
   onOpenSettings,
   backendOnline,
@@ -28,23 +25,18 @@ export function LeftIconRail({
     id: AppTab;
     label: string;
     icon: typeof Calculator;
-    disabled?: boolean;
-    badge?: string;
   }[] = [
-    { id: 'dcf', label: 'Valuation Terminal', icon: Calculator },
-    { id: 'news', label: 'Live Market News', icon: Newspaper },
     {
-      id: 'portfolio',
-      label: 'Portfolio Optimizer (Coming Soon)',
-      icon: Briefcase,
-      disabled: true,
-      badge: 'Soon',
+      id: 'dcf',
+      label: experienceMode === 'snapshot' ? 'AXIOM Snapshot' : 'Valuation Terminal',
+      icon: Calculator,
     },
+    { id: 'news', label: 'Live Market News', icon: Newspaper },
   ];
 
   return (
-    <aside className="hidden w-16 shrink-0 flex-col items-center justify-between border-r border-[var(--border-divider)] bg-[var(--bg-header)] py-4 transition-colors duration-300 sm:flex">
-      <div className="flex flex-col items-center gap-3">
+    <aside className="hidden w-16 shrink-0 flex-col items-center justify-between border-r border-[var(--border-divider)] bg-[var(--bg-header)] py-4 transition-colors duration-200 sm:flex">
+      <div className="flex flex-col items-center gap-2.5">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -52,26 +44,19 @@ export function LeftIconRail({
             <div key={item.id} className="group relative flex items-center">
               <button
                 type="button"
-                disabled={item.disabled}
-                onClick={() => !item.disabled && onSelectTab(item.id)}
+                onClick={() => onSelectTab(item.id)}
                 aria-label={item.label}
-                className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] ${
                   isActive
-                    ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)] shadow-sm'
-                    : item.disabled
-                      ? 'cursor-not-allowed border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-muted)] opacity-55'
-                      : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
+                    ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+                    : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                {item.badge ? (
-                  <span className="absolute -bottom-1 -right-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-1 font-mono text-[8px] font-bold text-[var(--ink-muted)]">
-                    {item.badge}
-                  </span>
-                ) : null}
+                <Icon className="h-4 w-4" aria-hidden="true" />
               </button>
 
-              <div className="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+              <div className="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] opacity-0 shadow-md transition-opacity group-hover:opacity-100">
                 {item.label}
               </div>
             </div>
@@ -85,11 +70,11 @@ export function LeftIconRail({
             type="button"
             onClick={onOpenSettings}
             aria-label="Model Settings & Reset"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)]"
           >
-            <SlidersHorizontal className="h-4 w-4" />
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>
-          <div className="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-3 py-1.5 text-[11px] font-medium text-[var(--ink-primary)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+          <div className="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-primary)] opacity-0 shadow-md transition-opacity group-hover:opacity-100">
             Model Settings / Reset
           </div>
         </div>
@@ -98,7 +83,7 @@ export function LeftIconRail({
       {/* Bottom Footer: Version Tag + Pulsing Status Dot + Vertical Mono Indicator */}
       <div className="flex flex-col items-center gap-2.5">
         <span className="font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
-          v3.0.0
+          v3.1.0
         </span>
 
         <span

@@ -9,7 +9,7 @@ import type {
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
-import { LearnSubtitle, TermLabel } from './TermPopover';
+import { TermLabel } from './TermPopover';
 
 interface ScheduleTableCardProps {
   ticker: TickerProfile;
@@ -90,7 +90,6 @@ export function ScheduleTableCard({
           <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {rows.length}-Year Forecast ({ticker.currencySymbol} {ticker.unitLabel})
           </h2>
-          <LearnSubtitle text="Year-by-year operating cash flow projection; click any input cell to type your own estimate." />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

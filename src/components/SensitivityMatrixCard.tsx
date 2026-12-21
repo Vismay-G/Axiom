@@ -5,7 +5,7 @@ import type {
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
-import { LearnSubtitle, TermLabel } from './TermPopover';
+import { TermLabel } from './TermPopover';
 
 interface SensitivityMatrixCardProps {
   ticker: TickerProfile;
@@ -96,7 +96,6 @@ export function SensitivityMatrixCard({
               </>
             )}
           </h2>
-          <LearnSubtitle text="Shows how fair value changes if risk (WACC) or long-term growth shifts—click any tile to test." />
         </div>
 
         <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--ink-muted)]">

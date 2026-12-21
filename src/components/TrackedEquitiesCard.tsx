@@ -1,7 +1,6 @@
 import { Plus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { TickerProfile } from '../types/valuation';
-import { LearnSubtitle } from './TermPopover';
 import { WatchlistRowShell } from './WatchlistRowShell';
 
 interface TrackedEquitiesCardProps {
@@ -61,7 +60,6 @@ export function TrackedEquitiesCard({
           <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {title}
           </h2>
-          <LearnSubtitle text="Click a ticker to switch · Click the sparkline or price to expand chart." />
         </div>
         <button
           type="button"

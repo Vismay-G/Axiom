@@ -172,6 +172,7 @@ async function fetchAmfiDetail(code: string): Promise<Record<string, unknown> | 
   }));
 
   const schemeName = json.meta.scheme_name;
+  const retrievedAt = new Date().toISOString();
   const profile = {
     id: key,
     source: 'amfi',
@@ -190,6 +191,29 @@ async function fetchAmfiDetail(code: string): Promise<Record<string, unknown> | 
     cagr3Y: computeCagr(asc, 3),
     cagr5Y: computeCagr(asc, 5),
     history,
+    provenance: {
+      quoteProvider: 'AMFI NAV feed via MFapi.in',
+      fundamentalsProvider: 'MFapi.in scheme metadata',
+      quoteDelayNote: 'Mutual fund NAVs update once daily after market close (EOD).',
+      marketTimestamp: latest.date,
+      retrievedAt,
+      reportingPeriod: latest.date,
+      isFallback: false,
+      isDelayed: true,
+      missingFields: [
+        'expenseRatio',
+        'fundManager',
+        'benchmarkReturn',
+        'portfolioHoldings',
+        'riskRating',
+      ],
+      sourceLinks: [
+        {
+          label: 'MFapi Scheme Data',
+          url: `https://api.mfapi.in/mf/${encodeURIComponent(code)}`,
+        },
+      ],
+    },
   };
 
   detailCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, value: profile });
@@ -249,6 +273,7 @@ async function fetchYahooFundDetail(symbol: string): Promise<Record<string, unkn
   const fp = (summary as { fundProfile?: { family?: string; categoryName?: string } } | null)
     ?.fundProfile;
 
+  const retrievedAt = new Date().toISOString();
   const profile = {
     id: upper,
     source: 'yahoo',
@@ -269,6 +294,29 @@ async function fetchYahooFundDetail(symbol: string): Promise<Record<string, unkn
       date: p.date,
       nav: Number(p.nav.toFixed(2)),
     })),
+    provenance: {
+      quoteProvider: 'Yahoo Finance (yahoo-finance2)',
+      fundamentalsProvider: 'Yahoo Finance fundProfile',
+      quoteDelayNote: 'ETF/Fund prices may be delayed per exchange rules.',
+      marketTimestamp: asc[asc.length - 1].date,
+      retrievedAt,
+      reportingPeriod: asc[asc.length - 1].date,
+      isFallback: false,
+      isDelayed: true,
+      missingFields: [
+        'expenseRatio',
+        'fundManager',
+        'benchmarkReturn',
+        'portfolioHoldings',
+        'riskRating',
+      ],
+      sourceLinks: [
+        {
+          label: 'Yahoo Finance Quote',
+          url: `https://finance.yahoo.com/quote/${encodeURIComponent(upper)}`,
+        },
+      ],
+    },
   };
 
   detailCache.set(upper, { expiresAt: Date.now() + CACHE_TTL_MS, value: profile });

@@ -22,7 +22,7 @@ import type { MutualFundProfile, SipAssumptions } from '../types/valuation';
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
 import { MutualFundWatchlistCard } from './MutualFundWatchlistCard';
-import { ConceptLabel, LearnSubtitle } from './TermPopover';
+import { ConceptLabel } from './TermPopover';
 
 interface MutualFundWorkspaceProps {
   activeId: string;
@@ -239,7 +239,6 @@ export function MutualFundWorkspace({
                 <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
                   SIP & Lump-Sum Inputs
                 </h2>
-                <LearnSubtitle text="Test how monthly contributions, upfront deposits, and yearly step-ups compound over time." />
               </div>
               <button
                 type="button"
@@ -789,7 +788,6 @@ export function MutualFundWorkspace({
                 <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
                   Corpus Breakdown
                 </h2>
-                <LearnSubtitle text="Compares total money you put in against compounding gains at maturity." />
               </div>
               <button
                 type="button"

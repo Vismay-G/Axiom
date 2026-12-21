@@ -7,7 +7,6 @@ import type {
 } from '../types/valuation';
 
 export interface LearnContextValue {
-  learnMode: boolean;
   ticker: TickerProfile;
   assumptions: DcfAssumptions;
   waccInputs: WaccInputs;

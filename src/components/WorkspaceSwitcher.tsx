@@ -5,6 +5,8 @@ import type { AssetWorkspace } from '../types/valuation';
 interface WorkspaceSwitcherProps {
   activeWorkspace: AssetWorkspace;
   onSelectWorkspace: (workspace: AssetWorkspace) => void;
+  contextSymbol?: string;
+  contextBadge?: string;
 }
 
 const WORKSPACES: ReadonlyArray<{
@@ -47,16 +49,18 @@ const WORKSPACES: ReadonlyArray<{
 export function WorkspaceSwitcher({
   activeWorkspace,
   onSelectWorkspace,
+  contextSymbol,
+  contextBadge,
 }: WorkspaceSwitcherProps) {
   return (
     <nav
       aria-label="Asset Class Workspaces"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] px-3 py-2 transition-colors duration-300 md:px-4"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] px-3 py-2 transition-colors duration-200 md:px-4"
     >
       <div
         role="tablist"
         aria-label="Select Asset Class"
-        className="grid w-full grid-cols-4 items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1 md:flex md:w-auto md:flex-nowrap"
+        className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5 md:flex md:w-auto md:flex-nowrap"
       >
         {WORKSPACES.map((ws) => {
           const Icon = ws.icon;
@@ -68,7 +72,7 @@ export function WorkspaceSwitcher({
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelectWorkspace(ws.id)}
-              className={`relative inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full px-2 py-1.5 whitespace-nowrap md:h-9 md:gap-2 md:px-3.5 md:py-0 ${
+              className={`relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[9px] px-2 py-1 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] md:px-3 ${
                 isActive
                   ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -77,24 +81,25 @@ export function WorkspaceSwitcher({
               {isActive ? (
                 <motion.span
                   layoutId="workspace-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
+                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                  className="absolute inset-0 rounded-[9px] bg-[var(--accent-solid-bg)]"
                 />
               ) : null}
               <Icon
-                className={`relative z-10 block h-[14px] w-[14px] shrink-0 ${
+                className={`relative z-10 block h-3.5 w-3.5 shrink-0 ${
                   isActive ? 'text-[var(--accent-solid-ink)]' : ''
                 }`}
                 aria-hidden="true"
               />
               <span
-                className={`relative z-10 font-sans text-[12px] font-semibold leading-none whitespace-nowrap md:text-[13px] ${
+                className={`relative z-10 font-sans text-xs font-semibold leading-none whitespace-nowrap ${
                   isActive ? 'text-[var(--accent-solid-ink)]' : ''
                 }`}
               >
                 <span className="md:hidden">{ws.mobileLabel}</span>
                 <span className="hidden md:inline">
-                  {ws.label} · {ws.badge}
+                  {ws.label}
+                  <span className="hidden opacity-75 xl:inline"> · {ws.badge}</span>
                 </span>
               </span>
             </button>
@@ -102,9 +107,18 @@ export function WorkspaceSwitcher({
         })}
       </div>
 
-      <span className="hidden font-mono text-[11px] text-[var(--ink-muted)] lg:inline">
-        Isolated Watchlists &amp; Valuation Engines
-      </span>
+      {contextSymbol ? (
+        <div className="hidden items-center gap-1.5 font-mono text-xs text-[var(--ink-muted)] lg:flex">
+          <span className="font-semibold text-[var(--ink-primary)]">
+            {contextSymbol}
+          </span>
+          {contextBadge ? (
+            <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)]">
+              {contextBadge}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </nav>
   );
 }

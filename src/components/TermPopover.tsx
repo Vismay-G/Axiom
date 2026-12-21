@@ -57,7 +57,6 @@ export function TermLabel({
     role,
   ]);
 
-  const learnMode = ctx?.learnMode ?? false;
   const liveContext = ctx ? entry.getLiveContext(ctx) : '';
 
   const impactStyle =
@@ -94,11 +93,7 @@ export function TermLabel({
           },
         })}
         className={`inline-flex items-center text-inherit no-underline decoration-transparent ${
-          hoverOnly
-            ? 'cursor-pointer'
-            : learnMode
-              ? 'cursor-help rounded px-1 -mx-1 transition-colors hover:bg-black/5 [[data-theme=dark]_&]:hover:bg-white/10'
-              : 'cursor-help transition-opacity'
+          hoverOnly ? 'cursor-pointer' : 'cursor-help transition-opacity'
         } ${className}`}
       >
         {children ?? term}
@@ -158,17 +153,6 @@ export function TermLabel({
   );
 }
 
-export function LearnSubtitle({ text }: { text: string }) {
-  const ctx = useLearnContext();
-  if (!ctx?.learnMode) return null;
-
-  return (
-    <p className="mt-1 text-xs leading-snug text-[var(--ink-muted)]">
-      {text}
-    </p>
-  );
-}
-
 interface ConceptLabelProps {
   title: string;
   definition: string;
@@ -195,7 +179,6 @@ export function ConceptLabel({
   hoverOnly = false,
 }: ConceptLabelProps) {
   const [open, setOpen] = useState(false);
-  const ctx = useLearnContext();
 
   const { refs, floatingStyles, context } = useFloating({
     open,
@@ -218,8 +201,6 @@ export function ConceptLabel({
     dismiss,
     role,
   ]);
-
-  const learnMode = ctx?.learnMode ?? false;
 
   const badgeStyle =
     badgeTone === 'positive'
@@ -254,11 +235,7 @@ export function ConceptLabel({
           },
         })}
         className={`inline-flex items-center text-inherit no-underline decoration-transparent ${
-          hoverOnly
-            ? 'cursor-pointer'
-            : learnMode
-              ? 'cursor-help rounded px-1 -mx-1 transition-colors hover:bg-black/5 [[data-theme=dark]_&]:hover:bg-white/10'
-              : 'cursor-help transition-opacity'
+          hoverOnly ? 'cursor-pointer' : 'cursor-help transition-opacity'
         } ${className}`}
       >
         {children}

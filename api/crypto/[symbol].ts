@@ -85,6 +85,15 @@ export async function GET(request: Request): Promise<Response> {
       .filter((v) => v > 0);
     const sparkline = closes.length >= 3 ? closes : [spotPrice * 0.96, spotPrice * 0.98, spotPrice];
 
+    const retrievedAt = new Date().toISOString();
+    const rawRegTime = (quote as Record<string, unknown> | undefined)?.regularMarketTime;
+    const marketTimestamp =
+      rawRegTime instanceof Date
+        ? rawRegTime.toISOString()
+        : typeof rawRegTime === 'number' && Number.isFinite(rawRegTime)
+          ? new Date(rawRegTime > 1e12 ? rawRegTime : rawRegTime * 1000).toISOString()
+          : retrievedAt;
+
     const payload = {
       symbol: rawSymbol,
       name: String(quote?.shortName || quote?.longName || rawSymbol.replace(/-USD$/, '')),
@@ -103,7 +112,25 @@ export async function GET(request: Request): Promise<Response> {
       week52High,
       week52Low,
       sparkline,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: retrievedAt,
+      provenance: {
+        quoteProvider: 'Yahoo Finance (yahoo-finance2)',
+        fundamentalsProvider: 'Yahoo Finance crypto summary',
+        quoteDelayNote:
+          'Aggregated crypto spot and supply metrics via Yahoo Finance; exchange prices may vary.',
+        marketTimestamp,
+        retrievedAt,
+        reportingPeriod: 'Spot / 24h',
+        isFallback: false,
+        isDelayed: false,
+        missingFields: maxSupply === null ? ['maxSupply'] : [],
+        sourceLinks: [
+          {
+            label: 'Yahoo Finance Quote',
+            url: `https://finance.yahoo.com/quote/${encodeURIComponent(rawSymbol)}`,
+          },
+        ],
+      },
     };
 
     cryptoCache.set(rawSymbol, { expiresAt: Date.now() + CRYPTO_TTL_MS, value: payload });
