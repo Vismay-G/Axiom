@@ -23,6 +23,7 @@ export interface GlobalPrefsState {
   activeWorkspace: AssetWorkspace;
   experienceMode: ExperienceMode;
   snapshotHasSelection: boolean;
+  sidebarExpanded: boolean;
 }
 
 export interface EquityWorkspaceState {
@@ -60,6 +61,7 @@ const DEFAULT_PREFS: GlobalPrefsState = {
   activeWorkspace: 'indian_stocks',
   experienceMode: 'snapshot',
   snapshotHasSelection: false,
+  sidebarExpanded: false,
 };
 
 export function hasExistingUserState(): boolean {
@@ -109,6 +111,7 @@ export function loadGlobalPrefs(): GlobalPrefsState {
           : 'indian_stocks',
       experienceMode,
       snapshotHasSelection,
+      sidebarExpanded: parsed.sidebarExpanded === true,
     };
   } catch {
     return { ...DEFAULT_PREFS };

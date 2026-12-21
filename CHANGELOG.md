@@ -4,6 +4,20 @@ All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATC
 
 ---
 
+## [3.1.1] — 2026-12-21
+
+**v3.1.1 — Unified Collapsible Sidebar**
+
+Focused navigation and mobile usability patch replacing the static icon rail with a unified, scalable collapsible sidebar and mobile slide-over drawer.
+
+### Added
+- **Unified Collapsible Sidebar & Brand Toggle:** Turned the `AXIOM` monogram and wordmark into the unified navigation toggle—collapsing (`68px`, icon-only with tooltips) and expanding (`212px`, icons with full row labels) on desktop while persisting preference across reloads without resetting active models, watchlists, or scroll position.
+- **Mobile & Android TWA Navigation Drawer:** Added a full-height slide-over navigation drawer on mobile screens (`<640px`), dimmed backdrop, Android hardware Back button dismissal, Escape key dismissal, safe-area padding, and `44px+` touch targets while keeping the `AXIOM` branding accessible above the drawer.
+- **Full Mobile Market News Access:** Restored direct access to the complete **Market News** experience (live news feed, category filters, custom keyword pinning, Market Pulse, Top Gainers/Losers, and contextual asset headlines) directly from the mobile navigation drawer.
+- **Extensible Module Registry:** Consolidated top-level navigation (`Valuation`, `Market News`, `Settings`) into a configuration-driven registry so future modules can be added cleanly without redesigning the shell.
+
+---
+
 ## [3.1.0] — 2026-12-21
 
 **v3.1.0 — Snapshot & Interface Overhaul**

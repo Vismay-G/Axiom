@@ -153,6 +153,10 @@ export function App() {
   const [snapshotHasSelection, setSnapshotHasSelection] = useState<boolean>(
     () => Boolean(initialShared) || initialPrefs.snapshotHasSelection,
   );
+  const [desktopSidebarExpanded, setDesktopSidebarExpanded] = useState<boolean>(
+    initialPrefs.sidebarExpanded,
+  );
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
   const refreshedEquityRef = useRef<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
@@ -328,8 +332,9 @@ export function App() {
       activeWorkspace,
       experienceMode,
       snapshotHasSelection,
+      sidebarExpanded: desktopSidebarExpanded,
     });
-  }, [theme, activeWorkspace, experienceMode, snapshotHasSelection]);
+  }, [theme, activeWorkspace, experienceMode, snapshotHasSelection, desktopSidebarExpanded]);
 
   useEffect(() => {
     saveEquityWorkspace(WATCHLIST_IN_KEY, inState);
@@ -946,6 +951,8 @@ export function App() {
     setTheme('light');
     setExperienceMode('snapshot');
     setSnapshotHasSelection(false);
+    setDesktopSidebarExpanded(false);
+    setMobileNavOpen(false);
     setActiveWorkspace('indian_stocks');
     setInState({
       activeSymbol: SEED_INDIAN_TICKERS[0].symbol,
@@ -1584,6 +1591,14 @@ export function App() {
     [handleAddOrUpdateToken, handleAddOrUpdateFund, handleLookupLiveTicker],
   );
 
+  const handleToggleSidebar = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 640) {
+      setDesktopSidebarExpanded((prev) => !prev);
+    } else {
+      setMobileNavOpen((prev) => !prev);
+    }
+  }, []);
+
   return (
     <MotionConfig reducedMotion="user">
       <LearnContext.Provider value={learnCtxValue}>
@@ -1593,6 +1608,7 @@ export function App() {
             experienceMode={experienceMode}
             onSelectExperienceMode={(mode) => {
               setExperienceMode(mode);
+              setMobileNavOpen(false);
               if (mode === 'terminal') {
                 setSnapshotHasSelection(true);
               }
@@ -1600,23 +1616,44 @@ export function App() {
             activeWorkspace={activeWorkspace}
             theme={theme}
             onToggleTheme={handleToggleTheme}
-            onSelectTab={setActiveTab}
-            onOpenSearch={() => setGlobalSearchOpen(true)}
-            onShareModel={handleShareModel}
+            onSelectTab={(tab) => {
+              setActiveTab(tab);
+              setMobileNavOpen(false);
+            }}
+            onOpenSearch={() => {
+              setMobileNavOpen(false);
+              setGlobalSearchOpen(true);
+            }}
+            onShareModel={() => {
+              setMobileNavOpen(false);
+              handleShareModel();
+            }}
             shareCopied={shareCopied}
-            onExportXlsx={handleExportXlsx}
+            onExportXlsx={() => {
+              setMobileNavOpen(false);
+              void handleExportXlsx();
+            }}
             isExporting={isExporting}
             copilotOpen={copilotOpen}
             onToggleCopilot={() => setCopilotOpen((prev) => !prev)}
             isWakingEngine={isWakingEngine}
             canInstallApp={canInstallApp}
             onInstallApp={handleInstallApp}
+            desktopSidebarExpanded={desktopSidebarExpanded}
+            mobileNavOpen={mobileNavOpen}
+            onToggleSidebar={handleToggleSidebar}
+            sidebarId="axiom-primary-sidebar"
           />
 
           <div className="flex flex-1 overflow-x-clip">
             <LeftIconRail
+              id="axiom-primary-sidebar"
               activeTab={activeTab}
+              activeWorkspace={activeWorkspace}
               experienceMode={experienceMode}
+              desktopExpanded={desktopSidebarExpanded}
+              mobileOpen={mobileNavOpen}
+              onCloseMobile={() => setMobileNavOpen(false)}
               onSelectTab={setActiveTab}
               onOpenSettings={() => setSettingsOpen(true)}
               backendOnline={backendStatus.online}

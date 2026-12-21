@@ -1,9 +1,9 @@
 import {
   Check,
+  ChevronRight,
   Download,
   Moon,
   MoreHorizontal,
-  Newspaper,
   Search,
   Share2,
   Smartphone,
@@ -11,7 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useBackClose } from '../hooks/useBackClose';
 import type {
   AppTab,
@@ -38,6 +38,10 @@ interface TopCommandBarProps {
   isWakingEngine: boolean;
   canInstallApp?: boolean;
   onInstallApp?: () => void;
+  desktopSidebarExpanded: boolean;
+  mobileNavOpen: boolean;
+  onToggleSidebar: () => void;
+  sidebarId?: string;
 }
 
 export function TopCommandBar({
@@ -58,10 +62,43 @@ export function TopCommandBar({
   isWakingEngine,
   canInstallApp = false,
   onInstallApp,
+  desktopSidebarExpanded,
+  mobileNavOpen,
+  onToggleSidebar,
+  sidebarId = 'axiom-primary-sidebar',
 }: TopCommandBarProps) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const [isDesktopShell, setIsDesktopShell] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : true,
+  );
   useBackClose(moreMenuOpen, () => setMoreMenuOpen(false));
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const sync = () => setIsDesktopShell(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el || typeof document === 'undefined') return;
+    const updateHeightVar = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--axiom-header-h', `${h}px`);
+      }
+    };
+    updateHeightVar();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateHeightVar);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const isWorkspaceTab = activeTab === 'dcf';
   const isTerminalMode = experienceMode === 'terminal';
@@ -93,21 +130,39 @@ export function TopCommandBar({
   }, [activeTab, activeWorkspace, experienceMode]);
 
   const showDesktopOverflow = Boolean(canInstallApp && onInstallApp);
+  const sidebarExpandedNow = isDesktopShell ? desktopSidebarExpanded : mobileNavOpen;
 
   return (
-    <header className="axiom-header-safe sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] pb-2 transition-colors duration-200 md:h-14 md:flex-nowrap md:gap-3 md:pb-0">
-      {/* LEFT: Brand Lockup + Primary Experience Segmented Selector */}
-      <div className="order-1 flex min-w-0 shrink-0 items-center gap-2.5 md:gap-3">
-        <div className="flex shrink-0 items-center gap-2">
+    <header
+      ref={headerRef}
+      className={`axiom-header-safe sticky top-0 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-1.5 gap-y-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] pb-2 transition-colors duration-200 min-[430px]:gap-x-2.5 md:h-14 md:flex-nowrap md:gap-3 md:pb-0 ${
+        mobileNavOpen ? 'z-40' : 'z-30'
+      }`}
+    >
+      {/* LEFT: Brand Sidebar Toggle + Primary Experience Segmented Selector */}
+      <div className="order-1 flex min-w-0 shrink-0 items-center gap-1.5 min-[430px]:gap-2.5 md:gap-3">
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-expanded={sidebarExpandedNow}
+          aria-controls={isDesktopShell ? sidebarId : `${sidebarId}-mobile`}
+          aria-label={sidebarExpandedNow ? 'Collapse navigation sidebar' : 'Expand navigation sidebar'}
+          title={sidebarExpandedNow ? 'Collapse sidebar' : 'Expand sidebar'}
+          className={`group -ml-1.5 flex h-9 shrink-0 items-center gap-1 rounded-xl px-1.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] min-[430px]:gap-2 min-[430px]:px-2 ${
+            mobileNavOpen
+              ? 'bg-[var(--bg-hover)]'
+              : 'hover:bg-[var(--bg-hover)]'
+          }`}
+        >
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#111113]"
+            className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#111113] min-[430px]:h-7 min-[430px]:w-7"
             aria-hidden="true"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 32 32"
               fill="none"
-              className="h-7 w-7"
+              className="h-6 w-6 min-[430px]:h-7 min-[430px]:w-7"
             >
               <rect width="32" height="32" rx="8" fill="#111113" />
               <path
@@ -128,10 +183,16 @@ export function TopCommandBar({
               />
             </svg>
           </span>
-          <span className="hidden font-mono text-[13px] font-bold tracking-[0.14em] text-[var(--ink-primary)] min-[380px]:inline">
+          <span className="font-mono text-[11px] font-bold tracking-[0.06em] text-[var(--ink-primary)] min-[430px]:text-[13px] min-[430px]:tracking-[0.14em]">
             AXIOM
           </span>
-        </div>
+          <ChevronRight
+            aria-hidden="true"
+            className={`h-3 w-3 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 group-hover:text-[var(--ink-primary)] motion-reduce:transition-none min-[430px]:h-3.5 min-[430px]:w-3.5 ${
+              sidebarExpandedNow ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
         <span
           aria-hidden="true"
@@ -161,7 +222,7 @@ export function TopCommandBar({
                   onSelectTab('dcf');
                   onSelectExperienceMode(mode.id);
                 }}
-                className={`relative flex h-7 min-w-[74px] items-center justify-center rounded-[9px] px-2.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] md:min-w-[86px] md:px-3 ${
+                className={`relative flex h-7 min-w-[56px] items-center justify-center rounded-[9px] px-1.5 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] min-[390px]:min-w-[66px] min-[390px]:px-2 min-[390px]:text-[11.5px] min-[430px]:min-w-[74px] min-[430px]:px-2.5 min-[430px]:text-xs md:min-w-[86px] md:px-3 ${
                   active
                     ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -220,7 +281,7 @@ export function TopCommandBar({
       </button>
 
       {/* RIGHT: Theme + Primary Actions + Overflow */}
-      <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 md:order-3 md:ml-0 md:gap-2">
+      <div className="order-2 ml-auto flex shrink-0 items-center gap-1 min-[430px]:gap-1.5 md:order-3 md:ml-0 md:gap-2">
         {isWakingEngine ? (
           <div className="hidden items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)] lg:flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--ink-primary)]" />
@@ -252,7 +313,7 @@ export function TopCommandBar({
                 aria-label={item.label}
                 aria-pressed={active}
                 title={item.label}
-                className={`relative flex h-7 w-7 items-center justify-center rounded-[9px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] ${
+                className={`relative flex h-7 w-6 items-center justify-center rounded-[9px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] min-[430px]:w-7 ${
                   active
                     ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -335,23 +396,7 @@ export function TopCommandBar({
           </>
         ) : null}
 
-        {/* Mobile Quick News Button (>=430px; <430px inside overflow) */}
-        <button
-          type="button"
-          onClick={() => onSelectTab(activeTab === 'news' ? 'dcf' : 'news')}
-          aria-pressed={activeTab === 'news'}
-          aria-label="Live Market News"
-          title="Live Market News"
-          className={`hidden h-8 w-8 items-center justify-center rounded-lg text-xs transition-colors min-[430px]:inline-flex sm:hidden ${
-            activeTab === 'news'
-              ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
-              : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
-          }`}
-        >
-          <Newspaper className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-
-        {/* Overflow Menu (Mobile Share/Export/News + Desktop/Mobile Install App) */}
+        {/* Overflow Menu (Mobile Share/Export + Desktop/Mobile Install App) */}
         {isWorkspaceTab || showDesktopOverflow ? (
           <div
             ref={moreMenuRef}
@@ -383,19 +428,6 @@ export function TopCommandBar({
                   transition={{ duration: 0.14 }}
                   className="absolute right-0 top-10 z-50 w-48 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-1.5 shadow-xl"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onSelectTab(activeTab === 'news' ? 'dcf' : 'news');
-                      setMoreMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] min-[430px]:hidden"
-                  >
-                    <Newspaper className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
-                    <span>{activeTab === 'news' ? 'Back to View' : 'Market News'}</span>
-                  </button>
-
                   {isWorkspaceTab ? (
                     <>
                       <button

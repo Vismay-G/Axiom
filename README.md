@@ -2,7 +2,7 @@
 
 > **Live Web App:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Signed APK (v3.0.0 TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Version v3.1.0](https://img.shields.io/badge/Release-v3.1.0-111113?style=flat-square)
+![Version v3.1.1](https://img.shields.io/badge/Release-v3.1.1-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
@@ -17,7 +17,7 @@
 
 - **Android APK (Recommended on Android):**
   1. Download the compatible signed [`Axiom-v3.0.0.apk`](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk) from [GitHub Releases](https://github.com/Vismay-G/Axiom/releases).
-  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.1.0** web, Snapshot, engine, and market data updates with zero APK reinstall required.
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.1.1** web, Snapshot, engine, and market data updates with zero APK reinstall required.
 - **Installable PWA (iOS, Android & Desktop):**
   Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and select **Install App** from the header `⋯` overflow menu (or your browser's *Add to Home Screen* / *Install* action).
 
@@ -41,6 +41,7 @@
   - **AXIOM Snapshot:** Designed for everyday investors—opens with `"Investing, explained."` discovery for first-time visitors and delivers a deterministic **30-second summary**, four expandable business checks (**Financial Health**, **Business Growth**, **Profitability**, **Valuation**), a currency-normalized **"Where does the money go?"** breakdown, simplified valuation checks, evidence-backed **"What's going well"** / **"What to watch"** cards, and a full **Data Transparency** audit panel.
   - **AXIOM Terminal:** Full institutional modeling experience with zero-lag client-side projections, **Axiom Copilot** + Valuation Football Field, inline-editable forecast schedules, `5×5` sensitivity matrices, and contextual hover/tap term tooltips across every workspace.
 - **Three-Level Navigation Architecture:**
+  - **Collapsible Sidebar & Mobile Drawer:** Click or tap the `AXIOM` header branding to expand/collapse the configuration-driven navigation sidebar on desktop or open the full-height slide-over drawer on mobile & Android TWA—giving instant access to **Valuation**, **Market News**, and **Settings** while preserving active workspace state.
   - **Level 1:** Unified `[ Snapshot | Terminal ]` experience selector in the global header, preserving selected assets, watchlists, and model assumptions across switches.
   - **Level 2:** Single-row asset workspace switcher across **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (interactive Step-Up SIP & Lump-Sum wealth compounding calculator and `5×5` maturity matrix), and **Crypto** (Market Cap, FDV, circulating/max supply dilution, and ATH drawdown scenarios).
   - **Level 3:** Asset-specific analytical panels tailored to corporate FCFF, Bank/NBFC Residual Income, AMFI/ETF funds, or digital assets.
