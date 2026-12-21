@@ -3,6 +3,7 @@ import type {
   CryptoAssumptions,
   CryptoProfile,
   DcfAssumptions,
+  ExperienceMode,
   MutualFundProfile,
   ScheduleOverrides,
   SipAssumptions,
@@ -19,9 +20,9 @@ export const WATCHLIST_CRYPTO_KEY = 'axiom_watchlist_crypto';
 
 export interface GlobalPrefsState {
   theme: ThemeMode;
-  isProMode: boolean;
-  learnMode: boolean;
   activeWorkspace: AssetWorkspace;
+  experienceMode: ExperienceMode;
+  snapshotHasSelection: boolean;
 }
 
 export interface EquityWorkspaceState {
@@ -56,32 +57,58 @@ const VALID_WORKSPACES: ReadonlySet<AssetWorkspace> = new Set([
 
 const DEFAULT_PREFS: GlobalPrefsState = {
   theme: 'light',
-  isProMode: true,
-  learnMode: false,
   activeWorkspace: 'indian_stocks',
+  experienceMode: 'snapshot',
+  snapshotHasSelection: false,
 };
+
+export function hasExistingUserState(): boolean {
+  try {
+    return Boolean(
+      localStorage.getItem(GLOBAL_PREFS_KEY) ||
+        localStorage.getItem('aether_dcf_terminal_v1') ||
+        localStorage.getItem(WATCHLIST_IN_KEY) ||
+        localStorage.getItem(WATCHLIST_GLOBAL_KEY) ||
+        localStorage.getItem(WATCHLIST_MF_KEY) ||
+        localStorage.getItem(WATCHLIST_CRYPTO_KEY),
+    );
+  } catch {
+    return false;
+  }
+}
 
 export function loadGlobalPrefs(): GlobalPrefsState {
   try {
+    const hadPriorState = hasExistingUserState();
     const raw =
       localStorage.getItem(GLOBAL_PREFS_KEY) ??
       localStorage.getItem('aether_dcf_terminal_v1');
-    if (!raw) return { ...DEFAULT_PREFS };
+    if (!raw) {
+      return {
+        ...DEFAULT_PREFS,
+        experienceMode: hadPriorState ? 'terminal' : 'snapshot',
+        snapshotHasSelection: hadPriorState,
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<GlobalPrefsState>;
-    const isProMode =
-      typeof parsed.isProMode === 'boolean'
-        ? parsed.isProMode
-        : typeof parsed.learnMode === 'boolean'
-          ? !parsed.learnMode
-          : true;
+    const experienceMode: ExperienceMode =
+      parsed.experienceMode === 'snapshot' || parsed.experienceMode === 'terminal'
+        ? parsed.experienceMode
+        : hadPriorState
+          ? 'terminal'
+          : 'snapshot';
+    const snapshotHasSelection =
+      typeof parsed.snapshotHasSelection === 'boolean'
+        ? parsed.snapshotHasSelection
+        : experienceMode === 'terminal';
     return {
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
-      isProMode,
-      learnMode: !isProMode,
       activeWorkspace:
         parsed.activeWorkspace && VALID_WORKSPACES.has(parsed.activeWorkspace)
           ? parsed.activeWorkspace
           : 'indian_stocks',
+      experienceMode,
+      snapshotHasSelection,
     };
   } catch {
     return { ...DEFAULT_PREFS };

@@ -232,12 +232,26 @@ export async function GET(request: Request): Promise<Response> {
       safeNum(quote?.fiftyTwoWeekHigh, rawSpotPrice * 1.2) * spotScale,
     );
 
+    const rawRegTime = (quote as Record<string, unknown> | undefined)?.regularMarketTime;
+    const marketTimestamp =
+      rawRegTime instanceof Date
+        ? rawRegTime.toISOString()
+        : typeof rawRegTime === 'number' && Number.isFinite(rawRegTime)
+          ? new Date(rawRegTime > 1e12 ? rawRegTime : rawRegTime * 1000).toISOString()
+          : typeof rawRegTime === 'string' && rawRegTime
+            ? rawRegTime
+            : undefined;
+    const marketState = String(
+      (quote as Record<string, unknown> | undefined)?.marketState || '',
+    ).trim() || undefined;
+
     const spotPayload = {
       spotPrice: Number(spotPrice.toFixed(2)),
       dayChangePct: Number(dayChangePct.toFixed(2)),
       week52Low: Number(week52Low.toFixed(2)),
       week52High: Number(week52High.toFixed(2)),
       lastUpdated: new Date().toISOString(),
+      marketState,
     };
     spotCache.set(rawSymbol, {
       expiresAt: now + SPOT_TTL_MS,
@@ -312,7 +326,12 @@ export async function GET(request: Request): Promise<Response> {
       .slice(-5);
 
     const estimatedFieldsSet = new Set<'da' | 'capex' | 'nwcChange'>();
+    const missingFieldsSet = new Set<string>();
     let latestMinorityRaw = 0;
+
+    if (!assetProfile?.longBusinessSummary) missingFieldsSet.add('businessSummary');
+    if (safeNum(keyStats?.bookValue, 0) <= 0) missingFieldsSet.add('bookValue');
+    if (validTsRows.length === 0) missingFieldsSet.add('annualStatements');
 
     const historical = validTsRows.map((r) => {
       const dateVal = r.date instanceof Date ? r.date : new Date(String(r.date || ''));
@@ -505,6 +524,11 @@ export async function GET(request: Request): Promise<Response> {
       },
     ];
 
+    const businessSummaryRaw = String(assetProfile?.longBusinessSummary || '').trim();
+    const websiteRaw = String(assetProfile?.website || '').trim();
+    const retrievedAt = new Date().toISOString();
+    for (const f of estimatedFieldsSet) missingFieldsSet.add(f);
+
     const fundamentalsPayload = {
       symbol: rawSymbol,
       name: String(quote?.shortName || quote?.longName || rawSymbol),
@@ -515,6 +539,8 @@ export async function GET(request: Request): Promise<Response> {
       unitLabel,
       sector,
       industry,
+      businessSummary: businessSummaryRaw || undefined,
+      website: websiteRaw || undefined,
       dilutedShares: Number(dilutedShares.toFixed(2)),
       cashAndInvestments: Number(cashScaled.toFixed(2)),
       totalDebt: Number(debtScaled.toFixed(2)),
@@ -534,6 +560,27 @@ export async function GET(request: Request): Promise<Response> {
       historical,
       peers,
       estimatedFields: Array.from(estimatedFieldsSet),
+      provenance: {
+        quoteProvider: 'Yahoo Finance (yahoo-finance2)',
+        fundamentalsProvider: 'Yahoo Finance (yahoo-finance2)',
+        quoteDelayNote:
+          'Quotes and statements come from Yahoo Finance and may be delayed (~15m) per exchange rules.',
+        marketTimestamp: marketTimestamp || retrievedAt,
+        retrievedAt,
+        reportingPeriod: latest.year,
+        isFallback: false,
+        isDelayed: true,
+        hasSyntheticPeers: true,
+        missingFields: Array.from(missingFieldsSet),
+        estimatedFields: Array.from(estimatedFieldsSet),
+        sourceLinks: [
+          {
+            label: 'Yahoo Finance Quote',
+            url: `https://finance.yahoo.com/quote/${encodeURIComponent(rawSymbol)}`,
+          },
+          ...(websiteRaw ? [{ label: 'Company Website', url: websiteRaw }] : []),
+        ],
+      },
       defaultAssumptions: {
         revenueGrowth: Number(revGrowthEst.toFixed(1)),
         ebitMargin: Number(ebitMarginEst.toFixed(1)),

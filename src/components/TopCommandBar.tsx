@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   Check,
   Download,
   Moon,
@@ -14,18 +13,20 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useBackClose } from '../hooks/useBackClose';
-import type { AppTab, AssetWorkspace, ThemeMode, TickerProfile } from '../types/valuation';
+import type {
+  AppTab,
+  AssetWorkspace,
+  ExperienceMode,
+  ThemeMode,
+} from '../types/valuation';
 
 interface TopCommandBarProps {
-  activeTicker: TickerProfile;
   activeTab: AppTab;
+  experienceMode: ExperienceMode;
+  onSelectExperienceMode: (mode: ExperienceMode) => void;
   activeWorkspace: AssetWorkspace;
-  breadcrumbSymbol: string;
-  breadcrumbBadge: string;
   theme: ThemeMode;
   onToggleTheme: (event?: MouseEvent<HTMLButtonElement>) => void;
-  isProMode: boolean;
-  onToggleProMode: () => void;
   onSelectTab: (tab: AppTab) => void;
   onOpenSearch: () => void;
   onShareModel: () => void;
@@ -40,15 +41,12 @@ interface TopCommandBarProps {
 }
 
 export function TopCommandBar({
-  activeTicker,
   activeTab,
+  experienceMode,
+  onSelectExperienceMode,
   activeWorkspace,
-  breadcrumbSymbol,
-  breadcrumbBadge,
   theme,
   onToggleTheme,
-  isProMode,
-  onToggleProMode,
   onSelectTab,
   onOpenSearch,
   onShareModel,
@@ -66,8 +64,10 @@ export function TopCommandBar({
   useBackClose(moreMenuOpen, () => setMoreMenuOpen(false));
 
   const isWorkspaceTab = activeTab === 'dcf';
+  const isTerminalMode = experienceMode === 'terminal';
   const isEquityDcf =
     isWorkspaceTab &&
+    isTerminalMode &&
     (activeWorkspace === 'indian_stocks' || activeWorkspace === 'global_stocks');
 
   useEffect(() => {
@@ -90,22 +90,24 @@ export function TopCommandBar({
 
   useEffect(() => {
     setMoreMenuOpen(false);
-  }, [activeTab, activeWorkspace]);
+  }, [activeTab, activeWorkspace, experienceMode]);
+
+  const showDesktopOverflow = Boolean(canInstallApp && onInstallApp);
 
   return (
-    <header className="axiom-header-safe sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] pb-2 transition-colors duration-300 md:flex-nowrap md:gap-2.5 md:pb-0">
-      {/* Left: Brand Badge + Desktop Breadcrumb */}
-      <div className="order-1 flex shrink-0 items-center gap-2.5">
-        <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 pl-1.5 pr-2.5 md:gap-2 md:pr-3">
+    <header className="axiom-header-safe sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)] pb-2 transition-colors duration-200 md:h-14 md:flex-nowrap md:gap-3 md:pb-0">
+      {/* LEFT: Brand Lockup + Primary Experience Segmented Selector */}
+      <div className="order-1 flex min-w-0 shrink-0 items-center gap-2.5 md:gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           <span
-            className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#111113]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#111113]"
             aria-hidden="true"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 32 32"
               fill="none"
-              className="h-6 w-6"
+              className="h-7 w-7"
             >
               <rect width="32" height="32" rx="8" fill="#111113" />
               <path
@@ -126,44 +128,76 @@ export function TopCommandBar({
               />
             </svg>
           </span>
-          <span className="font-mono text-[12px] font-bold tracking-widest text-[var(--ink-primary)] md:text-[13px]">
+          <span className="hidden font-mono text-[13px] font-bold tracking-[0.14em] text-[var(--ink-primary)] min-[380px]:inline">
             AXIOM
           </span>
         </div>
 
-        <div className="hidden items-center gap-1.5 font-mono text-[13px] text-[var(--ink-muted)] md:flex">
-          <span className="hidden xl:inline">
-            {activeTab === 'news' ? 'MARKET' : 'VALUATION'}
-          </span>
-          <span className="hidden xl:inline">/</span>
-          <span className="max-w-[140px] truncate font-semibold text-[var(--ink-primary)]">
-            {activeTab === 'news' ? 'LIVE NEWS' : breadcrumbSymbol}
-          </span>
-          {activeTab !== 'news' ? (
-            <span className="hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)] 2xl:inline">
-              {breadcrumbBadge}
-            </span>
-          ) : null}
+        <span
+          aria-hidden="true"
+          className="hidden h-4 w-px bg-[var(--border-divider)] sm:block"
+        />
+
+        {/* Level 1 Experience Selector: [ Snapshot | Terminal ] */}
+        <div
+          role="tablist"
+          aria-label="AXIOM Experience"
+          className="grid h-8 shrink-0 grid-cols-2 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5"
+        >
+          {(
+            [
+              { id: 'snapshot', label: 'Snapshot' },
+              { id: 'terminal', label: 'Terminal' },
+            ] as const
+          ).map((mode) => {
+            const active = activeTab === 'dcf' && experienceMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  onSelectTab('dcf');
+                  onSelectExperienceMode(mode.id);
+                }}
+                className={`relative flex h-7 min-w-[74px] items-center justify-center rounded-[9px] px-2.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] md:min-w-[86px] md:px-3 ${
+                  active
+                    ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="experience-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                    className="absolute inset-0 rounded-[9px] bg-[var(--accent-solid-bg)]"
+                  />
+                ) : null}
+                <span className="relative z-10 leading-none">{mode.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Center (Desktop) / Full-Width Second Row (Mobile): Command Search Trigger */}
+      {/* CENTRE: Universal Market Search */}
       <button
         type="button"
         onClick={onOpenSearch}
-        className="group order-3 flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] md:order-2 md:w-auto md:max-w-md md:flex-1"
+        className="group order-3 flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-left transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] md:order-2 md:w-auto md:max-w-md md:flex-1"
       >
         <span className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--ink-muted)] group-hover:text-[var(--ink-secondary)]">
-          <Search className="h-3.5 w-3.5 shrink-0" />
+          <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">Search markets...</span>
         </span>
         <span
           title="Quick Search (Alt+A or Ctrl/Cmd+K)"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/10 bg-black/[0.03] px-2.5 py-1 text-[var(--ink-muted)] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-white/[0.04]"
+          className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-black/10 bg-black/[0.03] px-2 py-1 text-[var(--ink-muted)] lg:inline-flex [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-white/[0.04]"
         >
           <svg
-            width="14"
-            height="14"
+            width="13"
+            height="13"
             viewBox="0 0 16 16"
             fill="none"
             stroke="currentColor"
@@ -185,78 +219,20 @@ export function TopCommandBar({
         </span>
       </button>
 
-      {/* Right Controls */}
+      {/* RIGHT: Theme + Primary Actions + Overflow */}
       <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 md:order-3 md:ml-0 md:gap-2">
         {isWakingEngine ? (
-          <div className="hidden items-center gap-1.5 rounded-full border border-dashed border-[var(--ink-primary)] bg-[var(--bg-surface)] px-3 py-1 font-mono text-[11px] text-[var(--ink-primary)] lg:flex">
+          <div className="hidden items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)] lg:flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--ink-primary)]" />
-            Waking valuation engine...
+            <span>Connecting...</span>
           </div>
         ) : null}
 
-        {isEquityDcf ? (
-          <div
-            className="hidden items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs xl:flex"
-            title="Sovereign 10Y Benchmark Yield"
-          >
-            <span className="text-[var(--ink-muted)]">
-              {activeTicker.sovereignBenchmarkLabel}
-            </span>
-            <span className="font-semibold text-[var(--ink-primary)]">
-              {activeTicker.sovereignBenchmarkYield.toFixed(2)}%
-            </span>
-          </div>
-        ) : null}
-
-        {/* Mobile Quick News toggle */}
-        <button
-          type="button"
-          onClick={() => onSelectTab(activeTab === 'news' ? 'dcf' : 'news')}
-          aria-pressed={activeTab === 'news'}
-          title="Live Market News"
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all sm:hidden ${
-            activeTab === 'news'
-              ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)]'
-              : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
-          }`}
-        >
-          <Newspaper className="h-3.5 w-3.5" />
-        </button>
-
-        {/* Pro Mode Toggle Pill (Default ON; OFF activates Learner Mode across all 4 workspaces) */}
-        {isWorkspaceTab ? (
-          <button
-            type="button"
-            onClick={onToggleProMode}
-            aria-pressed={isProMode}
-            title={
-              isProMode
-                ? 'Pro Mode active — click to switch to Learner Mode'
-                : 'Learner Mode active — click to return to Pro Mode'
-            }
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs transition-all md:px-3 ${
-              isProMode
-                ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
-                : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
-            }`}
-          >
-            {isProMode ? (
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-emerald-400 [[data-theme=dark]_&]:bg-emerald-600"
-              />
-            ) : (
-              <BookOpen className="h-3.5 w-3.5" />
-            )}
-            <span>Pro</span>
-          </button>
-        ) : null}
-
-        {/* Gliding Shared-Element Light / Dark Segmented Pill */}
+        {/* Theme Switcher */}
         <div
           role="group"
           aria-label="Color Theme"
-          className="flex h-8 items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5"
+          className="flex h-8 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5"
         >
           {(
             [
@@ -276,7 +252,7 @@ export function TopCommandBar({
                 aria-label={item.label}
                 aria-pressed={active}
                 title={item.label}
-                className={`relative flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                className={`relative flex h-7 w-7 items-center justify-center rounded-[9px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] ${
                   active
                     ? 'text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)]'
                     : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -285,86 +261,175 @@ export function TopCommandBar({
                 {active ? (
                   <motion.span
                     layoutId="theme-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
+                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                    className="absolute inset-0 rounded-[9px] bg-[var(--accent-solid-bg)]"
                   />
                 ) : null}
-                <motion.span
-                  key={`${item.id}-${active ? 'on' : 'off'}`}
-                  initial={false}
-                  animate={{
-                    scale: active ? 1 : 0.92,
-                    rotate: active ? 0 : item.id === 'dark' ? -12 : 12,
-                  }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-                  className="relative z-10 flex items-center justify-center"
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                </motion.span>
+                <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
               </button>
             );
           })}
         </div>
 
-        {/* Mobile Workspace Overflow Menu (Share & Export .xlsx across all 4 workspaces) */}
+        {/* Desktop Actions */}
         {isWorkspaceTab ? (
-          <div ref={moreMenuRef} className="relative md:hidden">
+          <>
+            <span
+              aria-hidden="true"
+              className="hidden h-4 w-px bg-[var(--border-divider)] md:block"
+            />
+
+            <button
+              type="button"
+              onClick={onShareModel}
+              title="Share model link"
+              aria-label="Share model link"
+              className="axiom-btn hidden gap-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] md:inline-flex lg:px-3"
+            >
+              {shareCopied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[var(--pos-color)]" aria-hidden="true" />
+                  <span className="hidden lg:inline">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
+                  <span className="hidden lg:inline">Share</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onExportXlsx}
+              disabled={isExporting}
+              title="Export .XLSX workbook"
+              className="axiom-btn hidden gap-1.5 bg-[var(--accent-solid-bg)] px-2.5 font-bold text-[var(--accent-solid-ink)] hover:opacity-90 disabled:opacity-60 md:inline-flex lg:px-3"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {isExporting ? 'Exporting...' : (
+                  <>
+                    Export<span className="hidden lg:inline"> .XLSX</span>
+                  </>
+                )}
+              </span>
+            </button>
+
+            {isEquityDcf ? (
+              <button
+                type="button"
+                onClick={onToggleCopilot}
+                aria-pressed={copilotOpen}
+                title="Toggle Axiom Copilot"
+                className={`axiom-btn hidden gap-1.5 px-2.5 font-semibold md:inline-flex lg:px-3 ${
+                  copilotOpen
+                    ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)] hover:opacity-90'
+                    : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">Copilot</span>
+              </button>
+            ) : null}
+          </>
+        ) : null}
+
+        {/* Mobile Quick News Button (>=430px; <430px inside overflow) */}
+        <button
+          type="button"
+          onClick={() => onSelectTab(activeTab === 'news' ? 'dcf' : 'news')}
+          aria-pressed={activeTab === 'news'}
+          aria-label="Live Market News"
+          title="Live Market News"
+          className={`hidden h-8 w-8 items-center justify-center rounded-lg text-xs transition-colors min-[430px]:inline-flex sm:hidden ${
+            activeTab === 'news'
+              ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+              : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
+          }`}
+        >
+          <Newspaper className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+
+        {/* Overflow Menu (Mobile Share/Export/News + Desktop/Mobile Install App) */}
+        {isWorkspaceTab || showDesktopOverflow ? (
+          <div
+            ref={moreMenuRef}
+            className={`relative ${showDesktopOverflow ? 'block' : 'md:hidden'}`}
+          >
             <button
               type="button"
               onClick={() => setMoreMenuOpen((prev) => !prev)}
-              aria-label="More actions"
+              aria-label="More options"
               aria-expanded={moreMenuOpen}
               aria-haspopup="menu"
-              title="Share & Export"
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+              title="More options"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] ${
                 moreMenuOpen
                   ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
                   : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
-              <MoreHorizontal className="h-4 w-4" />
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <AnimatePresence>
               {moreMenuOpen ? (
                 <motion.div
                   role="menu"
-                  initial={{ opacity: 0, y: -4, scale: 0.96 }}
+                  initial={{ opacity: 0, y: -4, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.97 }}
                   transition={{ duration: 0.14 }}
-                  className="absolute right-0 top-10 z-50 w-44 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-1.5 shadow-2xl"
+                  className="absolute right-0 top-10 z-50 w-48 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-1.5 shadow-xl"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      onShareModel();
+                      onSelectTab(activeTab === 'news' ? 'dcf' : 'news');
                       setMoreMenuOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] min-[430px]:hidden"
                   >
-                    {shareCopied ? (
-                      <Check className="h-3.5 w-3.5 text-[var(--pos-ink)]" />
-                    ) : (
-                      <Share2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                    )}
-                    <span>{shareCopied ? 'Link Copied' : 'Share'}</span>
+                    <Newspaper className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
+                    <span>{activeTab === 'news' ? 'Back to View' : 'Market News'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={isExporting}
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      onExportXlsx();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                    <span>{isExporting ? 'Exporting...' : 'Export .xlsx'}</span>
-                  </button>
+                  {isWorkspaceTab ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onShareModel();
+                          setMoreMenuOpen(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] md:hidden"
+                      >
+                        {shareCopied ? (
+                          <Check className="h-3.5 w-3.5 text-[var(--pos-ink)]" aria-hidden="true" />
+                        ) : (
+                          <Share2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
+                        )}
+                        <span>{shareCopied ? 'Link Copied' : 'Share'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={isExporting}
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          onExportXlsx();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-50 md:hidden"
+                      >
+                        <Download className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
+                        <span>{isExporting ? 'Exporting...' : 'Export .xlsx'}</span>
+                      </button>
+                    </>
+                  ) : null}
 
                   {canInstallApp && onInstallApp ? (
                     <button
@@ -376,7 +441,7 @@ export function TopCommandBar({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
                     >
-                      <Smartphone className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+                      <Smartphone className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
                       <span>Install App</span>
                     </button>
                   ) : null}
@@ -384,66 +449,6 @@ export function TopCommandBar({
               ) : null}
             </AnimatePresence>
           </div>
-        ) : null}
-
-        {/* Desktop Share & Export Actions (All 4 workspaces) + Equity Copilot */}
-        {isWorkspaceTab ? (
-          <>
-            {canInstallApp && onInstallApp ? (
-              <button
-                type="button"
-                onClick={onInstallApp}
-                title="Install AXIOM App"
-                className="hidden h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] md:inline-flex"
-              >
-                <Smartphone className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                <span>Install App</span>
-              </button>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={onShareModel}
-              className="hidden h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] md:inline-flex"
-            >
-              {shareCopied ? (
-                <>
-                  <Check className="h-3.5 w-3.5" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                  <span>Share</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onExportXlsx}
-              disabled={isExporting}
-              className="hidden h-8 items-center gap-1.5 rounded-full bg-[var(--accent-solid-bg)] px-3.5 text-xs font-bold text-[var(--accent-solid-ink)] transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 md:inline-flex"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>{isExporting ? 'Exporting...' : 'Export .XLSX'}</span>
-            </button>
-
-            {isEquityDcf ? (
-              <button
-                type="button"
-                onClick={onToggleCopilot}
-                className={`hidden h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all md:inline-flex ${
-                  copilotOpen
-                    ? 'bg-[var(--accent-solid-bg)] font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-90'
-                    : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Copilot</span>
-              </button>
-            ) : null}
-          </>
         ) : null}
       </div>
     </header>

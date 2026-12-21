@@ -1,0 +1,152 @@
+import { ChevronDown, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import type { TrustTransparencyInfo } from '../types/snapshot';
+
+interface SnapshotDataSourcesProps {
+  trust: TrustTransparencyInfo;
+}
+
+export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <section className="axiom-card rounded-3xl p-5">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 text-left"
+      >
+        <div className="flex items-start gap-2.5">
+          <ShieldCheck
+            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-secondary)]"
+            aria-hidden="true"
+          />
+          <div>
+            <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+              How this analysis was prepared
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+              Status: <strong className="text-[var(--ink-secondary)]">{trust.freshnessLabel}</strong> · {trust.freshnessDetail}
+            </p>
+          </div>
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open ? (
+        <div className="mt-4 space-y-4 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--ink-secondary)]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="axiom-subcard rounded-2xl p-3">
+              <div className="micro-label">Providers & Methodology</div>
+              <dl className="mt-2 space-y-1.5">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--ink-muted)]">Market quotes</dt>
+                  <dd className="text-right font-medium text-[var(--ink-primary)]">
+                    {trust.marketDataProvider}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--ink-muted)]">Statements / Metadata</dt>
+                  <dd className="text-right font-medium text-[var(--ink-primary)]">
+                    {trust.financialStatementProvider}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--ink-muted)]">Methodology</dt>
+                  <dd className="text-right font-medium text-[var(--ink-primary)]">
+                    {trust.methodology}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="axiom-subcard rounded-2xl p-3">
+              <div className="micro-label">Timestamps</div>
+              <dl className="mt-2 space-y-1.5 font-mono text-[11px]">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--ink-muted)]">Reporting period</dt>
+                  <dd className="text-right text-[var(--ink-primary)]">
+                    {trust.reportingPeriod}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--ink-muted)]">Market observation</dt>
+                  <dd className="text-right text-[var(--ink-primary)]">
+                    {trust.marketObservationTime}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--ink-muted)]">API retrieval</dt>
+                  <dd className="text-right text-[var(--ink-primary)]">
+                    {trust.apiRetrievalTime}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--ink-muted)]">Model calculation</dt>
+                  <dd className="text-right text-[var(--ink-primary)]">
+                    {trust.modelCalculationTime}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="axiom-subcard rounded-2xl p-3">
+              <div className="micro-label">Reported Fields</div>
+              <p className="mt-1.5 leading-relaxed">
+                {trust.reportedFields.length > 0
+                  ? trust.reportedFields.join(', ')
+                  : 'None verified'}
+              </p>
+            </div>
+            <div className="axiom-subcard rounded-2xl p-3">
+              <div className="micro-label">Estimated Fields</div>
+              <p className="mt-1.5 leading-relaxed">
+                {trust.estimatedFields.length > 0
+                  ? trust.estimatedFields.join(', ')
+                  : 'None'}
+              </p>
+            </div>
+            <div className="axiom-subcard rounded-2xl p-3">
+              <div className="micro-label">Unavailable Fields</div>
+              <p className="mt-1.5 leading-relaxed">
+                {trust.unavailableFields.length > 0
+                  ? trust.unavailableFields.join(', ')
+                  : 'None'}
+              </p>
+            </div>
+          </div>
+
+          {trust.sourceLinks.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="micro-label">Original Sources:</span>
+              {trust.sourceLinks.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+                >
+                  <span>{link.label}</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          ) : null}
+
+          <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+            AXIOM presents public market and statement data for educational and analytical research only. Nothing shown constitutes personalized investment advice.
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
+}

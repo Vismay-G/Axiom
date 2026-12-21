@@ -4,6 +4,30 @@ All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATC
 
 ---
 
+## [3.1.0] — 2026-12-21
+
+**v3.1.0 — Snapshot & Interface Overhaul**
+
+Major consumer-facing expansion introducing **AXIOM Snapshot** alongside a streamlined **Terminal** workspace, unified mode switching, and refined desktop and mobile ergonomics.
+
+### Added
+- **AXIOM Snapshot Experience:** Introduced a beginner-friendly, editorial financial research experience alongside **Terminal** via a persistent `[ Snapshot | Terminal ]` header switcher—reusing the same live market feeds, watchlists, and valuation engines with zero duplicated formulas.
+- **Guided First-Time Discovery:** New visitors start directly in Snapshot with `"Investing, explained."`, universal search, category shortcuts, and example assets, while existing Terminal users retain their familiar modeling workspace and deep links.
+- **30-Second Plain-English Summary & Assessment Cards:** Added a deterministic, rule-based `"The 30-second summary"` narrative, four expandable business checks (**Financial Health**, **Business Growth**, **Profitability**, **Valuation**), a currency-matched **"Where does the money go?"** breakdown, and bank-specific Residual Income explanations.
+- **Asset-Specific Mutual Fund, ETF & Crypto Snapshots:** Added dedicated views for Mutual Funds and ETFs (historical 1Y/3Y/5Y returns, verified historical growth illustrations, SIP compounding previews, and explicit disclosure of unavailable fund fields) and Crypto (Market Cap, FDV, circulating vs. uncapped maximum supply, drawdown from peak, and hypothetical network scenarios).
+- **Simplified Valuation & Balanced Takeaways:** Added an accessible **"Is the current price reasonable?"** comparison with model suppression for invalid inputs, custom-assumption indicators, and expandable **"What's going well"** and **"What to watch"** sections backed by exact figures.
+- **Trust & Data Transparency Layer:** Added an expandable **"How this analysis was prepared"** audit panel distinguishing live, delayed, stale, partial, and bundled seed data alongside reporting periods, observation timestamps, and original source links.
+
+### Changed
+- **Unified Two-Mode Architecture:** Removed the redundant `Pro` / Learner header toggle so **Snapshot** serves plain-English research and **Terminal** permanently provides the complete modeling experience with contextual metric tooltips.
+- **Refined Global Header & Navigation Hierarchy:** Rebalanced the top command bar (`AXIOM` lockup + `Snapshot | Terminal` selector, centered search, and right-aligned theme/share/export/Copilot actions), moved the sovereign yield benchmark into the model drivers panel, relocated the active asset badge into the workspace bar, moved **Install App** into the overflow menu, and removed placeholder rail items.
+
+### Fixed
+- **Mouse Wheel & Touchpad Scrolling:** Eliminated nested scroll-container traps and scroll-chaining blocks across desktop and mobile layouts so native wheel, touchpad, and touch scrolling work smoothly across cards and charts while keeping the top command bar sticky.
+- **Responsive Header & Mobile Ergonomics:** Tightened header spacing at tablet and narrow phone widths (`360px`–`768px`) to prevent search bar overlap and control clipping, and improved mobile watchlist chip wrapping and price header alignment.
+
+---
+
 ## [3.0.0] — 2026-12-20
 
 Major release bringing AXIOM to Android as an installable full-screen app alongside a standalone Progressive Web App (PWA) experience—automatically synced with every live web update.

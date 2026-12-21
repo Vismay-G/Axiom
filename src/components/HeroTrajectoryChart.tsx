@@ -9,7 +9,7 @@ import type {
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
-import { LearnSubtitle, TermLabel } from './TermPopover';
+import { TermLabel } from './TermPopover';
 
 interface HeroTrajectoryChartProps {
   ticker: TickerProfile;
@@ -255,7 +255,6 @@ export function HeroTrajectoryChart({
                 ? 'Excess Return & PV Trajectory'
                 : 'Cash Flow & Present Value'}
             </h2>
-            <LearnSubtitle text="Compares yearly cash generated (emerald) against what it's worth in today's money (charcoal)." />
           </button>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">

@@ -1,5 +1,4 @@
 import type { TickerProfile, ValuationMethodology } from '../types/valuation';
-import { LearnSubtitle } from './TermPopover';
 
 interface PeerMultiplesCardProps {
   ticker: TickerProfile;
@@ -20,7 +19,6 @@ export function PeerMultiplesCard({
           <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             Peer Multiples
           </h2>
-          <LearnSubtitle text="Compares this stock's price ratios against similar companies in its industry." />
         </div>
         <span className="truncate font-mono text-[11px] text-[var(--ink-muted)]">
           {ticker.sector}

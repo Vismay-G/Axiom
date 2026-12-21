@@ -1,25 +1,25 @@
-# AXIOM — Multi-Asset Valuation Terminal, Live News Wire & Android App
+# AXIOM — Snapshot & Multi-Asset Valuation Terminal
 
-> **Live Web Terminal:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Latest APK](https://github.com/Vismay-G/Axiom/releases/latest)
+> **Live Web App:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Signed APK (v3.0.0 TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Version v3.0.0](https://img.shields.io/badge/Release-v3.0.0-111113?style=flat-square)
+![Version v3.1.0](https://img.shields.io/badge/Release-v3.1.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Android TWA](https://img.shields.io/badge/Android-TWA_%2B_PWA-111113?style=flat-square&logo=android&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Hosted_on-Vercel-111113?style=flat-square&logo=vercel&logoColor=white)
 
-**AXIOM** is a full-stack **Multi-Asset Valuation Terminal, Live Market News Wire & Native Android App** available across **Web**, **Installable PWA**, and **Full-Screen Android TWA**. It supports Indian Equities (`NSE .NS`, `BSE .BO`), Global Equities (`NASDAQ`, `NYSE`, `LSE`, `TSE`), Mutual Funds & ETFs (`AMFI` + `MFapi.in`), Crypto & Tokens, and Live Financial News—pairing zero-lag client-side valuation and projection engines with real-time market data, automated accounting guardrails, and formula-driven `.xlsx` exports.
+**AXIOM** is a full-stack **Financial Research & Multi-Asset Valuation Platform** available across **Web**, **Installable PWA**, and **Full-Screen Android TWA**. It pairs **AXIOM Snapshot**—a beginner-friendly 30-second investment briefing experience—with **AXIOM Terminal**, a zero-lag institutional valuation workbench across Indian Equities (`NSE .NS`, `BSE .BO`), Global Equities (`NASDAQ`, `NYSE`, `LSE`, `TSE`), Mutual Funds & ETFs (`AMFI` + `MFapi.in`), Crypto & Tokens, and Live Financial News.
 
 ---
 
 ## Mobile App & Installation
 
 - **Android APK (Recommended on Android):**
-  1. Download `Axiom-v3.0.0.apk` from the [Latest GitHub Release](https://github.com/Vismay-G/Axiom/releases/latest).
-  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen with no browser address bar (verified via Digital Asset Links for `app.axiom.terminal`) and automatically receives all live web, engine, and market data updates with zero manual APK reinstalls.
+  1. Download the compatible signed [`Axiom-v3.0.0.apk`](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk) from [GitHub Releases](https://github.com/Vismay-G/Axiom/releases).
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.1.0** web, Snapshot, engine, and market data updates with zero APK reinstall required.
 - **Installable PWA (iOS, Android & Desktop):**
-  Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and click the in-app **Install App** option (or use your browser's *Add to Home Screen* / *Install* action) for a standalone app window.
+  Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and select **Install App** from the header `⋯` overflow menu (or your browser's *Add to Home Screen* / *Install* action).
 
 ---
 
@@ -37,11 +37,16 @@
 
 ## Key Capabilities
 
-- **Four Isolated Asset Workspaces:** Seamless single-line switching between **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (interactive Step-Up SIP & Lump-Sum wealth compounding calculator and 5×5 maturity matrix), and **Crypto** (Market Cap, FDV, circulating/max supply dilution, and ATH drawdown scenario calculator) with strictly isolated watchlists and state.
-- **Cross-Workspace Parity (`Pro` / Learner Mode, `Share`, & `.xlsx`):** The persistent **`Pro`** (default) / **Learner Mode** plain-English tooltip toggle, deep-link model sharing (`Share`), and formula-driven `.xlsx` workbook exports (`Export`) work identically across **all four asset workspaces**.
-- **Zero-Lag DCF & Residual Income Engine:** Client-side 5Y/10Y projections, bottom-up CAPM WACC modeling with live Sovereign 10Y yields, automatic Bank & NBFC accounting guardrails (`Residual Income` / Excess Return), inline-editable schedule overrides, interactive 5×5 sensitivity matrices, and formula-driven three-sheet `.xlsx` exports.
-- **Editorial Live Financial News & Market Pulse:** 68%/32% zero-thumbnail news wire with 6px color-coded semantic borders, persistent custom tag pinning, clickable ticker chips, contextual asset news prioritized below watchlists on mobile, and market-wide **Top Gainers** / **Top Losers** synced to active regional and asset-class filters (`India / NSE`, `Global Markets`, `Crypto`, `All Stories`).
-- **PWA + Android TWA Native Ergonomics:** Full-screen Trusted Web Activity (`app.axiom.terminal`), adaptive Light/Dark status bar & notch blending, Android hardware back-button dismissal for modals/drawers, overscroll lock, network-first HTML + network-only live API Service Worker (`sw.js`), universal `"Search markets..."` command bar (`Alt+A` / `⌘K` / `/`), and lag-free mobile theme crossfades alongside desktop circular View Transitions.
+- **Two Integrated Experiences (`Snapshot` & `Terminal`):**
+  - **AXIOM Snapshot:** Designed for everyday investors—opens with `"Investing, explained."` discovery for first-time visitors and delivers a deterministic **30-second summary**, four expandable business checks (**Financial Health**, **Business Growth**, **Profitability**, **Valuation**), a currency-normalized **"Where does the money go?"** breakdown, simplified valuation checks, evidence-backed **"What's going well"** / **"What to watch"** cards, and a full **Data Transparency** audit panel.
+  - **AXIOM Terminal:** Full institutional modeling experience with zero-lag client-side projections, **Axiom Copilot** + Valuation Football Field, inline-editable forecast schedules, `5×5` sensitivity matrices, and contextual hover/tap term tooltips across every workspace.
+- **Three-Level Navigation Architecture:**
+  - **Level 1:** Unified `[ Snapshot | Terminal ]` experience selector in the global header, preserving selected assets, watchlists, and model assumptions across switches.
+  - **Level 2:** Single-row asset workspace switcher across **Indian Stocks**, **Foreign Stocks**, **Mutual Funds** (interactive Step-Up SIP & Lump-Sum wealth compounding calculator and `5×5` maturity matrix), and **Crypto** (Market Cap, FDV, circulating/max supply dilution, and ATH drawdown scenarios).
+  - **Level 3:** Asset-specific analytical panels tailored to corporate FCFF, Bank/NBFC Residual Income, AMFI/ETF funds, or digital assets.
+- **Cross-Workspace Parity (`Share` & Formula-Driven `.xlsx`):** Deep-link model sharing (`Share`) and styled formula-driven `.xlsx` workbook exports (`Export .XLSX`) work identically across **all four asset workspaces** and preserve Snapshot/Terminal view context.
+- **Editorial Live Financial News & Market Pulse:** Zero-thumbnail news wire with semantic topic borders, persistent custom tag pinning, clickable ticker chips, asset-specific headlines, and market-wide **Top Gainers** / **Top Losers** synced to active regional and asset-class filters (`India / NSE`, `Global Markets`, `Crypto`, `All Stories`).
+- **PWA + Android TWA Native Ergonomics:** Full-screen Trusted Web Activity (`app.axiom.terminal`), adaptive Light/Dark status bar & notch blending, Android hardware back-button dismissal for modals/drawers, network-first HTML + network-only live API Service Worker (`sw.js`), universal `"Search markets..."` command bar (`Alt+A` / `⌘K` / `/`), and lag-free mobile theme crossfades alongside desktop circular View Transitions.
 
 ---
 
@@ -116,6 +121,14 @@ git clone https://github.com/Vismay-G/Axiom.git
 cd Axiom
 npm install
 npm run dev
+```
+
+Verify types, unit tests, and production bundle locally:
+
+```bash
+npx tsc --noEmit
+npm test
+npm run build
 ```
 
 ---

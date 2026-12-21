@@ -1,14 +1,13 @@
 import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
-import { useLearnContext } from '../context/LearnContext';
 import { computeBottomUpWacc } from '../engine/wacc';
 import type {
   DcfAssumptions,
   ValuationMethodology,
   WaccInputs,
 } from '../types/valuation';
-import { LearnSubtitle, TermLabel } from './TermPopover';
+import { TermLabel } from './TermPopover';
 
 interface AssumptionsWaccCardProps {
   assumptions: DcfAssumptions;
@@ -16,6 +15,8 @@ interface AssumptionsWaccCardProps {
   defaultAssumptions: DcfAssumptions;
   defaultWacc: WaccInputs;
   methodology: ValuationMethodology;
+  sovereignBenchmarkLabel?: string;
+  sovereignBenchmarkYield?: number;
   onChangeAssumptions: (patch: Partial<DcfAssumptions>) => void;
   onChangeWacc: (patch: Partial<WaccInputs>) => void;
   onResetTickerDefaults: () => void;
@@ -50,9 +51,7 @@ function SliderRow({
   onActivate,
   onChange,
 }: SliderRowProps) {
-  const ctx = useLearnContext();
-  const learnMode = ctx?.learnMode ?? false;
-  const showHint = learnMode || activeSlider === id;
+  const showHint = activeSlider === id;
   const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 
   const delta = value - defaultValue;
@@ -139,6 +138,8 @@ export function AssumptionsWaccCard({
   defaultAssumptions,
   defaultWacc,
   methodology,
+  sovereignBenchmarkLabel,
+  sovereignBenchmarkYield,
   onChangeAssumptions,
   onChangeWacc,
   onResetTickerDefaults,
@@ -158,11 +159,20 @@ export function AssumptionsWaccCard({
     <section className="axiom-card rounded-3xl p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <span className="micro-label">Model Drivers</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="micro-label">Model Drivers</span>
+            {sovereignBenchmarkLabel && sovereignBenchmarkYield !== undefined ? (
+              <span
+                className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-secondary)] tabular-nums"
+                title="Sovereign 10Y Benchmark Yield"
+              >
+                {sovereignBenchmarkLabel} {sovereignBenchmarkYield.toFixed(2)}%
+              </span>
+            ) : null}
+          </div>
           <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {isBank ? 'Excess Return Inputs' : 'DCF Assumptions'}
           </h2>
-          <LearnSubtitle text="Adjust future growth, profit margins, and risk to test fair value." />
         </div>
 
         <button

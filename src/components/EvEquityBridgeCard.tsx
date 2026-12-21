@@ -5,7 +5,7 @@ import type {
   TickerProfile,
   ValuationMethodology,
 } from '../types/valuation';
-import { LearnSubtitle, TermLabel } from './TermPopover';
+import { TermLabel } from './TermPopover';
 
 interface EvEquityBridgeCardProps {
   ticker: TickerProfile;
@@ -58,13 +58,6 @@ export function EvEquityBridgeCard({
           <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
             {isBank ? 'Book-to-Intrinsic Bridge' : 'EV-to-Equity Bridge'}
           </h2>
-          <LearnSubtitle
-            text={
-              isBank
-                ? 'Starts with book equity and adds future profits earned above cost of capital.'
-                : 'Adds future cash flows, adds cash, and subtracts debt to find shareholder value.'
-            }
-          />
         </div>
         <span className="shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--ink-muted)]">
           {ticker.currency} · {unit}

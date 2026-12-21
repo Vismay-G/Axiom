@@ -3,11 +3,13 @@ import type {
   CryptoAssumptions,
   CryptoScenarioId,
   DcfAssumptions,
+  ExperienceMode,
   SipAssumptions,
   WaccInputs,
 } from '../types/valuation';
 
 export interface SharedModelParams {
+  experience?: ExperienceMode;
   workspace?: AssetWorkspace;
   symbol?: string;
   assumptionsPatch?: Partial<DcfAssumptions>;
@@ -28,9 +30,11 @@ export function buildShareUrl(
   effectiveWacc: number,
   waccInputs: WaccInputs,
   isBank: boolean,
+  experience?: ExperienceMode,
 ): string {
   const params = new URLSearchParams();
   params.set('t', symbol);
+  if (experience) params.set('view', experience);
   if (isBank) {
     params.set('roe', assumptions.roe.toFixed(1));
     params.set('ret', assumptions.retentionRatio.toFixed(1));
@@ -47,24 +51,35 @@ export function buildShareUrl(
   params.set('rf', waccInputs.riskFreeRate.toFixed(2));
   params.set('beta', waccInputs.beta.toFixed(2));
 
-  const base = `${window.location.origin}${window.location.pathname}`;
+  const base =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://axiom-dcf.vercel.app/';
   return `${base}?${params.toString()}`;
 }
 
 /**
  * Encodes Mutual Fund ID & SIP/Lump-Sum inputs into a shareable deep link.
  */
-export function buildFundShareUrl(fundId: string, sip: SipAssumptions): string {
+export function buildFundShareUrl(
+  fundId: string,
+  sip: SipAssumptions,
+  experience?: ExperienceMode,
+): string {
   const params = new URLSearchParams();
   params.set('ws', 'funds');
   params.set('mf', fundId);
+  if (experience) params.set('view', experience);
   params.set('sip', String(Math.round(sip.monthlySip)));
   params.set('lump', String(Math.round(sip.initialLumpSum)));
   params.set('step', String(Math.round(sip.annualStepUpPct)));
   params.set('yr', String(Math.round(sip.horizonYears)));
   params.set('cagr', sip.expectedCagrPct.toFixed(1));
 
-  const base = `${window.location.origin}${window.location.pathname}`;
+  const base =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://axiom-dcf.vercel.app/';
   return `${base}?${params.toString()}`;
 }
 
@@ -74,20 +89,31 @@ export function buildFundShareUrl(fundId: string, sip: SipAssumptions): string {
 export function buildCryptoShareUrl(
   symbol: string,
   assumptions: CryptoAssumptions,
+  experience?: ExperienceMode,
 ): string {
   const params = new URLSearchParams();
   params.set('ws', 'crypto');
   params.set('c', symbol);
+  if (experience) params.set('view', experience);
   params.set('sc', assumptions.scenario);
   params.set('mcap', assumptions.targetMarketCapUsd.toFixed(1));
   params.set('dil', String(Math.round(assumptions.supplyDilutionPct)));
 
-  const base = `${window.location.origin}${window.location.pathname}`;
+  const base =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://axiom-dcf.vercel.app/';
   return `${base}?${params.toString()}`;
 }
 
 export function parseShareUrl(search: string): SharedModelParams | null {
   const params = new URLSearchParams(search);
+
+  const rawView = params.get('view')?.trim().toLowerCase();
+  const explicitView: ExperienceMode | undefined =
+    rawView === 'snapshot' || rawView === 'terminal'
+      ? (rawView as ExperienceMode)
+      : undefined;
 
   const num = (key: string): number | undefined => {
     const raw = params.get(key);
@@ -113,6 +139,7 @@ export function parseShareUrl(search: string): SharedModelParams | null {
 
     if (!fundId && Object.keys(sipPatch).length === 0) return null;
     return {
+      experience: explicitView ?? 'terminal',
       workspace: 'mutual_funds',
       fundId: fundId || undefined,
       sipPatch: Object.keys(sipPatch).length > 0 ? sipPatch : undefined,
@@ -135,6 +162,7 @@ export function parseShareUrl(search: string): SharedModelParams | null {
 
     if (!cryptoSymbol && Object.keys(cryptoPatch).length === 0) return null;
     return {
+      experience: explicitView ?? 'terminal',
       workspace: 'crypto',
       cryptoSymbol: cryptoSymbol || undefined,
       cryptoPatch: Object.keys(cryptoPatch).length > 0 ? cryptoPatch : undefined,
@@ -143,6 +171,9 @@ export function parseShareUrl(search: string): SharedModelParams | null {
 
   const symbol = params.get('t')?.trim().toUpperCase();
   if (!symbol && !params.has('g') && !params.has('wacc')) {
+    if (explicitView) {
+      return { experience: explicitView };
+    }
     return null;
   }
 
@@ -189,6 +220,7 @@ export function parseShareUrl(search: string): SharedModelParams | null {
   if (beta !== undefined) waccPatch.beta = beta;
 
   return {
+    experience: explicitView ?? 'terminal',
     symbol: symbol || undefined,
     assumptionsPatch: Object.keys(assumptionsPatch).length > 0 ? assumptionsPatch : undefined,
     waccPatch: Object.keys(waccPatch).length > 0 ? waccPatch : undefined,

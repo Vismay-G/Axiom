@@ -24,7 +24,7 @@ import type {
   ValuationResult,
   WaccInputs,
 } from '../types/valuation';
-import { LearnSubtitle, TermLabel } from './TermPopover';
+import { TermLabel } from './TermPopover';
 
 interface CopilotDrawerProps {
   open: boolean;
@@ -273,7 +273,6 @@ export function CopilotDrawer({
                         Spot {formatMoney(ticker.spotPrice, sym, 0)}
                       </span>
                     </div>
-                    <LearnSubtitle text="Compares 52-week trading price, peer ratios, and DCF range side-by-side." />
                   </div>
 
                   <div className="mt-2 space-y-3">

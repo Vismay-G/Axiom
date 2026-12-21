@@ -2,34 +2,24 @@ import { Check, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { AssetHeadlinesCard } from './components/AssetHeadlinesCard';
-import { AssumptionsWaccCard } from './components/AssumptionsWaccCard';
 import { CopilotDrawer } from './components/CopilotDrawer';
 import { CryptoWorkspace } from './components/CryptoWorkspace';
-import { DiagnosticsStrip } from './components/DiagnosticsStrip';
-import { EvEquityBridgeCard } from './components/EvEquityBridgeCard';
 import { FormulaPreviewModal } from './components/FormulaPreviewModal';
 import {
   GlobalSearchModal,
   type GlobalLiveMatch,
   type GlobalSavedAsset,
 } from './components/GlobalSearchModal';
-import { HeroTrajectoryChart } from './components/HeroTrajectoryChart';
 import { LeftIconRail } from './components/LeftIconRail';
 import { MarketNewsView, type NewsPriceChartTarget } from './components/MarketNewsView';
 import { MutualFundWorkspace } from './components/MutualFundWorkspace';
-import { PeerMultiplesCard } from './components/PeerMultiplesCard';
 import { PriceHistoryModal } from './components/PriceHistoryModal';
-import { ScheduleTableCard } from './components/ScheduleTableCard';
 import { SearchModal } from './components/SearchModal';
-import { SensitivityMatrixCard } from './components/SensitivityMatrixCard';
 import { SettingsResetModal } from './components/SettingsResetModal';
-import { SovereignYieldsCard } from './components/SovereignYieldsCard';
 import { TopCommandBar } from './components/TopCommandBar';
-import { TrackedEquitiesCard } from './components/TrackedEquitiesCard';
-import { ValuationSnapshotCard } from './components/ValuationSnapshotCard';
 import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
 import { LearnContext } from './context/LearnContext';
+import { TerminalEquityView } from './terminal/TerminalEquityView';
 import { useBackClose } from './hooks/useBackClose';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { SEED_CRYPTO_TOKENS } from './data/seedCrypto';
@@ -47,7 +37,7 @@ import {
 } from './engine/crypto';
 import { buildOverrideKey } from './engine/dcf';
 import { defaultSipAssumptions, evaluateSipProjection } from './engine/mutualFund';
-import { evaluateTicker, isEtfOrFund } from './engine/valuation';
+import { evaluateTicker } from './engine/valuation';
 import {
   checkBackendHealth,
   exportCryptoXlsx,
@@ -79,12 +69,17 @@ import {
   type EquityWorkspaceState,
   type MutualFundWorkspaceState,
 } from './services/storage';
+import { adaptCryptoToSnapshot } from './snapshot/adapters/cryptoAdapter';
+import { adaptEquityToSnapshot } from './snapshot/adapters/equityAdapter';
+import { adaptFundToSnapshot } from './snapshot/adapters/fundAdapter';
+import { SnapshotPage } from './snapshot/components/SnapshotPage';
 import type {
   AppTab,
   AssetWorkspace,
   CryptoAssumptions,
   CryptoProfile,
   DcfAssumptions,
+  ExperienceMode,
   MutualFundProfile,
   OverrideField,
   SipAssumptions,
@@ -152,8 +147,14 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
   const { canInstall: canInstallApp, promptInstall: handleInstallApp } =
     usePwaInstall();
-  const [isProMode, setIsProMode] = useState<boolean>(initialPrefs.isProMode);
-  const learnMode = !isProMode;
+  const [experienceMode, setExperienceMode] = useState<ExperienceMode>(
+    () => initialShared?.experience ?? initialPrefs.experienceMode,
+  );
+  const [snapshotHasSelection, setSnapshotHasSelection] = useState<boolean>(
+    () => Boolean(initialShared) || initialPrefs.snapshotHasSelection,
+  );
+  const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
+  const refreshedEquityRef = useRef<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
   const [activeWorkspace, setActiveWorkspace] = useState<AssetWorkspace>(() => {
     if (initialShared?.workspace) return initialShared.workspace;
@@ -322,8 +323,13 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    saveGlobalPrefs({ theme, isProMode, learnMode, activeWorkspace });
-  }, [theme, isProMode, learnMode, activeWorkspace]);
+    saveGlobalPrefs({
+      theme,
+      activeWorkspace,
+      experienceMode,
+      snapshotHasSelection,
+    });
+  }, [theme, activeWorkspace, experienceMode, snapshotHasSelection]);
 
   useEffect(() => {
     saveEquityWorkspace(WATCHLIST_IN_KEY, inState);
@@ -938,7 +944,8 @@ export function App() {
   const handleResetAll = useCallback(() => {
     clearPersistedState();
     setTheme('light');
-    setIsProMode(true);
+    setExperienceMode('snapshot');
+    setSnapshotHasSelection(false);
     setActiveWorkspace('indian_stocks');
     setInState({
       activeSymbol: SEED_INDIAN_TICKERS[0].symbol,
@@ -989,20 +996,144 @@ export function App() {
     [cryptoList, cryptoState.activeSymbol],
   );
 
+  // Shared Fund & Crypto calculations used by both Snapshot and Share/Export
+  const activeFundSip = useMemo<SipAssumptions>(
+    () => ({
+      ...defaultSipAssumptions(activeFund),
+      ...(mfState.sipById[activeFund.id] || {}),
+    }),
+    [activeFund, mfState.sipById],
+  );
+
+  const activeFundProjection = useMemo(
+    () => evaluateSipProjection(activeFund, activeFundSip),
+    [activeFund, activeFundSip],
+  );
+
+  const activeCryptoAssumptions = useMemo<CryptoAssumptions>(
+    () => ({
+      ...defaultCryptoAssumptions(activeCrypto),
+      ...(cryptoState.assumptionsBySymbol[activeCrypto.symbol] || {}),
+    }),
+    [activeCrypto, cryptoState.assumptionsBySymbol],
+  );
+
+  const activeCryptoValuation = useMemo(
+    () => evaluateCryptoScenario(activeCrypto, activeCryptoAssumptions),
+    [activeCrypto, activeCryptoAssumptions],
+  );
+
+  const snapshotModel = useMemo(() => {
+    if (activeWorkspace === 'mutual_funds') {
+      return adaptFundToSnapshot(activeFund, activeFundSip, activeFundProjection);
+    }
+    if (activeWorkspace === 'crypto') {
+      return adaptCryptoToSnapshot(
+        activeCrypto,
+        activeCryptoAssumptions,
+        activeCryptoValuation,
+      );
+    }
+    return adaptEquityToSnapshot(
+      activeTicker,
+      valuation,
+      activeAssumptions,
+      activeWacc,
+      activeOverrides,
+    );
+  }, [
+    activeWorkspace,
+    activeFund,
+    activeFundSip,
+    activeFundProjection,
+    activeCrypto,
+    activeCryptoAssumptions,
+    activeCryptoValuation,
+    activeTicker,
+    valuation,
+    activeAssumptions,
+    activeWacc,
+    activeOverrides,
+  ]);
+
+  // Background refresh active equity seed once per session (non-blocking, preserves custom assumptions)
+  useEffect(() => {
+    if (activeWorkspace !== 'indian_stocks' && activeWorkspace !== 'global_stocks') return;
+    if (!activeTicker.isSeed || activeTicker.provenance) return;
+    const key = activeTicker.symbol.toUpperCase();
+    if (refreshedEquityRef.current.has(key)) return;
+    refreshedEquityRef.current.add(key);
+
+    let cancelled = false;
+    void fetchLiveTicker(activeTicker.symbol)
+      .then(({ ticker: live, source }) => {
+        if (cancelled || source !== 'live') return;
+        const setter = isIndianSymbol(live.symbol) ? setInState : setGlobalState;
+        setter((prev) => ({
+          ...prev,
+          customTickers: [
+            { ...live, isSeed: true },
+            ...prev.customTickers.filter(
+              (t) => t.symbol.toUpperCase() !== live.symbol.toUpperCase(),
+            ),
+          ],
+        }));
+      })
+      .catch(() => {
+        // Keep bundled seed gracefully when offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWorkspace, activeTicker.symbol, activeTicker.isSeed, activeTicker.provenance]);
+
+  const handleRefreshActiveSnapshot = useCallback(async () => {
+    setRefreshingSnapshot(true);
+    try {
+      if (activeWorkspace === 'mutual_funds') {
+        const live = await fetchMutualFundDetail(activeFund.id);
+        handleAddOrUpdateFund({ ...live, isSeed: activeFund.isSeed });
+      } else if (activeWorkspace === 'crypto') {
+        const live = await fetchLiveCrypto(activeCrypto.symbol);
+        handleAddOrUpdateToken({ ...live, isSeed: activeCrypto.isSeed });
+      } else {
+        const { ticker: live, source } = await fetchLiveTicker(activeTicker.symbol);
+        if (source === 'live') {
+          const setter = isIndianSymbol(live.symbol) ? setInState : setGlobalState;
+          setter((prev) => ({
+            ...prev,
+            customTickers: [
+              { ...live, isSeed: activeTicker.isSeed },
+              ...prev.customTickers.filter(
+                (t) => t.symbol.toUpperCase() !== live.symbol.toUpperCase(),
+              ),
+            ],
+          }));
+        }
+      }
+    } catch {
+      // Preserve current data gracefully
+    } finally {
+      setRefreshingSnapshot(false);
+    }
+  }, [
+    activeWorkspace,
+    activeFund.id,
+    activeFund.isSeed,
+    activeCrypto.symbol,
+    activeCrypto.isSeed,
+    activeTicker.symbol,
+    activeTicker.isSeed,
+    handleAddOrUpdateFund,
+    handleAddOrUpdateToken,
+  ]);
+
   const handleShareModel = useCallback(async () => {
     let url: string;
     if (activeWorkspace === 'mutual_funds') {
-      const sip: SipAssumptions = {
-        ...defaultSipAssumptions(activeFund),
-        ...(mfState.sipById[activeFund.id] || {}),
-      };
-      url = buildFundShareUrl(activeFund.id, sip);
+      url = buildFundShareUrl(activeFund.id, activeFundSip, experienceMode);
     } else if (activeWorkspace === 'crypto') {
-      const assump: CryptoAssumptions = {
-        ...defaultCryptoAssumptions(activeCrypto),
-        ...(cryptoState.assumptionsBySymbol[activeCrypto.symbol] || {}),
-      };
-      url = buildCryptoShareUrl(activeCrypto.symbol, assump);
+      url = buildCryptoShareUrl(activeCrypto.symbol, activeCryptoAssumptions, experienceMode);
     } else {
       url = buildShareUrl(
         activeTicker.symbol,
@@ -1010,6 +1141,7 @@ export function App() {
         valuation.effectiveDiscountRate,
         activeWacc,
         valuation.methodology === 'residual_income',
+        experienceMode,
       );
     }
 
@@ -1023,15 +1155,16 @@ export function App() {
     window.setTimeout(() => setShareCopied(false), 2000);
   }, [
     activeWorkspace,
-    activeFund,
-    mfState.sipById,
-    activeCrypto,
-    cryptoState.assumptionsBySymbol,
+    activeFund.id,
+    activeFundSip,
+    activeCrypto.symbol,
+    activeCryptoAssumptions,
     activeTicker.symbol,
     activeAssumptions,
     valuation.effectiveDiscountRate,
     valuation.methodology,
     activeWacc,
+    experienceMode,
   ]);
 
   const handleExportXlsx = useCallback(async () => {
@@ -1113,13 +1246,12 @@ export function App() {
 
   const learnCtxValue = useMemo(
     () => ({
-      learnMode,
       ticker: activeTicker,
       assumptions: activeAssumptions,
       waccInputs: activeWacc,
       valuation,
     }),
-    [learnMode, activeTicker, activeAssumptions, activeWacc, valuation],
+    [activeTicker, activeAssumptions, activeWacc, valuation],
   );
 
   const breadcrumbSymbol =
@@ -1141,6 +1273,8 @@ export function App() {
   const isEquityWorkspace =
     activeTab === 'dcf' &&
     (activeWorkspace === 'indian_stocks' || activeWorkspace === 'global_stocks');
+  const isTerminalEquityWorkspace =
+    isEquityWorkspace && experienceMode === 'terminal';
 
   const undoLabel = undoToast
     ? undoToast.kind === 'mutual_funds'
@@ -1404,6 +1538,7 @@ export function App() {
 
   const handleSelectGlobalSaved = useCallback((item: GlobalSavedAsset) => {
     setActiveTab('dcf');
+    setSnapshotHasSelection(true);
     setActiveWorkspace(item.workspace);
     if (item.workspace === 'indian_stocks') {
       setInState((prev) => ({ ...prev, activeSymbol: item.id }));
@@ -1426,6 +1561,7 @@ export function App() {
         setCryptoState((prev) => ({ ...prev, activeSymbol: token.symbol }));
         setActiveWorkspace('crypto');
         setActiveTab('dcf');
+        setSnapshotHasSelection(true);
         return;
       }
 
@@ -1437,11 +1573,13 @@ export function App() {
         setMfState((prev) => ({ ...prev, activeId: detail.id }));
         setActiveWorkspace('mutual_funds');
         setActiveTab('dcf');
+        setSnapshotHasSelection(true);
         return;
       }
 
       await handleLookupLiveTicker(match.symbol);
       setActiveTab('dcf');
+      setSnapshotHasSelection(true);
     },
     [handleAddOrUpdateToken, handleAddOrUpdateFund, handleLookupLiveTicker],
   );
@@ -1451,15 +1589,17 @@ export function App() {
       <LearnContext.Provider value={learnCtxValue}>
         <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-300">
           <TopCommandBar
-            activeTicker={activeTicker}
             activeTab={activeTab}
+            experienceMode={experienceMode}
+            onSelectExperienceMode={(mode) => {
+              setExperienceMode(mode);
+              if (mode === 'terminal') {
+                setSnapshotHasSelection(true);
+              }
+            }}
             activeWorkspace={activeWorkspace}
-            breadcrumbSymbol={breadcrumbSymbol}
-            breadcrumbBadge={breadcrumbBadge}
             theme={theme}
             onToggleTheme={handleToggleTheme}
-            isProMode={isProMode}
-            onToggleProMode={() => setIsProMode((prev) => !prev)}
             onSelectTab={setActiveTab}
             onOpenSearch={() => setGlobalSearchOpen(true)}
             onShareModel={handleShareModel}
@@ -1473,9 +1613,10 @@ export function App() {
             onInstallApp={handleInstallApp}
           />
 
-          <div className="flex flex-1 overflow-x-hidden">
+          <div className="flex flex-1 overflow-x-clip">
             <LeftIconRail
               activeTab={activeTab}
+              experienceMode={experienceMode}
               onSelectTab={setActiveTab}
               onOpenSettings={() => setSettingsOpen(true)}
               backendOnline={backendStatus.online}
@@ -1487,16 +1628,96 @@ export function App() {
               {activeTab === 'dcf' ? (
                 <WorkspaceSwitcher
                   activeWorkspace={activeWorkspace}
-                  onSelectWorkspace={setActiveWorkspace}
+                  contextSymbol={breadcrumbSymbol}
+                  contextBadge={breadcrumbBadge}
+                  onSelectWorkspace={(ws) => {
+                    setActiveWorkspace(ws);
+                    if (experienceMode === 'snapshot') {
+                      setSnapshotHasSelection(true);
+                    }
+                  }}
                 />
               ) : null}
 
-              <main className="axiom-main-safe min-w-0 flex-1 overflow-y-auto p-3">
+              <main className="axiom-main-safe min-w-0 flex-1 p-3">
                 {activeTab === 'news' ? (
                   <MarketNewsView
                     watchlistSymbols={combinedWatchlistSymbols}
-                    onNavigateToAsset={handleNavigateFromNews}
+                    onNavigateToAsset={(sym) => {
+                      setSnapshotHasSelection(true);
+                      handleNavigateFromNews(sym);
+                    }}
                     onOpenPriceChart={handleOpenNewsPriceChart}
+                  />
+                ) : experienceMode === 'snapshot' ? (
+                  <SnapshotPage
+                    showEmptyState={!snapshotHasSelection}
+                    loadingAsset={false}
+                    model={snapshotModel}
+                    activeWorkspace={activeWorkspace}
+                    savedAssets={globalSavedAssets}
+                    inTickers={inTickers}
+                    globalTickers={globalTickers}
+                    mfList={mfList}
+                    cryptoList={cryptoList}
+                    activeTickerSymbol={activeTicker.symbol}
+                    activeFundId={activeFund.id}
+                    activeCryptoSymbol={activeCrypto.symbol}
+                    onSelectEquity={(sym) => {
+                      setSnapshotHasSelection(true);
+                      setCurrentEqState((prev) => ({ ...prev, activeSymbol: sym }));
+                    }}
+                    onSelectFund={(id) => {
+                      setSnapshotHasSelection(true);
+                      setMfState((prev) => ({ ...prev, activeId: id }));
+                    }}
+                    onSelectCrypto={(sym) => {
+                      setSnapshotHasSelection(true);
+                      setCryptoState((prev) => ({ ...prev, activeSymbol: sym }));
+                    }}
+                    onSelectCategory={(ws) => {
+                      setActiveWorkspace(ws);
+                      setSnapshotHasSelection(true);
+                    }}
+                    onSelectSavedFromEmpty={handleSelectGlobalSaved}
+                    onSelectLiveFromEmpty={handleSelectGlobalLive}
+                    onOpenSearch={() => setGlobalSearchOpen(true)}
+                    onOpenWorkspaceSearch={() => {
+                      if (
+                        activeWorkspace === 'indian_stocks' ||
+                        activeWorkspace === 'global_stocks'
+                      ) {
+                        setSearchOpen(true);
+                      } else {
+                        setGlobalSearchOpen(true);
+                      }
+                    }}
+                    onShowOverview={() => setSnapshotHasSelection(false)}
+                    isTracked={
+                      activeWorkspace === 'mutual_funds'
+                        ? mfList.some((f) => f.id.toUpperCase() === activeFund.id.toUpperCase())
+                        : activeWorkspace === 'crypto'
+                          ? cryptoList.some((c) => c.symbol.toUpperCase() === activeCrypto.symbol.toUpperCase())
+                          : allTickers.some((t) => t.symbol.toUpperCase() === activeTicker.symbol.toUpperCase())
+                    }
+                    onToggleWatchlist={() => {
+                      if (activeWorkspace === 'mutual_funds') {
+                        handleRemoveFund(activeFund);
+                      } else if (activeWorkspace === 'crypto') {
+                        handleRemoveToken(activeCrypto);
+                      } else {
+                        handleRemoveEquity(activeTicker);
+                      }
+                    }}
+                    onShare={handleShareModel}
+                    shareCopied={shareCopied}
+                    onOpenTerminal={() => {
+                      setSnapshotHasSelection(true);
+                      setExperienceMode('terminal');
+                    }}
+                    onOpenAllNews={() => setActiveTab('news')}
+                    onRefreshLive={handleRefreshActiveSnapshot}
+                    refreshingLive={refreshingSnapshot}
                   />
                 ) : activeWorkspace === 'mutual_funds' ? (
                   <MutualFundWorkspace
@@ -1589,136 +1810,39 @@ export function App() {
                     onSetSearchOpen={setSearchOpen}
                   />
                 ) : (
-                  <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-3 lg:grid-cols-12 xl:grid-cols-[minmax(265px,23fr)_minmax(0,45fr)_minmax(0,32fr)]">
-                    {/* Column 1 */}
-                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-4 xl:col-span-1">
-                      <TrackedEquitiesCard
-                        subtitle={
-                          isGlobalEquity
-                            ? 'US & Global Equities'
-                            : 'NSE / BSE Equities'
-                        }
-                        title="Watchlist"
-                        tickers={allTickers}
-                        activeSymbol={activeTicker.symbol}
-                        onSelectTicker={(sym) =>
-                          setCurrentEqState((prev) => ({
-                            ...prev,
-                            activeSymbol: sym,
-                          }))
-                        }
-                        onRemoveTicker={handleRemoveEquity}
-                        onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
-                        onOpenSearch={() => setSearchOpen(true)}
-                      />
-
-                      <div className="lg:hidden">
-                        <AssetHeadlinesCard
-                          symbol={activeTicker.symbol}
-                          query={activeTicker.name}
-                          maxItems={4}
-                          onOpenAllNews={() => setActiveTab('news')}
-                        />
-                      </div>
-
-                      <AssumptionsWaccCard
-                        assumptions={activeAssumptions}
-                        waccInputs={activeWacc}
-                        defaultAssumptions={activeTicker.defaultAssumptions}
-                        defaultWacc={activeTicker.defaultWacc}
-                        methodology={valuation.methodology}
-                        onChangeAssumptions={updateAssumptions}
-                        onChangeWacc={updateWacc}
-                        onResetTickerDefaults={handleResetTickerDefaults}
-                      />
-
-                      <EvEquityBridgeCard
-                        ticker={activeTicker}
-                        bridge={valuation.bridge}
-                        methodology={valuation.methodology}
-                      />
-                    </div>
-
-                    {/* Column 2 */}
-                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-1">
-                      <DiagnosticsStrip
-                        diagnostics={valuation.diagnostics}
-                        assumptions={activeAssumptions}
-                        effectiveDiscountRate={valuation.effectiveDiscountRate}
-                        isEtf={isEtfOrFund(activeTicker)}
-                      />
-
-                      <HeroTrajectoryChart
-                        ticker={activeTicker}
-                        rows={valuation.rows}
-                        horizonYears={activeAssumptions.horizonYears}
-                        methodology={valuation.methodology}
-                        onChangeHorizon={(horizonYears) =>
-                          updateAssumptions({ horizonYears })
-                        }
-                      />
-
-                      <SensitivityMatrixCard
-                        ticker={activeTicker}
-                        matrix={valuation.sensitivity}
-                        methodology={valuation.methodology}
-                        onSnapCoordinates={(wacc, terminalGrowth) =>
-                          updateAssumptions({
-                            terminalMethod: 'gordon',
-                            terminalGrowth,
-                            useCustomWacc: true,
-                            waccOverride: wacc,
-                          })
-                        }
-                      />
-
-                      <SovereignYieldsCard
-                        currentRiskFreeRate={activeWacc.riskFreeRate}
-                        onSelectRiskFreeRate={(yield10Y) => {
-                          updateAssumptions({ useCustomWacc: false });
-                          updateWacc({ riskFreeRate: yield10Y });
-                        }}
-                      />
-                    </div>
-
-                    {/* Column 3 */}
-                    <div className="flex min-w-0 flex-col gap-3 lg:col-span-12 xl:col-span-1">
-                      <ValuationSnapshotCard
-                        ticker={activeTicker}
-                        valuation={valuation}
-                        rippleActive={rippleYearIndex !== null}
-                        onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
-                      />
-
-                      <div className="hidden lg:block">
-                        <AssetHeadlinesCard
-                          symbol={activeTicker.symbol}
-                          query={activeTicker.name}
-                          onOpenAllNews={() => setActiveTab('news')}
-                        />
-                      </div>
-
-                      <ScheduleTableCard
-                        ticker={activeTicker}
-                        rows={valuation.rows}
-                        methodology={valuation.methodology}
-                        overrides={activeOverrides}
-                        rippleYearIndex={rippleYearIndex}
-                        onSetOverride={handleSetOverride}
-                        onResetOverrides={handleResetOverrides}
-                      />
-
-                      <PeerMultiplesCard
-                        ticker={activeTicker}
-                        methodology={valuation.methodology}
-                      />
-                    </div>
-                  </div>
+                  <TerminalEquityView
+                    isGlobalEquity={isGlobalEquity}
+                    allTickers={allTickers}
+                    activeTicker={activeTicker}
+                    activeAssumptions={activeAssumptions}
+                    activeWacc={activeWacc}
+                    activeOverrides={activeOverrides}
+                    valuation={valuation}
+                    rippleYearIndex={rippleYearIndex}
+                    onSelectTicker={(sym) =>
+                      setCurrentEqState((prev) => ({
+                        ...prev,
+                        activeSymbol: sym,
+                      }))
+                    }
+                    onRemoveTicker={handleRemoveEquity}
+                    onOpenPriceChart={(ticker) => setChartModalTicker(ticker)}
+                    onOpenSearch={() => setSearchOpen(true)}
+                    onOpenAllNews={() => setActiveTab('news')}
+                    onChangeAssumptions={updateAssumptions}
+                    onChangeWacc={updateWacc}
+                    onResetTickerDefaults={handleResetTickerDefaults}
+                    onChangeHorizon={(horizonYears) =>
+                      updateAssumptions({ horizonYears })
+                    }
+                    onSetOverride={handleSetOverride}
+                    onResetOverrides={handleResetOverrides}
+                  />
                 )}
               </main>
             </div>
 
-            {isEquityWorkspace ? (
+            {isTerminalEquityWorkspace ? (
               <CopilotDrawer
                 open={copilotOpen}
                 onClose={() => setCopilotOpen(false)}
@@ -1769,10 +1893,14 @@ export function App() {
                 }));
                 setUndoToast(null);
               }}
-              onSelectExisting={(sym) =>
-                setCurrentEqState((prev) => ({ ...prev, activeSymbol: sym }))
-              }
-              onLookupLiveTicker={handleLookupLiveTicker}
+              onSelectExisting={(sym) => {
+                setSnapshotHasSelection(true);
+                setCurrentEqState((prev) => ({ ...prev, activeSymbol: sym }));
+              }}
+              onLookupLiveTicker={async (sym) => {
+                await handleLookupLiveTicker(sym);
+                setSnapshotHasSelection(true);
+              }}
             />
           ) : null}
 
