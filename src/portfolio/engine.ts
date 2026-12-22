@@ -48,7 +48,7 @@ export function amounts(t: Tx, base: string) {
     .minus(charges);
   return { fx, charges, gross, net, cost: net.times(fx) };
 }
-export function validate(t: Tx, b: Book) {
+export function validate(t: Tx, b: Book, pending = false) {
   if (!types.includes(t.type) || !assets.includes(t.asset) || !b.accounts.includes(t.account))
     throw Error('Check transaction type, asset and account');
   if (
@@ -61,8 +61,8 @@ export function validate(t: Tx, b: Book) {
   if (
     t.symbol &&
     t.asset === 'Indian' &&
-    ((/\.NS$/.test(t.symbol) && t.exchange !== 'NSE') ||
-      (/\.BO$/.test(t.symbol) && t.exchange !== 'BSE'))
+    ((t.symbol.endsWith('.NS') && t.exchange !== 'NSE') ||
+      (t.symbol.endsWith('.BO') && t.exchange !== 'BSE'))
   )
     throw Error('Ticker and exchange differ');
   if (!currency(t.currency)) throw Error('Invalid currency');
@@ -91,7 +91,12 @@ export function validate(t: Tx, b: Book) {
   }
   if (t.type === 'STOCK_SPLIT' && +t.qty === 1) throw Error('Split ratio must change units');
   if (security(t) && !(+t.qty > 0)) throw Error('Positive quantity required');
-  if (!action(t) && !(transfer(t) && t.symbol) && !(+t.price > 0))
+  if (
+    !(pending && t.type === 'OPENING_BALANCE' && !t.price) &&
+    !action(t) &&
+    !(transfer(t) && t.symbol) &&
+    !(+t.price > 0)
+  )
     throw Error('Positive price or amount required');
   if (transfer(t) && (!b.accounts.includes(t.peer) || t.peer === t.account))
     throw Error('Choose another account for the transfer');
@@ -204,7 +209,10 @@ export function replay(b: Book, account: Scope = '') {
           lot(q, a.cost.neg());
           e.delta = q;
           if (t.type === 'OPENING_BALANCE')
-            issues.push({ t, msg: 'Opening basis only. Earlier flows unknown.' });
+            issues.push({
+              t,
+              msg: 'Opening basis only. Earlier flows unknown.',
+            });
         } else if (action(t)) {
           const id = JSON.stringify([k, from, t.date, t.type]);
           if (actions.has(id)) throw Error('Corporate action already recorded');
@@ -234,7 +242,13 @@ export function replay(b: Book, account: Scope = '') {
             l.qty = l.qty.minus(take);
             l.cost = l.cost.minus(cost);
             left = left.minus(take);
-            if (to) p.lots.push({ ...part, account: to, original: take, initial: cost });
+            if (to)
+              p.lots.push({
+                ...part,
+                account: to,
+                original: take,
+                initial: cost,
+              });
           }
           if (left.gt(0)) throw Error('Insufficient units in ' + from);
           if (to) {
@@ -258,7 +272,12 @@ export function replay(b: Book, account: Scope = '') {
     .filter((p) => p.events.length)
     .map((p) => {
       const lots = p.lots.filter((l) => include(l.account));
-      return { ...p, lots, qty: sum(lots.map((l) => l.qty)), cost: sum(lots.map((l) => l.cost)) };
+      return {
+        ...p,
+        lots,
+        qty: sum(lots.map((l) => l.qty)),
+        cost: sum(lots.map((l) => l.cost)),
+      };
     });
   return {
     holdings,

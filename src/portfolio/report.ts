@@ -128,9 +128,19 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
   });
   const open = rows.filter((h) => h.active);
   const cost = +sum(open.map((h) => h.cost));
-  const securities = rows.some((h) => !!h.unresolved || h.value === null)
-    ? null
-    : +sum(open.map((h) => new D(h.value!)));
+  const pending =
+    b.pending?.filter(
+      (t) =>
+        t.date <= date &&
+        (!account ||
+          (typeof account === 'string' ? account === t.account : account.includes(t.account))),
+    ) || [];
+  for (const t of pending)
+    issues.push({ t, msg: 'Acquisition cost unknown. Complete the opening position.' });
+  const securities =
+    pending.length > 0 || rows.some((h) => !!h.unresolved || h.value === null)
+      ? null
+      : +sum(open.map((h) => new D(h.value!)));
   const value = securities == null || cashBad ? null : +new D(securities).plus(b.cash ? r.cash : 0);
   const unreal = securities == null ? null : +new D(securities).minus(cost);
   const real = +sum(events.map((e) => e.real));

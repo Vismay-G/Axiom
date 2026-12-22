@@ -1,4 +1,4 @@
-import { currency, fingerprints, replay } from './engine';
+import { validate, currency, fingerprints, replay } from './engine';
 import { uid, type Book } from './model';
 const signature = new TextEncoder().encode('AXIOM-PF-01');
 async function key(password: string, salt: Uint8Array<ArrayBuffer>) {
@@ -34,7 +34,11 @@ export async function unseal(file: Blob, password: string): Promise<Book[]> {
     i = signature.length;
   if (!signature.every((n, j) => bytes[j] === n)) throw Error('Unsupported backup format');
   const body = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: bytes.slice(i + 16, i + 28), additionalData: signature },
+    {
+      name: 'AES-GCM',
+      iv: bytes.slice(i + 16, i + 28),
+      additionalData: signature,
+    },
     await key(password, bytes.slice(i, i + 16)),
     bytes.slice(i + 28),
   );
@@ -55,6 +59,31 @@ export async function unseal(file: Blob, password: string): Promise<Book[]> {
       new Set(b.rows.map((t: { id: string }) => t.id)).size !== b.rows.length
     )
       throw Error('Invalid portfolio');
+    if (b.disclosures !== undefined) {
+      if (!Array.isArray(b.disclosures)) throw Error('Invalid fund snapshots');
+      for (const d of b.disclosures)
+        if (
+          !Array.isArray(d.rows) ||
+          !currency(d.currency) ||
+          typeof d.name !== 'string' ||
+          ![
+            d.target,
+            d.detected ?? '',
+            d.published,
+            ...d.rows.flatMap((r: import('./holdings').HoldingLine) => [
+              r.value,
+              r.weight,
+              r.qty,
+              r.reference,
+            ]),
+          ].every((x) => typeof x === 'string' && (!x || /^-?\d+(?:\.\d+)?$/.test(x)))
+        )
+          throw Error('Invalid fund snapshot');
+    }
+    for (const t of b.pending || []) {
+      if (t.type !== 'OPENING_BALANCE' || t.price) throw Error('Invalid pending position');
+      validate(t, b, true);
+    }
     replay(b);
   }
   return books;
@@ -63,12 +92,21 @@ export function restore(books: Book[], incoming: Book, mode: string) {
   if (mode === 'New')
     return [
       ...books,
-      { ...incoming, id: uid(), archived: false, name: incoming.name + ' (restored)' },
+      {
+        ...incoming,
+        id: uid(),
+        archived: false,
+        name: incoming.name + ' (restored)',
+      },
     ];
   const existing = books.find((b) => b.id === incoming.id);
   if (!existing) throw Error('No matching ID. Restore as new.');
   if (mode === 'Replace') return books.map((b) => (b === existing ? incoming : b));
   if (existing.base !== incoming.base) throw Error('Base currency differs');
+  if (existing.disclosures?.length || incoming.disclosures?.length)
+    throw Error('Restore fund snapshots separately for review.');
+  if (existing.pending?.length || incoming.pending?.length)
+    throw Error('Restore pending positions separately for review.');
   const ids = new Map(existing.rows.map((t) => [t.id, t])),
     trades = new Set(existing.rows.map((t) => fingerprints(t).trade));
   const added = incoming.rows.filter((t) => {

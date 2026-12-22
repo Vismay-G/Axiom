@@ -51,7 +51,15 @@ export type Book = {
   base: string;
   accounts: string[];
   rows: Tx[];
-  batches: { id: string; source: string; count: number; date: string; undone?: boolean }[];
+  disclosures?: import('./holdings').Disclosure[];
+  pending?: Tx[];
+  batches: {
+    id: string;
+    source: string;
+    count: number;
+    date: string;
+    undone?: boolean;
+  }[];
   created: string;
   updated: string;
   archived?: boolean;
@@ -61,7 +69,12 @@ export type Book = {
   dismissed?: boolean;
   mapping?: Record<string, string>;
 };
-export type State = { rev: number; books: Book[]; active: string; hidden: boolean };
+export type State = {
+  rev: number;
+  books: Book[];
+  active: string;
+  hidden: boolean;
+};
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 export const today = () =>
@@ -148,6 +161,7 @@ export function revise(t: Tx, patch: Partial<Tx>): Tx {
 export function undo(b: Book, id: string): Book {
   return {
     ...b,
+    pending: b.pending?.filter((t) => t.batch !== id),
     rows: b.rows.map((t) => (t.batch === id && !t.void ? revise(t, { void: true }) : t)),
     batches: b.batches.map((x) => (x.id === id ? { ...x, undone: true } : x)),
   };

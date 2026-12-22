@@ -23,12 +23,9 @@ function axiomApiDevPlugin(): Plugin {
         else if (pathOnly === '/api/news') modulePath = '/api/news.ts';
         else if (pathOnly === '/api/movers') modulePath = '/api/movers.ts';
         else if (pathOnly === '/api/export-xlsx') modulePath = '/api/export-xlsx.ts';
-        else if (pathOnly.startsWith('/api/ticker/'))
-          modulePath = '/api/ticker/[symbol].ts';
-        else if (pathOnly.startsWith('/api/chart/'))
-          modulePath = '/api/chart/[symbol].ts';
-        else if (pathOnly.startsWith('/api/crypto/'))
-          modulePath = '/api/crypto/[symbol].ts';
+        else if (pathOnly.startsWith('/api/ticker/')) modulePath = '/api/ticker/[symbol].ts';
+        else if (pathOnly.startsWith('/api/chart/')) modulePath = '/api/chart/[symbol].ts';
+        else if (pathOnly.startsWith('/api/crypto/')) modulePath = '/api/crypto/[symbol].ts';
 
         if (!modulePath) return next();
 
@@ -88,6 +85,7 @@ function axiomApiDevPlugin(): Plugin {
 }
 
 export default defineConfig({
+  worker: { format: 'es' },
   plugins: [react(), tailwindcss(), axiomApiDevPlugin()],
   server: {
     port: 5173,

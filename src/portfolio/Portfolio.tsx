@@ -1,3 +1,4 @@
+import { Analysis } from './HoldingsReview';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BriefcaseBusiness,
@@ -278,6 +279,51 @@ function Workspace({
           <button onClick={() => run(update({ ...b, dismissed: true }))}>Dismiss</button>
         </footer>
       )}
+      {!!b.pending?.length && (
+        <section>
+          <details>
+            <summary>
+              {b.pending.length} opening positions awaiting cost · excluded from balances and
+              returns
+            </summary>
+            {!hidden &&
+              b.pending.map((t) => (
+                <form
+                  key={t.id}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const price = String(new FormData(e.currentTarget).get('basis'));
+                    run(
+                      update({
+                        ...b,
+                        pending: b.pending?.filter((x) => x.id !== t.id),
+                        rows: [...b.rows, { ...t, price }],
+                      }),
+                    );
+                  }}
+                >
+                  {t.date} · {t.account} · {t.symbol} × {t.qty} · {t.notes}
+                  <input name="basis" required placeholder="Acquisition price" />
+                  <button>Record opening cost</button>
+                </form>
+              ))}
+          </details>
+        </section>
+      )}
+      {!hidden && !!b.disclosures?.length && (
+        <section>
+          <h3>Fund snapshots & simulated portfolios</h3>
+          <p>Separate from your ledger and personal performance.</p>
+          {b.disclosures.map((d, i) => (
+            <details key={i}>
+              <summary>
+                {d.date} · {d.name} · {d.target ? 'Simulated' : 'Fund'}
+              </summary>
+              <Analysis data={d} />
+            </details>
+          ))}
+        </section>
+      )}
       <div key={tab} className="view">
         {tab === 'Import' ? (
           hidden ? (
@@ -336,7 +382,9 @@ function Workspace({
                     <b
                       style={
                         k === 'Total P&L' && !hidden && r.gain
-                          ? { color: r.gain > 0 ? 'var(--pos-ink)' : 'var(--neg-ink)' }
+                          ? {
+                              color: r.gain > 0 ? 'var(--pos-ink)' : 'var(--neg-ink)',
+                            }
                           : {}
                       }
                     >
@@ -388,7 +436,12 @@ function Workspace({
                   Withdrawals: m(r.withdrawals),
                   Active: r.open.length,
                   Exited: r.rows.length - r.open.length,
-                  'Largest weight': m(r.securities ? sorted[0]?.value! / r.securities : null, true),
+                  'Largest weight': m(
+                    r.securities && sorted[0]?.value != null
+                      ? sorted[0].value / r.securities
+                      : null,
+                    true,
+                  ),
                 }}
               />
             </section>

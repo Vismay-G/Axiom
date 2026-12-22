@@ -4,6 +4,16 @@ All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATC
 
 ---
 
+## [3.3.1] — 2026-12-22
+
+### Portfolio imports
+- Open Excel, CSV and TSV statements locally. Check the suggested worksheet, headings, statement date and market value units before importing.
+- Review automatic repairs, missing fields and excluded statement rows. Resolve company names through optional market search.
+- Record opening positions with known costs and keep reference valuations separate while costs are missing. Compare overlapping positions before importing again.
+- Analyze fund disclosures separately from personal holdings. Compare the reported total with accounting positions and inspect derivative exposure independently.
+- Resolve NSE equities, listed REITs and covered US stocks locally by ISIN. Review unmatched names and unsupported assets in groups.
+- Model a custom investment or scaling factor with fractional or whole units. See unallocated exposure and residual cash before saving.
+
 ## [3.3.0] — 2026-12-22
 
 ### Portfolio

@@ -566,3 +566,150 @@
     transform: translateY(3px);
   }
 }
+
+.pf .import-preview {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pf .import-preview :is(th, td):nth-child(-n + 5) {
+  text-align: left;
+}
+.pf .import-preview :is(th, td):is(:nth-child(6), :nth-child(8), :nth-child(9), :nth-child(10)) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pf .import-preview td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.pf .import-preview .import-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  margin: 3px;
+  border-radius: 99px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pf .import-pill.Ready {
+  color: #06734e;
+}
+.pf .import-pill:is(.Error, .Conflict) {
+  color: #b62240;
+}
+.pf .import-pill:is(.Duplicate, .Warning) {
+  color: #905400;
+}
+.pf .import-pill.Excluded {
+  color: var(--ink-secondary);
+}
+[data-theme='dark'] .pf .import-pill.Ready {
+  color: #6ee7b7;
+}
+[data-theme='dark'] .pf .import-pill:is(.Error, .Conflict) {
+  color: #fda4af;
+}
+[data-theme='dark'] .pf .import-pill:is(.Duplicate, .Warning) {
+  color: #fcd38a;
+}
+
+@media (min-width: 761px) {
+  .pf .import-preview tr td:not(:nth-child(2)):not(:nth-child(4)) {
+    white-space: nowrap;
+  }
+  .pf .import-preview tr td:nth-child(4) {
+    min-width: 100px;
+  }
+  .pf .import-preview tr td:nth-child(2) {
+    min-width: 180px;
+    max-width: 300px;
+  }
+}
+.pf .import-preview td small {
+  display: block;
+}
+
+.pf .hold-review {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf .holdings-grid {
+  max-height: 65vh;
+  overflow: auto;
+}
+.pf .holdings-grid th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-panel);
+  z-index: 2;
+}
+.pf .holdings-grid th:first-child {
+  z-index: 3;
+}
+.pf .holdings-grid td:first-child {
+  z-index: 1;
+  white-space: nowrap;
+}
+.pf .holdings-grid :is(td, th):nth-child(-n + 6),
+.pf .holdings-grid details {
+  text-align: left;
+}
+.pf .holdings-grid td:nth-child(2),
+.pf .holdings-grid details {
+  max-width: 240px;
+  min-width: 175px;
+  white-space: normal;
+}
+.pf .holdings-grid .import-pill {
+  display: inline-block;
+  padding: 4px 9px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 99px;
+  font-size: 12px;
+}
+.pf .hold-review b,
+.pf .holdings-grid td {
+  font-variant-numeric: tabular-nums;
+}
+.pf .hold-review label {
+  max-width: 100%;
+}
+.pf fieldset {
+  max-width: 100%;
+}
+.pf .hold-review [role='alert'] {
+  border-inline-start: 3px solid currentColor;
+  padding: 10px;
+}
+
+.pf .hold-review {
+  gap: 10px;
+}
+.pf .hold-review :is(footer, details, p) {
+  margin-block: 2px;
+}
+.pf .hold-review summary {
+  padding-block: 8px;
+}
+.pf .hold-review .stats {
+  margin: 4px 0;
+  gap: 12px;
+}
+.pf .hold-review .holdings-grid details {
+  border: 0;
+}
+.pf .holdings-grid td {
+  padding: 6px 9px;
+}
+.pf .holdings-grid button {
+  min-height: 38px;
+}
+.pf .holdings-grid summary {
+  cursor: pointer;
+}
+.pf .holdings-grid td:first-child {
+  background: var(--bg-panel);
+}
