@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.5.0 — Portfolio Intelligence & Risk Analytics · 2026-12-22
+
+### Performance and benchmarks
+
+- Compare portfolio growth with a price index, Bitcoin, gold futures or a weighted mix. See what the same deposits and withdrawals would have been worth alongside your portfolio.
+- Explore daily and rolling returns, calendar or April-start heatmaps and dated cash flows. Inspect the coverage behind each result.
+
+### Risk and diversification
+
+- Review drawdowns, recovery periods, historical losses and correlations. Enter a currency-specific risk-free rate to calculate excess-return ratios.
+- Explore exposure by security, account and available classifications. Inspect concentration thresholds and trace linked contributions to ledger entries.
+
+### Privacy and reliability
+
+- Historical analysis runs locally. Missing prices, unknown costs and unavailable benchmark series are flagged. Existing imports, reconciliation and backup formats are preserved.
+
 All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATCH`).
 
 ---

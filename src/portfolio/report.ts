@@ -1,9 +1,20 @@
-import { D, action, transfer, ticker, today, key, type Book, type Tx } from './model';
+import {
+  D,
+  action,
+  transfer,
+  source,
+  target,
+  ticker,
+  today,
+  key,
+  type Book,
+  type Tx,
+} from './model';
 import { replay, sum, zero, type Event, type Scope } from './engine';
 import { xirr, type Flow } from './xirr';
 import type { Markets, Series } from './markets';
 const day = 86400000;
-function quote(s: Series | undefined, date: string) {
+export function quote(s: Series | undefined, date: string) {
   if (!s) return;
   let lo = 0,
     hi = s.points.length;
@@ -54,7 +65,19 @@ function returns(
           : '';
   return { flows, ...(reason ? { rate: null, reason } : xirr(flows)) };
 }
-export function report(b: Book, account: Scope, data: Markets, date = today()) {
+export function report(
+  b: Book,
+  account: Scope,
+  data: Markets,
+  date = today(),
+  capture?: (
+    date: string,
+    marks: Record<string, number>,
+    prices: Record<string, number>,
+    accounts: Record<string, number>,
+    transfers: Record<string, number>,
+  ) => void,
+) {
   const r = replay({ ...b, rows: b.rows.filter((t) => t.date <= date) }, account),
     events = r.events,
     issues = r.issues;
@@ -69,7 +92,11 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
   function price(t: Tx, d: string) {
     const q = quote(series(t), d),
       fx = t.currency === b.base ? ([d, 1] as const) : quote(fxSeries(t), d);
-    if (!q || !fx || (d !== date && [q, fx].some(([v]) => Date.parse(d) - Date.parse(v) > 7 * day)))
+    if (
+      !q ||
+      !fx ||
+      ((capture || d !== date) && [q, fx].some(([v]) => Date.parse(d) - Date.parse(v) > 7 * day))
+    )
       return null;
     return new D(q[1]).times(fx[1]);
   }
@@ -217,19 +244,62 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
     net = zero(),
     invested = zero(),
     i = 0;
-  const first = events[0]?.t.date;
+  const included = (a: string) =>
+    !account || (typeof account === 'string' ? account === a : account.includes(a));
+  const units = new Map<string, Map<string, ReturnType<typeof zero>>>();
+  function adjust(k: string, a: string, delta: ReturnType<typeof zero>) {
+    if (!included(a)) return;
+    const byAccount = units.get(k) || new Map<string, ReturnType<typeof zero>>();
+    byAccount.set(a, (byAccount.get(a) || zero()).plus(delta));
+    units.set(k, byAccount);
+  }
+  const snapshots = capture ? [...pending].sort((a, b) => a.date.localeCompare(b.date)) : [];
+  let snapshotIndex = 0;
+  const first = [events[0]?.t.date, snapshots[0]?.date].filter(Boolean).sort()[0];
   const start = Math.max(Date.parse(first), Date.parse(date) - 1826 * day);
-  for (let ms = start; !pending.length && ms <= Date.parse(date); ms += day) {
+  for (let ms = start; (capture || !pending.length) && ms <= Date.parse(date); ms += day) {
     const d = new Date(ms).toISOString().slice(0, 10);
+    const transfers: Record<string, number> = Object.create(null);
+    const accounts: Record<string, number> = Object.create(null);
+    while (snapshotIndex < snapshots.length && snapshots[snapshotIndex].date <= d) {
+      const t = snapshots[snapshotIndex++],
+        k = key(t);
+      adjust(k, t.account, new D(t.qty));
+      balances.set(k, (balances.get(k) || zero()).plus(t.qty));
+    }
     while (i < events.length && events[i].t.date <= d) {
       const e = events[i++],
         k = key(e.t);
+      if (capture) {
+        const t = e.t;
+        if (transfer(t)) {
+          const id = t.symbol ? k : 'Cash',
+            amount = t.symbol ? new D(t.qty) : e.cost.abs();
+          adjust(id, source(t), amount.neg());
+          adjust(id, target(t), amount);
+          const worth = t.symbol
+            ? amount.toNumber() * Number(price(t, d) ?? NaN)
+            : b.cash
+              ? +amount
+              : 0;
+          if (t.date === d) {
+            for (const a of [source(t), target(t)])
+              if (included(a))
+                transfers[a] = (transfers[a] ?? 0) + (a === source(t) ? -worth : worth);
+          }
+        } else {
+          if (t.symbol) adjust(k, t.account, e.delta);
+          if (b.cash) adjust('Cash', t.account, e.cash);
+        }
+      }
       if (e.t.symbol) balances.set(k, (balances.get(k) || zero()).plus(e.delta));
       cash = cash.plus(e.cash);
       if (!external(e) && !transfer(e.t)) invested = invested.minus(e.cost);
       if (external(e)) invested = invested.plus(e.charges.times(e.fx));
       if (external(e)) net = net.plus(e.gross.times(e.fx).times(e.t.type === 'DEPOSIT' ? 1 : -1));
     }
+    const marks: Record<string, number> = {},
+      prices: Record<string, number> = {};
     let v = b.cash ? cash : zero(),
       missing = cashBad;
     for (const h of rows) {
@@ -240,11 +310,28 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
         missing = true;
         break;
       }
+      if (capture) {
+        for (const [account, q] of units.get(h.id) || [])
+          accounts[account] = (accounts[account] || 0) + Number(q.mul(p));
+        marks[h.id] = +q.mul(p);
+        if (series(h.t) && quote(series(h.t), d)?.[0] === d)
+          prices[h.id] =
+            +p /
+            (series(h.t)?.splits || []).reduce(
+              (factor, s) => (s.date > d ? factor * s.factor : factor),
+              1,
+            );
+      }
       v = v.plus(q.mul(p));
     }
+    if (b.cash) marks.Cash = +cash;
+    if (capture && b.cash)
+      for (const [account, v] of units.get('Cash') || [])
+        accounts[account] = (accounts[account] || 0) + Number(v);
+    capture?.(d, marks, prices, accounts, transfers);
     history.push({
       date: d,
-      value: d === date ? value : missing ? null : +v,
+      value: !capture && d === date ? value : missing ? null : +v,
       net: +net,
       invested: +invested,
     });

@@ -11,7 +11,7 @@ import type {
   ExperienceMode,
 } from '../types/valuation';
 
-export const APP_VERSION_LABEL = 'v3.4.1';
+export const APP_VERSION_LABEL = 'v3.5.0';
 
 interface LeftIconRailProps {
   id?: string;

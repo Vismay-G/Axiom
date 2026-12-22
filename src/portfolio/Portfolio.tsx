@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+const Intelligence = lazy(() => import('./Intelligence'));
 import { Analysis } from './HoldingsReview';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -241,7 +243,16 @@ function Workspace({
     <>
       {toolbar}
       <nav>
-        {['Overview', 'Holdings', 'Transactions', 'Performance', 'Import'].map((k) => (
+        {[
+          'Overview',
+          'Holdings',
+          'Transactions',
+          'Performance',
+          'Risk',
+          'Allocation',
+          'Attribution',
+          'Import',
+        ].map((k) => (
           <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => navigate(k)}>
             {k}
           </button>
@@ -324,7 +335,15 @@ function Workspace({
           ))}
         </section>
       )}
-      <div key={tab} className="view">
+      <div
+        key={['Performance', 'Risk', 'Allocation', 'Attribution'].includes(tab) ? 'analytics' : tab}
+        className="view"
+      >
+        {['Performance', 'Risk', 'Allocation', 'Attribution'].includes(tab) && !hidden && (
+          <Suspense fallback={<section>Loading analytics…</section>}>
+            <Intelligence {...{ b, data, tab, account: accounts.length ? accounts : account }} />
+          </Suspense>
+        )}
         {tab === 'Import' ? (
           hidden ? (
             <section>Show values to review a file.</section>
@@ -343,7 +362,17 @@ function Workspace({
         ) : tab === 'Transactions' ? (
           <Transactions {...view} initial={batch} />
         ) : tab === 'Performance' ? (
-          <Performance {...view} />
+          <details>
+            <summary>
+              Ledger performance · all dates · {b.base} ·{' '}
+              {b.cash ? 'including cash' : 'holdings only'}
+            </summary>
+            <Performance {...view} />
+          </details>
+        ) : ['Risk', 'Allocation', 'Attribution'].includes(tab) ? (
+          hidden ? (
+            <section>Show balances to view analytics.</section>
+          ) : null
         ) : empty ? (
           <section className="welcome">
             <div className="emblem">

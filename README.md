@@ -2,7 +2,7 @@
 
 > **Live Web App:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Signed APK (v3.0.0 TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Version v3.3.1](https://img.shields.io/badge/Release-v3.3.1-111113?style=flat-square)
+![Version v3.5.0](https://img.shields.io/badge/Release-v3.5.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
@@ -17,7 +17,7 @@
 
 - **Android APK (Recommended on Android):**
   1. Download the compatible signed [`Axiom-v3.0.0.apk`](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk) from [GitHub Releases](https://github.com/Vismay-G/Axiom/releases).
-  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.3.1** web, Portfolio, Snapshot, engine, and market data updates with zero APK reinstall required.
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.5.0** web, Portfolio, Snapshot, engine, and market data updates with zero APK reinstall required.
 - **Installable PWA (iOS, Android & Desktop):**
   Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and select **Install App** from the header `⋯` overflow menu (or your browser's *Add to Home Screen* / *Install* action).
 
@@ -159,3 +159,12 @@ npm run build
 ## Disclaimer
 
 Market prices, mutual fund NAVs, crypto metrics, news feeds, and financial statements are sourced from public Yahoo Finance, AMFI (`api.mfapi.in`), and RSS endpoints for educational and analytical purposes only. Nothing in this application constitutes investment advice.
+
+## Portfolio analytics · v3.5.0
+
+Select a book and account in Portfolio, then open Performance, Risk, Allocation or Attribution. The analytics controls leave your ledger and reconciliation history unchanged. The original all-date performance report remains available below the selected range.
+
+- MAX uses the available five-year price window. The opening close includes that day's activity. Daily returns remove closing flows and compound geometrically. Securities-only analysis treats settlements as boundary flows. Cash mode requires a funded ledger. Transfers crossing an account boundary use closing marks. No acquisition date is inferred for unknown-cost snapshots.
+- Yahoo Finance supplies historical closes, FX and optional current profiles. MFapi supplies fund NAVs. Prior marks can carry for seven calendar days. Splits are reversed in historical ledger prices and handled through position quantities. Price benchmarks exclude dividends. A mix such as `^NSEI:60,^GSPC:40` resets weights at each close. Benchmark amounts settle at the available closing mark, including on holidays. Gold futures do not represent spot gold. NIFTY 50 TRI, SENSEX TRI and MSCI World lack a verified series in this integration.
+- Risk uses daily calendar returns, including carried valuations, and 365 periods per year. The optional manual annual rate applies to the full period in the selected currency. Historical one-day tail losses use the worst rounded-up 5% and 1% of observations. Security correlations use common observed price periods. Classification data describes current instruments, with unknown entries retained.
+- Daily contributions equal net marked gains divided by opening value, multiplied by cumulative wealth through the prior day. The reconciliation tolerance is 0.00000001 in return units. FIFO gains and the change in unrealized value are complementary disclosures. They are not added to gross capital gains again.

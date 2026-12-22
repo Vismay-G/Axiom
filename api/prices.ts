@@ -2,9 +2,25 @@ import YahooFinance from 'yahoo-finance2';
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 export async function GET(req: Request) {
   const symbol = new URL(req.url).searchParams.get('symbol') || '';
-  if (!/^(?:[A-Z]{6}=X|[A-Z0-9&.-]{1,24})$/.test(symbol))
+  if (!/^(?:GC=F|[A-Z]{6}=X|\^?[A-Z0-9&.-]{1,24})$/.test(symbol))
     return new Response(null, { status: 400 });
   try {
+    if (new URL(req.url).searchParams.get('profile') === '1') {
+      const info = await yf.quoteSummary(symbol, { modules: ['assetProfile', 'price'] });
+      const profile = info.assetProfile,
+        price = info.price;
+      return Response.json(
+        {
+          country: profile?.country,
+          industry: profile?.industry,
+          sector: profile?.sector,
+          cap: price?.marketCap,
+          currency: price?.currency,
+          kind: price?.quoteType,
+        },
+        { headers: { 'Cache-Control': 's-maxage=86400' } },
+      );
+    }
     const r = await yf.chart(symbol, {
       period1: new Date(Date.now() - 5 * 366 * 86400000),
       interval: '1d',

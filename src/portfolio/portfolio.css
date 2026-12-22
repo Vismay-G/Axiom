@@ -713,3 +713,86 @@
 .pf .holdings-grid td:first-child {
   background: var(--bg-panel);
 }
+.pf nav,
+.pf .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: end;
+}
+.pf .intel {
+  margin-bottom: 16px;
+}
+.pf .intel .filters,
+.pf .intel details,
+.pf .metrics {
+  margin-block: 12px;
+}
+.pf .intel label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.pf .intel :is(input, select) {
+  max-width: 100%;
+}
+.pf .intel [aria-pressed='true'] {
+  background: var(--ink-primary);
+  color: var(--bg-panel);
+}
+.pf .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 12px;
+}
+.pf .metrics strong {
+  display: block;
+  font:
+    600 14px 'JetBrains Mono',
+    monospace;
+}
+.pf .intel .scroll {
+  overflow: auto;
+  max-height: 480px;
+}
+.pf .intel table {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+.pf .intel thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-panel);
+  z-index: 1;
+}
+.pf .intel summary {
+  cursor: pointer;
+}
+.pf .plot svg {
+  width: 100%;
+  height: 245px;
+  display: block;
+}
+.pf .plot:fullscreen {
+  background: var(--bg-panel);
+  padding: 20px;
+  overflow: auto;
+}
+.pf .plot:fullscreen svg {
+  height: 65vh;
+}
+.pf .plot input {
+  width: 100%;
+  accent-color: var(--ink-primary);
+}
+@media (max-width: 650px) {
+  .pf nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+  .pf .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+}
