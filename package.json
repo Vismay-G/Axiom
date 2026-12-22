@@ -1,7 +1,7 @@
 {
   "name": "axiom",
   "private": true,
-  "version": "3.2.0",
+  "version": "3.3.0",
   "type": "module",
   "description": "AXIOM — Institutional Discounted Cash Flow & Residual Income Valuation Terminal",
   "scripts": {
@@ -13,18 +13,25 @@
   "dependencies": {
     "@floating-ui/react": "^0.27.20",
     "@number-flow/react": "^0.5.10",
+    "decimal.js": "^10.6.0",
     "exceljs": "^4.4.0",
+    "idb": "^8.0.4",
     "lucide-react": "^0.511.0",
     "motion": "^12.16.0",
+    "papaparse": "^5.7.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "yahoo-finance2": "^4.0.6"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.7",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.5",
     "@vitejs/plugin-react": "^4.4.1",
+    "fake-indexeddb": "^6.2.9",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.1.7",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

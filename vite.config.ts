@@ -16,6 +16,7 @@ function axiomApiDevPlugin(): Plugin {
         let modulePath: string | null = null;
 
         if (pathOnly === '/api/health') modulePath = '/api/health.ts';
+        else if (pathOnly === '/api/prices') modulePath = '/api/prices.ts';
         else if (pathOnly === '/api/search') modulePath = '/api/search.ts';
         else if (pathOnly === '/api/peers') modulePath = '/api/peers.ts';
         else if (pathOnly === '/api/mf') modulePath = '/api/mf.ts';

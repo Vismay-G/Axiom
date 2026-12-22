@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+button[aria-pressed='true'] > .watchlist-star {
+  fill: #fbbf24;
+  stroke: #b77906;
+}
+
+:root[data-theme='dark'] button[aria-pressed='true'] > .watchlist-star {
+  fill: #fcd34d;
+  stroke: #fcd34d;
+}
+
 @layer base {
   :root[data-theme='dark'] {
     color-scheme: dark;

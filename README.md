@@ -2,7 +2,7 @@
 
 > **Live Web App:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Signed APK (v3.0.0 TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Version v3.2.0](https://img.shields.io/badge/Release-v3.2.0-111113?style=flat-square)
+![Version v3.3.0](https://img.shields.io/badge/Release-v3.3.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
@@ -17,11 +17,23 @@
 
 - **Android APK (Recommended on Android):**
   1. Download the compatible signed [`Axiom-v3.0.0.apk`](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk) from [GitHub Releases](https://github.com/Vismay-G/Axiom/releases).
-  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.2.0** web, Snapshot, engine, and market data updates with zero APK reinstall required.
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.3.0** web, Portfolio, Snapshot, engine, and market data updates with zero APK reinstall required.
 - **Installable PWA (iOS, Android & Desktop):**
   Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and select **Install App** from the header `⋯` overflow menu (or your browser's *Add to Home Screen* / *Install* action).
 
 ---
+
+## Portfolio
+
+Open **Portfolio** from the sidebar or the AXIOM mobile drawer. The local-first workspace uses IndexedDB on the current browser and origin. Separate portfolios can hold Indian and foreign equities and ETFs, AMFI mutual funds and crypto across multiple broker aliases.
+
+- **Start** with a manual trade or import [fictional transactions](docs/portfolio-fictional.csv) in a separate test portfolio. The sample uses invented executions on real instruments, so today's values will vary. Use one alias per broker account. Avoid entering identity and account numbers.
+- **Import** AXIOM CSV, the verified Zerodha equity header or a manually mapped CSV. Groww, Upstox and Angel One require mapping. Verify symbols, exchanges, currency, execution IDs and dates before confirming. Use ISO dates, AMFI scheme codes for plan variants and Yahoo symbols for overseas listings. Enter cash amounts in Price, extra bonus units in Quantity, and split factors as new units per old unit. Enter transfers once with both accounts. Review flagged fills and compare optional signed net cash totals separately. Internal checks cannot establish statement completeness.
+- **Accounting** uses decimal FIFO within each account. Purchases include charges, sales use net proceeds, and transfers preserve acquisition dates and costs. Enter reinvestments as income plus a purchase. Use the original currency and enter historical reporting-currency units per foreign unit. Cash settles on trade dates in the reporting currency. Settlement dates are informational. No foreign cash revaluation, short selling, automatic corporate actions or tax reporting.
+- **Performance** uses dated investment flows in holdings-only mode. Enable the cash ledger only with complete external flows. This switches portfolio XIRR to deposits, withdrawals and terminal value including cash. XIRR uses actual days over 365 with a bounded numerical search. Review sign changes and short periods carefully. Opening balances, missing valuations or ambiguous solutions can prevent a return. Historical values cover up to five years and use the last available close and FX within seven days, with gaps for insufficient coverage. Check delayed prices and split records against your broker.
+- **Privacy and backups**. Files, quantities, fees, purchase prices, notes and aliases remain local. Market lookups use search terms, public symbols, fund codes and FX pairs. Excel and CSV files are generated locally and are unencrypted. Masking only changes the display. Device storage may be cleared or evicted. Use **More → Backup portfolio**, save the encrypted file and keep its password separately. Restore on the target browser using **Restore backup**. Lost passwords cannot be recovered. No cloud sync. Large tradebooks need enough device memory for replay and export.
+
+The portfolio implementation is original TypeScript. [Chavanni](https://github.com/shantanugoel/chavanni) was reviewed for ledger and import design. Its [Zerodha sample](https://github.com/shantanugoel/chavanni/blob/main/tests/fixtures/zerodha_tradebook_sample.csv) informed the header check. No application source was copied.
 
 ## Interface Preview
 
@@ -71,6 +83,7 @@
 | `GET /api/movers` | Vercel Function (`yahoo-finance2`) | Category-synced market-wide Top Gainers & Losers (Yahoo screeners, Nifty 50/Next 50 basket, top-22 crypto universe) + watchlist quotes |
 | `POST /api/export-xlsx` | Vercel Function (`exceljs`) | Streams a styled, formula-driven `.xlsx` valuation workbook |
 | `GET /api/health` | Vercel Function | Lightweight runtime health check |
+| `GET /api/prices?symbol=` | Vercel Function | Daily Yahoo market and FX closes with split metadata for local portfolio replay |
 
 ---
 

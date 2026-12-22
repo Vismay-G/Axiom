@@ -2,6 +2,9 @@ import { Check, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { lazy, Suspense } from 'react';
+import { ticker as portfolioTicker } from './portfolio/model';
+const Portfolio = lazy(() => import('./portfolio/Portfolio'));
 import { CopilotDrawer } from './components/CopilotDrawer';
 import { CryptoWorkspace } from './components/CryptoWorkspace';
 import { FormulaPreviewModal } from './components/FormulaPreviewModal';
@@ -185,6 +188,10 @@ export function App() {
   const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
   const refreshedEquityRef = useRef<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
+  const [visitedPortfolio, setVisitedPortfolio] = useState(false);
+  useEffect(() => {
+    if (activeTab === 'portfolio') setVisitedPortfolio(true);
+  }, [activeTab]);
   const [activeWorkspace, setActiveWorkspace] = useState<AssetWorkspace>(() => {
     if (initialShared?.workspace) return initialShared.workspace;
     if (initialShared?.symbol) {
@@ -2158,10 +2165,52 @@ export function App() {
 
               <main
                 className={`axiom-main-safe min-w-0 flex-1 ${
-                  activeTab === 'dcf' ? '' : 'p-3'
+                  activeTab === 'news' ? 'p-3' : ''
                 }`}
               >
-                {activeTab === 'news' ? (
+                {(activeTab === 'portfolio' || visitedPortfolio) && (
+                  <Suspense fallback={null}>
+                    <Portfolio active={activeTab === 'portfolio'} open={async (t, mode) => {
+                      const symbol = portfolioTicker(t);
+                      const star = mode === 'Add to Watchlist';
+                      if (t.asset === 'Fund') {
+                        const fund = await fetchMutualFundDetail(symbol);
+                        if (star) return handleAddOrUpdateFund(fund);
+                        setEphemeralFund(fund);
+                        setMfState(prev => ({ ...prev, activeId: fund.id }));
+                        setActiveWorkspace('mutual_funds');
+                      } else if (t.asset === 'Crypto') {
+                        const token = await fetchLiveCrypto(symbol);
+                        if (star) return handleAddOrUpdateToken(token);
+                        setEphemeralToken(token);
+                        setCryptoState(prev => ({ ...prev, activeSymbol: token.symbol }));
+                        setActiveWorkspace('crypto');
+                      } else {
+                        const { ticker } = await fetchLiveTicker(symbol);
+                        const setter = t.asset === 'Indian' ? setInState : setGlobalState;
+                        if (star) {
+                          setter(prev => ({ ...prev,
+                            removedSeedSymbols: prev.removedSeedSymbols.filter(x => x !== ticker.symbol),
+                            customTickers: [ticker, ...prev.customTickers.filter(x => x.symbol !== ticker.symbol)]
+                          }));
+                          return;
+                        }
+                        setEphemeralTicker(ticker);
+                        setter(prev => ({ ...prev, activeSymbol: ticker.symbol }));
+                        setActiveWorkspace(t.asset === 'Indian' ? 'indian_stocks' : 'global_stocks');
+                      }
+                      setExperienceMode(mode === 'Terminal' ? 'terminal' : 'snapshot');
+                      setTerminalEquityTab('overview');
+                      setSnapshotHasSelection(true);
+                      setActiveTab('dcf');
+                      requestAnimationFrame(() => {
+                        if (mode === 'Related news') document.getElementById('snapshot-news')?.scrollIntoView();
+                        else window.scrollTo(0, 0);
+                      });
+                    }} />
+                  </Suspense>
+                )}
+                {activeTab === 'portfolio' ? null : activeTab === 'news' ? (
                   <MarketNewsView
                     watchlistSymbols={combinedWatchlistSymbols}
                     onNavigateToAsset={(sym) => {

@@ -4,6 +4,24 @@ All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATC
 
 ---
 
+## [3.3.0] — 2026-12-22
+
+### Portfolio
+- Track stocks, ETFs, mutual funds and crypto across portfolios and brokerage accounts. Inspect FIFO purchase lots, realised gains, open positions, income and expenses.
+- Review allocation and historical values, then inspect the dated cash flows behind each annualised return. Choose holdings-only reporting or include a complete cash ledger.
+
+### Imports and reports
+- Add transactions individually or review CSVs before importing. Check duplicates, correct rows, compare cash totals and undo a batch with a fresh balance check.
+- Export a nine-sheet Excel report or separate holdings and transaction CSVs directly from the browser.
+
+### Mobile and navigation
+- Review CSV entries on small screens with quantities, charges and duplicate decisions grouped together. Saved watchlist stars now appear in gold in Snapshot and Terminal.
+
+### Privacy and recovery
+- Hide financial figures and keep records on this device. Save password-protected backups to move portfolios between browsers or recover local history.
+
+---
+
 ## [3.2.0] — 2026-12-22
 
 **v3.2.0 — Advanced Valuation & Risk Analysis + Terminal Workspace Redesign**

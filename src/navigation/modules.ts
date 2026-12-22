@@ -1,4 +1,4 @@
-import { Calculator, Newspaper, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { BriefcaseBusiness, Calculator, Newspaper, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import type { AppTab, AssetWorkspace, ExperienceMode } from '../types/valuation';
 
 export type NavModuleGroup = 'primary' | 'utility';
@@ -36,6 +36,14 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
     icon: Calculator,
     group: 'primary',
     destination: { kind: 'tab', tab: 'dcf' },
+  },
+  {
+    id: 'portfolio',
+    label: 'Portfolio',
+    tooltip: 'Portfolio & investment tracking',
+    icon: BriefcaseBusiness,
+    group: 'primary',
+    destination: { kind: 'tab', tab: 'portfolio' },
   },
   {
     id: 'news',

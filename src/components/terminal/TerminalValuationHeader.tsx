@@ -108,7 +108,7 @@ export function TerminalValuationHeader({
                       className="flex h-8 w-8 items-center justify-center text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)]"
                     >
                       <Star
-                        className="h-3.5 w-3.5"
+                        className="watchlist-star h-3.5 w-3.5"
                         fill={isStarred ? 'currentColor' : 'none'}
                         aria-hidden="true"
                       />

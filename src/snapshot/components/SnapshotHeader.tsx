@@ -143,7 +143,7 @@ export function SnapshotHeader({
                       className="flex h-8 w-8 items-center justify-center text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
                     >
                       <Star
-                        className="h-3.5 w-3.5"
+                        className="watchlist-star h-3.5 w-3.5"
                         fill={isTracked ? 'currentColor' : 'none'}
                         aria-hidden="true"
                       />

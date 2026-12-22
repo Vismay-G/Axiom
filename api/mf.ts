@@ -122,8 +122,8 @@ async function searchMutualFunds(query: string): Promise<unknown[]> {
   return merged;
 }
 
-async function fetchAmfiDetail(code: string): Promise<Record<string, unknown> | null> {
-  const key = `AMFI:${code}`;
+async function fetchAmfiDetail(code: string, daily = false): Promise<Record<string, unknown> | null> {
+  const key = `AMFI:${code}${daily ? ':daily' : ''}`;
   const cached = detailCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
@@ -166,7 +166,7 @@ async function fetchAmfiDetail(code: string): Promise<Record<string, unknown> | 
 
   const fiveYearsAgoMs = latest.ms - 5 * 365.25 * 86_400_000;
   const recent5Y = asc.filter((p) => p.ms >= fiveYearsAgoMs);
-  const history = downsample(recent5Y.length > 10 ? recent5Y : asc, 90).map((p) => ({
+  const history = (daily ? recent5Y : downsample(recent5Y.length > 10 ? recent5Y : asc, 90)).map((p) => ({
     date: p.date,
     nav: Number(p.nav.toFixed(4)),
   }));
@@ -174,10 +174,10 @@ async function fetchAmfiDetail(code: string): Promise<Record<string, unknown> | 
   const schemeName = json.meta.scheme_name;
   const retrievedAt = new Date().toISOString();
   const profile = {
-    id: key,
+    id: `AMFI:${code}`,
     source: 'amfi',
     schemeCode: String(json.meta.scheme_code || code),
-    symbol: key,
+    symbol: `AMFI:${code}`,
     name: schemeName,
     amc: json.meta.fund_house || 'AMFI Mutual Fund',
     category: json.meta.scheme_category || json.meta.scheme_type || 'Mutual Fund',
@@ -354,7 +354,7 @@ export async function GET(request: Request): Promise<Response> {
     if (symbol && /^[A-Za-z0-9.\-:]{1,20}$/.test(symbol)) {
       if (symbol.toUpperCase().startsWith('AMFI:')) {
         const extracted = symbol.slice(5);
-        const fund = await fetchAmfiDetail(extracted);
+        const fund = await fetchAmfiDetail(extracted, url.searchParams.get('interval') === '1d');
         if (fund) return new Response(JSON.stringify(fund), { status: 200, headers });
       }
       const fund = await fetchYahooFundDetail(symbol);

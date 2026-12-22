@@ -1,0 +1,7 @@
+Date,Account,Asset Type,Symbol,Exchange,ISIN,Transaction Type,Quantity,Price,Currency,Brokerage,Taxes,Other Charges,Reference ID,Notes,Time,Settlement,FX,Other account,Name,Sector,STT,GST,Stamp duty,Exchange charges
+2025-01-02,Main,Indian,TCS,NSE,INE467B01029,BUY,100,100,INR,0,0,0,SAMPLE1,Fictional example,,,,,Tata Consultancy Services,Technology,,,,
+2025-02-03,Main,Indian,TCS,NSE,INE467B01029,BUY,50,120,INR,0,0,0,SAMPLE2,Fictional example,,,,,Tata Consultancy Services,Technology,,,,
+2025-03-03,Main,Indian,TCS,NSE,INE467B01029,SELL,120,150,INR,0,0,0,SAMPLE3,Fictional example,,,,,Tata Consultancy Services,Technology,,,,
+2025-04-01,Main,Foreign,AAPL,NASDAQ,,BUY,0.5,200,USD,1,0,0,SAMPLE4,Fictional example,,,85,,Apple,Technology,,,,
+2025-05-02,Main,Crypto,BTC-USD,CRYPTO,,BUY,0.00001234,44956.86,USD,0,0,0,SAMPLE5,Fictional example,,,85,,Bitcoin,,,,,
+2025-06-02,Main,Fund,120503,AMFI,,SIP,12.5,100,INR,0,0,0,SAMPLE6,Fictional example,,,,,Axis ELSS Tax Saver Fund,,,,,

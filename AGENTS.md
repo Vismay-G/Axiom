@@ -60,6 +60,13 @@ For every release pushed to GitHub and deployed to production:
 - **Single-Label Asset Workspace Tabs (Permanent Rule):** Top asset workspace selector tabs MUST display only primary labels across every responsive variant (`Indian Stocks`, `Foreign Stocks`, `Mutual Funds`, `Crypto` on desktop; `India`, `Global`, `Funds`, `Crypto` in a single non-scrolling row on mobile). Never reintroduce secondary subtitle or exchange descriptions (`NSE / BSE`, `US / Global`, `AMFI & ETFs`, `Tokens`) inside workspace tabs.
 - **Pre-Delivery Visual Self-Audit:** Verify every UI change in both Light Mode and Dark Mode across mobile (`390×844`) and desktop (`1440×900`) before reporting completion.
 
+## Portfolio guardrails
+
+- Keep portfolio ledgers, imports, audit history and reports local by default. Never transmit transaction data, balances, quantities, aliases or files to external APIs, logs, analytics, service worker caches or share links. Only use the minimum public identifiers needed for market data.
+- Derive holdings and returns from the ledger. Never fabricate investment data, silently delete duplicate candidates or present incomplete returns as reconciled. Identify missing prices, FX and ambiguous cash flows.
+- Require deterministic regression tests for financial calculations, including corrections and complete replay. Preserve account-level lot isolation and atomic writes.
+- Preserve backward compatibility with versioned encrypted backups and test migration and restore paths before changing database schemas.
+
 ## Changelog Writing Standard
 
 - Write `CHANGELOG.md` as a clean, human-readable product changelog (Linear / Vercel style)—lead with what changed for the user, not code-level diffs.

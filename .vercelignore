@@ -1,0 +1,11 @@
+.env*
+*.db
+*.sqlite*
+*.tsbuildinfo
+*.keystore
+*.jks
+*.apk
+dcf logo.png
+android/
+dist/
+scripts/

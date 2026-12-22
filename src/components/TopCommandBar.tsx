@@ -199,7 +199,7 @@ export function TopCommandBar({
           className="hidden h-4 w-px bg-[var(--border-divider)] sm:block"
         />
 
-        {/* Level 1 Experience Selector: [ Snapshot | Terminal ] */}
+        {activeTab === 'portfolio' ? <strong className="text-sm">Portfolio</strong> :
         <div
           role="tablist"
           aria-label="AXIOM Experience"
@@ -239,7 +239,7 @@ export function TopCommandBar({
               </button>
             );
           })}
-        </div>
+        </div>}
       </div>
 
       {/* CENTRE: Universal Market Search */}
