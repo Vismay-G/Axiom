@@ -45,7 +45,7 @@ export async function workbook(r: Report) {
     'Portfolio Summary',
     ['As of ' + r.date, r.base],
     [
-      ['Remaining basis', total('D', r.cost)],
+      ['Remaining basis', total('D', r.incompleteBasis ? null : r.cost)],
       ['Securities', total('F', r.securities)],
       ['Cash', r.cash ?? 'Holdings only'],
       ['Total value', r.value ?? 'Incomplete'],
@@ -80,7 +80,7 @@ export async function workbook(r: Report) {
       x.t.symbol,
       x.t.exchange,
       +x.qty,
-      +x.cost,
+      x.unknown ? null : +x.cost,
       x.price,
       x.active && x.value != null
         ? { formula: 'C' + (i + 2) + '*E' + (i + 2), result: x.value }

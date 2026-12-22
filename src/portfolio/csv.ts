@@ -51,6 +51,49 @@ export const ledgerCsv = (rows: Tx[]) =>
   csv([Object.values(fields), ...rows.map((t) => keys.map((k) => t[k]))]);
 const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const aliases: Record<string, string> = {
+  stockname: 'symbol',
+  tradetimestamp: 'time',
+  exchangesegment: 'segment',
+  transactioncharges: 'exchangeFee',
+  tradingcode: 'symbol',
+  tradedon: 'date',
+  tradedatetime: 'date',
+  txndatetime: 'date',
+  txndate: 'date',
+  settlementdate: 'settlement',
+  transactiontype: 'type',
+  buysellindicator: 'type',
+  bs: 'type',
+  buysellflag: 'type',
+  transaction: 'type',
+  stockcode: 'symbol',
+  scripcode: 'symbol',
+  scripname: 'symbol',
+  tradingsym: 'symbol',
+  amficode: 'symbol',
+  schemecode: 'symbol',
+  schemename: 'name',
+  executedquantity: 'qty',
+  tradeqty: 'qty',
+  tradedquantity: 'qty',
+  tradedqty: 'qty',
+  noofunits: 'qty',
+  balanceunits: 'qty',
+  nav: 'price',
+  traderate: 'price',
+  executionprice: 'price',
+  buyprice: 'avg',
+  tradeno: 'ref',
+  tradenumber: 'ref',
+  exchangetradeid: 'ref',
+  orderid: 'order',
+  orderno: 'order',
+  foliono: 'folio',
+  folio: 'folio',
+  exchangetransactioncharges: 'exchangeFee',
+  securitiestransactiontax: 'stt',
+  stampduty: 'stamp',
+  totalgst: 'gst',
   tradedate: 'date',
   transactiondate: 'date',
   tradingsymbol: 'symbol',
@@ -69,6 +112,8 @@ for (const k of keys) aliases[clean(fields[k])] = k;
 export type Mapping = Record<string, string>;
 
 export const extra = {
+  order: 'Order ID',
+  folio: 'Folio',
   weight: 'Portfolio weight',
   avg: 'Acquisition price',
   current: 'Market price',
@@ -117,6 +162,8 @@ const strong = new Set(
 );
 const score = (row: string[]) => new Set(row.map(field).filter((k) => strong.has(k))).size;
 type Sheet = {
+  cas?: import('./cas').Cas;
+  accountId?: string;
   name: string;
   filename?: string;
   grid: string[][];
@@ -224,7 +271,11 @@ export function normalize(sheets: Sheet[], index = 0, manual?: number) {
     if (original >= 0 && !map.name) map.name = String(original);
     map.symbol = String(qualifiedColumn);
   }
-  if (!map.date && map.time !== undefined && clean(header[+map.time]) === 'orderexecutiontime')
+  if (
+    !map.date &&
+    map.time !== undefined &&
+    ['orderexecutiontime', 'tradetimestamp'].includes(clean(header[+map.time]))
+  )
     map.date = map.time;
   if (!map.symbol && map.name !== undefined) {
     map.symbol = map.name;
@@ -278,23 +329,28 @@ export function normalize(sheets: Sheet[], index = 0, manual?: number) {
     return { cells, n: start + i + 2, reason, edits: {} as Mapping };
   });
   return {
+    cas: sheets[index].cas,
+    accountId: sheets[index].accountId,
     title:
       grid
         .slice(0, start)
         .flat()
         .find((c) => c.trim())
         ?.trim() || sheets[index].name,
-    document: classify(
-      banner +
-        ' ' +
-        (sheets[index].filename || '') +
-        ' ' +
-        sheets[index].name +
-        ' ' +
-        header.join(' '),
-      map,
-      snapshot,
-    ),
+    document:
+      sheets[index].cas && map.type
+        ? 'Detailed CAS'
+        : classify(
+            banner +
+              ' ' +
+              (sheets[index].filename || '') +
+              ' ' +
+              sheets[index].name +
+              ' ' +
+              header.join(' '),
+            map,
+            snapshot,
+          ),
     reporting: /₹|\b(?:rs|inr|rupees)\b/i.test(banner + ' ' + valueHeader)
       ? 'INR'
       : (valueHeader + ' ' + banner)
@@ -370,11 +426,42 @@ export type Options = {
   defaultAction?: string;
   scale?: number;
 
+  prices?: Record<string, { currency: string; price?: number }>;
+  complete?: boolean;
+  broker?: string;
+  openings?: number[];
+  replace?: number[];
   batch: string;
 };
 export function inspect(file: FileData, o: Options, progress?: (value: number) => void) {
-  const { b } = o,
-    skip = new Set(o.skip),
+  const b = { ...o.b, rows: [...o.b.rows], pending: [...(o.b.pending || [])] };
+  const replaced: Tx[] = [],
+    restored: Tx[] = [];
+  const approvedOpenings = new Set(o.openings);
+  const replace = new Set(o.replace);
+  const existing = new Map<string, Tx>(),
+    consumed = new Set<string>();
+  const identity = (t: Tx) => JSON.stringify([t.account, t.asset, t.isin || ticker(t), t.currency]);
+  const folios = new Map<string, string>();
+  const openings = new Map<string, Tx>();
+  const openingKey = (t: Tx) => JSON.stringify([t.account, t.asset, ticker(t), t.currency]);
+  for (const t of [...b.rows, ...b.pending])
+    if (!t.void) {
+      if (t.folio) folios.set(t.account, t.folio);
+      if (t.type === 'OPENING_BALANCE') {
+        openings.set(identity(t), t);
+        openings.set(openingKey(t), t);
+      }
+    }
+  const signature = (t: Tx) =>
+    JSON.stringify([
+      identity(t),
+      t.date,
+      buy(t) ? 'BUY' : sell(t) ? 'SELL' : t.type,
+      new D(t.qty || 0).toFixed(6),
+    ]);
+  const buckets = new Map<string, Tx[]>();
+  const skip = new Set(o.skip),
     keep = new Set(o.keep);
   const refs = new Map<string, string>(),
     trades = new Map<string, string>();
@@ -385,6 +472,7 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
     if (ref && refs.has(ref)) return refs.get(ref) === trade ? 'Duplicate' : 'Conflict';
     const similar = JSON.stringify([
       t.account,
+      t.folio || '',
       t.asset,
       t.exchange,
       ticker(t),
@@ -417,23 +505,42 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
     if (!possible || ref) trades.set(trade, ref);
     return possible ? 'Warning' : 'Ready';
   }
-  b.rows.filter((t) => !t.void).forEach(register);
-  const approved: Tx[] = [],
+  for (const t of b.rows)
+    if (!t.void) {
+      register(t);
+      const ref = fingerprints(t).ref;
+      if (ref) existing.set(ref, t);
+      const k = signature(t),
+        list = buckets.get(k) || [];
+      list.push(t);
+      buckets.set(k, list);
+    }
+  const distributions: Tx[] = [],
+    approved: Tx[] = [],
     pending: Tx[] = [];
   const snapshot = o.snapshot ?? file.snapshot;
   const analysis = snapshot ? prepare(file, o, o.master ?? new Map()) : undefined;
-  const positions = snapshot ? replay(b).holdings : [];
+  const positions = snapshot
+    ? replay({
+        ...b,
+        rows: b.rows.filter((t) => !o.statement || t.date <= o.statement),
+      }).holdings
+    : [];
   let valuation = new D(0);
   const quantities = new Map<string, InstanceType<typeof D>>();
   const identities = (t: Tx, account = t.account) =>
     [ticker(t), t.isin].filter(Boolean).map((id) => JSON.stringify([account, t.asset, id]));
+  const scope = new Map<string, Tx>(),
+    reportedIds = new Set<string>();
   function record(t: Tx, account: string, qty: string) {
+    if (o.complete && account === o.account) scope.set(key(t), t);
     for (const k of identities(t, account))
       quantities.set(k, (quantities.get(k) ?? new D(0)).plus(qty));
   }
   for (const h of positions)
     for (const lot of h.lots) if (lot.qty.gt(0)) record(h.t, lot.account, lot.qty.toFixed());
-  for (const t of b.pending || []) record(t, t.account, t.qty);
+  for (const t of b.pending || [])
+    if (!o.statement || t.date <= o.statement) record(t, t.account, t.qty);
   const listings = new Map<string, Tx | null>();
   for (const x of b.rows)
     if (!x.void && x.isin) {
@@ -454,6 +561,11 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
     const t = blank(o.account, o.currency);
     t.asset = o.asset;
     t.batch = o.batch;
+    let reinvest = false;
+    let comparison: Tx | undefined,
+      ledger = '',
+      reconciliation = '';
+    t.broker = o.broker;
     t.type = '' as Tx['type'];
     const autoFixes: string[] = [],
       issues: string[] = [];
@@ -474,6 +586,24 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
         throw Error(reason);
       }
       for (const k of keys) t[k] = (get(k) || t[k]) as never;
+      if (file.cas?.broker && t.asset === 'Indian') t.broker = file.cas.broker;
+      t.order = get('order');
+      t.folio = file.accountId || get('folio');
+      t.reportedAmount = get('amount');
+      if (t.folio) {
+        if (folios.has(t.account) && folios.get(t.account) !== t.folio)
+          issues.push('Choose a separate destination account for each folio');
+        else if (!skip.has(n)) folios.set(t.account, t.folio);
+      }
+      if (/^(NSE|BSE)[_ -]?(?:EQ|CM)$/i.test(get('segment')) && !t.exchange)
+        t.exchange = get('segment').slice(0, 3).toUpperCase();
+      if (/^(FO|F&O|NFO|BFO|MCX|CDS|(?:BSE|NSE)[_ -]?(?:FO|FNO))$/i.test(get('segment')))
+        throw Error('Unsupported derivatives segment');
+      const qualified = t.symbol.match(/^(NSE|BSE):(.+)$/i);
+      if (qualified) {
+        t.exchange = qualified[1].toUpperCase();
+        t.symbol = qualified[2];
+      }
       if (line) {
         t.isin = line.isin;
         t.symbol = line.symbol;
@@ -501,8 +631,28 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
 
         t.price = get('avg');
       } else {
-        const raw = t.type.toUpperCase().replaceAll(' ', '_');
-        const actions: Mapping = { B: 'BUY', PURCHASE: 'BUY', S: 'SELL' };
+        const raw = t.type.toUpperCase().replace(/[ -]+/g, '_');
+        if (/STP|SWITCH|SWP|IDCW/.test(raw)) t.notes = [raw, t.notes].filter(Boolean).join(' ');
+        reinvest = /^(IDCW|DIVIDEND)_REINVESTMENT$/.test(raw);
+        const actions: Mapping = {
+          IDCW_REINVESTMENT: 'BUY',
+          DIVIDEND_REINVESTMENT: 'BUY',
+          LUMP_SUM: 'BUY',
+          LUMPSUM: 'BUY',
+          SWP: 'REDEMPTION',
+          REDEEM: 'REDEMPTION',
+          STP_IN: 'BUY',
+          STP_OUT: 'REDEMPTION',
+          SWITCH_IN: 'BUY',
+          SWITCH_OUT: 'REDEMPTION',
+          IDCW_PAYOUT: 'DIVIDEND',
+          DIVIDEND_PAYOUT: 'DIVIDEND',
+          UNIT_TRANSFER_IN: 'TRANSFER_IN',
+          UNIT_TRANSFER_OUT: 'TRANSFER_OUT',
+          B: 'BUY',
+          PURCHASE: 'BUY',
+          S: 'SELL',
+        };
         t.type = (
           Object.hasOwn(actions, raw) ? actions[raw] : raw || o.defaultAction || ''
         ) as Tx['type'];
@@ -723,9 +873,28 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
           }
         }
         if (!t.price && !reference) issues.push('Missing cost or reference price');
+        for (const id of identities(t)) reportedIds.add(id);
         const prior = identities(t)
           .map((k) => quantities.get(k))
           .find(Boolean);
+        ledger = prior?.toFixed() || '0';
+        reconciliation = !prior
+          ? 'Missing in AXIOM'
+          : prior.eq(qty)
+            ? 'Matched'
+            : qty.gt(0) && prior.div(qty).isInteger()
+              ? 'Possible Corporate Action'
+              : 'Quantity Mismatch';
+        const quote = o.prices?.[ticker(t)];
+        if (
+          reconciliation === 'Matched' &&
+          t.date === o.statement &&
+          reference &&
+          quote?.price &&
+          quote.currency === t.currency &&
+          new D(reference).minus(quote.price).abs().gt('0.01')
+        )
+          reconciliation = 'Valuation Mismatch';
         if (prior)
           issues.push(
             'Existing position · ' +
@@ -750,18 +919,111 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
       const a = validate(t, b, unknown);
       if (unknown) {
         autoFixes.push('Cost unknown · held outside returns');
-        if (!analysisOnly && !skip.has(n)) pending.push(t);
+        if (!analysisOnly && !skip.has(n)) {
+          t.reference = reference;
+          pending.push(t);
+        }
       }
       fee = a.charges.toString();
       amount = ['OPENING_BALANCE', 'TRANSFER_IN', 'TRANSFER_OUT'].includes(t.type)
         ? '0'
         : a.net.toString();
       if (!analysisOnly && !unknown && !skip.has(n)) {
+        const ref = fingerprints(t).ref;
+        comparison = ref ? existing.get(ref) : undefined;
+        const group = buckets.get(signature(t));
+        if (!comparison && group) {
+          while (group.length && consumed.has(group.at(-1)!.id)) group.pop();
+          const candidate = group.at(-1);
+          if (
+            candidate &&
+            (!candidate.ref || !ref || candidate.broker !== t.broker) &&
+            (!candidate.folio || !t.folio || candidate.folio === t.folio) &&
+            (!candidate.time || !t.time || candidate.time === t.time)
+          )
+            comparison = group.pop();
+        }
+        if (comparison) consumed.add(comparison.id);
+        if (
+          reinvest &&
+          (!t.reportedAmount || !new D(numeric(t.reportedAmount)).abs().eq(a.net.abs()))
+        )
+          throw Error('Reinvestment needs an exact distribution amount matching net cost');
+        if ((buy(t) || sell(t)) && t.reportedAmount) {
+          const reported = new D(numeric(t.reportedAmount)).abs();
+          if (
+            reported.minus(a.gross).abs().gt('0.01') &&
+            reported.minus(a.net.abs()).abs().gt('0.01')
+          )
+            throw Error(
+              'Reported amount differs from gross and net. Check units, price and charges.',
+            );
+        }
         status = register(t);
+        if (comparison && status !== 'Duplicate') {
+          const old = validate(comparison, b);
+          status =
+            old.net.minus(a.net).abs().gt('0.01') ||
+            new D(comparison.price || 0)
+              .minus(t.price || 0)
+              .abs()
+              .gt('0.0001') ||
+            status === 'Conflict'
+              ? 'Conflict'
+              : 'Warning';
+          if (replace.has(n)) {
+            if (replaced.includes(comparison)) throw Error('Existing record already paired');
+            replaced.push(comparison);
+            status = 'Ready';
+            autoFixes.push('Replace ' + comparison.id);
+          } else if (keep.has(n) && status === 'Conflict') {
+            if (ref && existing.has(ref)) {
+              t.notes += ' Original ref ' + t.ref;
+              t.ref = '';
+            }
+            status = 'Warning';
+          }
+        }
+        const opening = openings.get(identity(t)) || openings.get(openingKey(t));
+        if (
+          !snapshot &&
+          opening &&
+          t.date <= opening.date &&
+          status !== 'Duplicate' &&
+          (buy(t) || sell(t))
+        ) {
+          if (!approvedOpenings.has(n))
+            throw Error(
+              'History overlaps opening ' +
+                opening.qty +
+                ' on ' +
+                opening.date +
+                '. Reconcile before replacement.',
+            );
+          if (!replaced.includes(opening) && !restored.includes(opening)) {
+            if (b.pending.includes(opening)) restored.push(opening);
+            else replaced.push(opening);
+          }
+        }
         if (status === 'Warning') issue = 'Similar execution. Confirm separate fill.';
         if (status === 'Duplicate') issue = 'Execution ID already present';
-        if (status === 'Conflict') issue = 'Execution ID has different terms';
+        if (status === 'Conflict') issue = 'Material terms differ';
         if (status === 'Ready' || (status === 'Warning' && keep.has(n))) {
+          if (reinvest) {
+            const payout: Tx = {
+              ...t,
+              id: uid(),
+              type: 'DIVIDEND',
+              qty: '',
+              ref: '',
+              price: a.net.abs().toFixed(),
+              notes: 'Reinvested distribution · ' + t.id,
+            };
+            for (const fee of fees) payout[fee] = '';
+            net = net.plus(validate(payout, b).cost);
+            distributions.push(payout);
+            autoFixes.push('Include matching distribution ' + payout.price);
+          }
           approved.push(t);
           if (buy(t)) {
             purchases = purchases.minus(a.cost);
@@ -815,6 +1077,10 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
               ),
           )
         : autoFixes,
+      comparison,
+      ledger,
+      reconciliation,
+      account: t.account,
       reference,
       reason,
       date: t.date,
@@ -831,6 +1097,30 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
   let error = '',
     projected: string[][] = [];
   try {
+    const ids = new Set(replaced.map((t) => t.id));
+    b.rows = b.rows.filter((t) => !ids.has(t.id));
+    for (const opening of [...replaced, ...restored].filter((t) => t.type === 'OPENING_BALANCE')) {
+      const asOf = replay(
+        {
+          ...b,
+          rows: b.rows.concat(approved).filter((t) => t.date <= opening.date),
+        },
+        opening.account,
+      );
+      const qty = asOf.holdings.find(
+        (h) =>
+          identity({ ...h.t, account: opening.account }) === identity(opening) ||
+          openingKey({ ...h.t, account: opening.account }) === openingKey(opening),
+      )?.qty;
+      if (!qty?.eq(opening.qty))
+        throw Error(
+          'Opening mismatch. History reconstructs ' +
+            (qty || 0) +
+            ' of ' +
+            opening.qty +
+            '. Retain opening and obtain missing history.',
+        );
+    }
     projected = replay({ ...b, rows: b.rows.concat(approved) }).holdings.map((h) => [
       h.t.symbol,
       h.t.exchange,
@@ -840,8 +1130,73 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
   } catch (e) {
     error = (e as Error).message;
   }
+  const controls: {
+    symbol: string;
+    ledger: string;
+    qty: string;
+    difference: string;
+    status: string;
+    date: string;
+  }[] = [];
+  if (!snapshot && !error && file.cas?.controls.length) {
+    const dated = new Map<string, Map<string, InstanceType<typeof D>>>();
+    for (const c of file.cas.controls) {
+      if (!dated.has(c.date)) {
+        const totals = new Map<string, InstanceType<typeof D>>();
+        const add = (t: Tx, q: string) => {
+          for (const id of new Set([t.symbol.replace(/\.(NS|BO)$/, ''), t.isin].filter(Boolean)))
+            totals.set(id, (totals.get(id) || new D(0)).plus(q));
+        };
+        try {
+          const asOf = replay(
+            { ...b, rows: b.rows.concat(approved).filter((t) => t.date <= c.date) },
+            o.account,
+          );
+          for (const h of asOf.holdings) add(h.t, h.qty.toFixed());
+          for (const t of b.pending) if (t.account === o.account && t.date <= c.date) add(t, t.qty);
+        } catch (e) {
+          error = (e as Error).message;
+          break;
+        }
+        dated.set(c.date, totals);
+      }
+      const totals = dated.get(c.date)!;
+      const ledger = totals.get(c.isin) ?? totals.get(c.symbol) ?? new D(0);
+      const diff = new D(c.qty).minus(ledger);
+      controls.push({
+        symbol: c.symbol || c.isin,
+        ledger: ledger.toFixed(),
+        qty: c.qty,
+        date: c.date,
+        difference: (diff.gt(0) ? '+' : '') + diff.toFixed(),
+        status: diff.isZero()
+          ? 'Matched'
+          : ledger.isZero()
+            ? 'Missing in AXIOM'
+            : 'Quantity Mismatch',
+      });
+    }
+  }
+  const absent = o.complete
+    ? [...scope.values()].flatMap((t) => {
+        const ids = identities(t, o.account);
+        if (ids.some((id) => reportedIds.has(id))) return [];
+        return [
+          {
+            symbol: t.symbol,
+            ledger: quantities.get(ids[0])?.toFixed() || '0',
+            account: o.account,
+          },
+        ];
+      })
+    : [];
   return {
+    controls,
+    absent,
     preview,
+    distributions,
+    replaced,
+    restored,
     approved,
     pending,
     analysis,
@@ -861,18 +1216,28 @@ export function inspect(file: FileData, o: Options, progress?: (value: number) =
 }
 export type Review = ReturnType<typeof inspect>;
 export function commitBatch(b: Book, review: Review, source: string) {
-  if (review.error || (!review.approved.length && !review.pending.length))
+  const duplicatesOnly =
+    review.preview.some((r) => r.status === 'Duplicate') &&
+    review.preview.every((r) => ['Duplicate', 'Excluded'].includes(r.status));
+  if (review.error || (!duplicatesOnly && !review.approved.length && !review.pending.length))
     throw Error('No valid batch');
-  const id = (review.approved[0] ?? review.pending[0]).batch || uid();
+  const id = (review.approved[0] ?? review.pending[0])?.batch || uid();
+  const ids = new Set(review.replaced.map((x) => x.id));
   return {
     ...b,
-    rows: b.rows.concat(review.approved),
-    pending: [...(b.pending || []), ...review.pending],
+    rows: b.rows
+      .map((t) => (ids.has(t.id) ? { ...t, void: true, replacedBy: id } : t))
+      .concat(review.approved, review.distributions),
+    pending: [
+      ...(b.pending || []).filter((t) => !review.restored.some((x) => x.id === t.id)),
+      ...review.pending,
+    ],
     batches: [
       ...b.batches,
       {
         id,
-        count: review.approved.length + review.pending.length,
+        restored: review.restored,
+        count: review.approved.length + review.pending.length + review.distributions.length,
         date: new Date().toISOString(),
         source,
       },

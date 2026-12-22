@@ -143,7 +143,7 @@ export function EquityForecastTab({
           </span>
         </div>
 
-        <div className="w-full overflow-x-auto">
+        <div className="w-full overflow-x-auto axiom-table-frame">
           <table className="w-max min-w-full border-collapse text-right font-mono text-[13px] tabular-nums">
             <thead>
               <tr className="border-b border-[var(--border-divider)] text-[11px] font-medium text-[var(--ink-muted)]">

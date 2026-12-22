@@ -9,6 +9,7 @@ export const documents = [
   'Mutual fund portfolio disclosure',
   'Consolidated portfolio statement',
   'Generic investment holdings',
+  'Detailed CAS',
 ];
 export function classify(text: string, map: Mapping, snapshot: boolean) {
   if (map.type && (map.date || /tradebook|transaction history/i.test(text))) return documents[1];

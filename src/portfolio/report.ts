@@ -74,10 +74,49 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
     return new D(q[1]).times(fx[1]);
   }
   const cashBad = b.cash && issues.some((i) => i.msg.startsWith('Cash'));
-  const rows = r.holdings.map((h) => {
+  const pending =
+    b.pending?.filter(
+      (t) =>
+        t.date <= date &&
+        (!account ||
+          (typeof account === 'string' ? account === t.account : account.includes(t.account))),
+    ) || [];
+  for (const t of pending)
+    issues.push({ t, msg: 'Acquisition cost unknown. Complete the opening position.' });
+  const missingBasis = new Map<string, Tx>();
+  const positions = new Map(r.holdings.map((h) => [key(h.t), h]));
+  for (const t of pending) {
+    const id = key(t);
+    if (!missingBasis.has(id) || missingBasis.get(id)!.date < t.date) missingBasis.set(id, t);
+    const prior = positions.get(id) ?? {
+      t,
+      lots: [],
+      events: [],
+      qty: zero(),
+      cost: zero(),
+      cursor: new Map<string, number>(),
+    };
+    positions.set(id, { ...prior, qty: prior.qty.plus(t.qty) });
+  }
+  const rows = [...positions.values()].map((h) => {
+    const unknown = missingBasis.has(key(h.t));
+    const snapshot = missingBasis.get(key(h.t));
+    const ref = snapshot?.reference;
+    const refFx = h.t.currency === b.base ? 1 : quote(fxSeries(h.t), snapshot?.date || date)?.[1];
+    const useReference = !!(
+      snapshot &&
+      ref &&
+      refFx &&
+      /^[0-9]+(?:\.[0-9]+)?$/.test(ref) &&
+      +ref > 0 &&
+      (quote(series(h.t), date)?.[0] || '') < snapshot.date
+    );
+    if (useReference)
+      issues.push({ t: h.t, msg: 'Using statement reference price from ' + snapshot!.date });
+
     const t = h.t,
       s = series(t),
-      p = price(t, date),
+      p = useReference ? new D(ref!).times(refFx!) : price(t, date),
       last = quote(s, date),
       fx = fxSeries(t);
     const active = h.qty.gt(0);
@@ -103,19 +142,20 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
     const prev =
         last && quote(s, new Date(Date.parse(last[0]) - day).toISOString().slice(0, 10))?.[0],
       before = prev && price(t, prev);
-    const gain = value === null ? null : +new D(value).minus(h.cost);
+    const gain = unknown || value === null ? null : +new D(value).minus(h.cost);
     return {
       ...h,
+      unknown,
       unresolved: splits[0]?.date,
       id: key(t),
       active,
-      stale,
-      asOf: last?.[0],
+      stale: stale || useReference,
+      asOf: useReference ? snapshot!.date : last?.[0],
       checked: s?.fetched,
       price: p && !splits.length ? +p : null,
       value,
       gain,
-      avg: active ? +h.cost.div(h.qty) : null,
+      avg: active && !unknown ? +h.cost.div(h.qty) : null,
       change:
         before && p && !splits.length && !h.events.some((e) => action(e.t) && e.t.date > prev!)
           ? +p.div(before).minus(1)
@@ -123,26 +163,16 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
       roi: gain != null && +h.cost ? gain / +h.cost : null,
       real: +sum(h.events.map((e) => e.real)),
       div: +sum(h.events.filter((e) => e.t.type === 'DIVIDEND').map((e) => e.cost)),
-      irr: returns(h.events, value, false, date, account, active),
+      irr: returns(h.events, unknown ? null : value, false, date, account, active),
     };
   });
   const open = rows.filter((h) => h.active);
   const cost = +sum(open.map((h) => h.cost));
-  const pending =
-    b.pending?.filter(
-      (t) =>
-        t.date <= date &&
-        (!account ||
-          (typeof account === 'string' ? account === t.account : account.includes(t.account))),
-    ) || [];
-  for (const t of pending)
-    issues.push({ t, msg: 'Acquisition cost unknown. Complete the opening position.' });
-  const securities =
-    pending.length > 0 || rows.some((h) => !!h.unresolved || h.value === null)
-      ? null
-      : +sum(open.map((h) => new D(h.value!)));
+  const securities = rows.some((h) => !!h.unresolved || h.value === null)
+    ? null
+    : +sum(open.map((h) => new D(h.value!)));
   const value = securities == null || cashBad ? null : +new D(securities).plus(b.cash ? r.cash : 0);
-  const unreal = securities == null ? null : +new D(securities).minus(cost);
+  const unreal = pending.length || securities == null ? null : +new D(securities).minus(cost);
   const real = +sum(events.map((e) => e.real));
   const deposits = +sum(
     events.filter((e) => e.t.type === 'DEPOSIT').map((e) => e.gross.times(e.fx)),
@@ -161,7 +191,15 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
       .map((e) => (external(e) ? e.charges.mul(e.fx).neg() : e.cost)),
   );
   const gain = unreal === null ? null : +expenses.plus(unreal).plus(real).plus(r.income);
-  const irr = returns(events, value, b.cash, date, account, b.cash || !!open.length);
+  const irr = returns(
+    events,
+    pending.length ? null : value,
+    b.cash,
+    date,
+    account,
+    b.cash || !!open.length,
+  );
+  if (pending.length) irr.reason = 'Unknown acquisition cost';
   const partialTransfers =
     !!account && events.some((e) => transfer(e.t) && (!e.delta.isZero() || !e.cash.isZero()));
   const history: { date: string; value: number | null; net: number; invested: number }[] = [];
@@ -181,7 +219,7 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
     i = 0;
   const first = events[0]?.t.date;
   const start = Math.max(Date.parse(first), Date.parse(date) - 1826 * day);
-  for (let ms = start; ms <= Date.parse(date); ms += day) {
+  for (let ms = start; !pending.length && ms <= Date.parse(date); ms += day) {
     const d = new Date(ms).toISOString().slice(0, 10);
     while (i < events.length && events[i].t.date <= d) {
       const e = events[i++],
@@ -211,9 +249,13 @@ export function report(b: Book, account: Scope, data: Markets, date = today()) {
       invested: +invested,
     });
   }
-  if (history.some((x) => x.value == null) || (first && history[0]?.date !== first))
+  if (
+    !pending.length &&
+    (history.some((x) => x.value == null) || (first && history[0]?.date !== first))
+  )
     issues.push({ t: events[0].t, msg: 'Incomplete price history or FX coverage' });
   return {
+    incompleteBasis: !!pending.length,
     partialTransfers,
     rows,
     events,
@@ -244,7 +286,7 @@ export function periodGain(
   start: Report['history'][number],
   end: Report['history'][number],
 ) {
-  if (r.partialTransfers || end.value == null) return null;
+  if (r.incompleteBasis || r.partialTransfers || end.value == null) return null;
   const basis = r.cash == null ? 'invested' : 'net';
   if (start.date === r.events[0]?.t.date && !r.events.some((e) => e.t.type === 'OPENING_BALANCE'))
     return +new D(end.value).minus(end[basis]);

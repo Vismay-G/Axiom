@@ -17,7 +17,7 @@ import { replay, type Event } from './engine';
 import { useMarkets } from './markets';
 import { Dialog, Paged, Select, download } from './ui';
 import { Entry } from './Entry';
-import { Import } from './Import';
+import { Import } from './Queue';
 import { Manage } from './Manage';
 import { Charts, type Format } from './Charts';
 import { Audit, Detail, Holdings, Performance, Stats, Transactions } from './Tables';
@@ -151,7 +151,7 @@ function Workspace({
     say('');
     close();
   }
-  const empty = !b.rows.some((t) => !t.void);
+  const empty = !b.pending?.length && !b.rows.some((t) => !t.void);
   const sorted = r.open.filter((h) => h.value != null).sort((a, b) => b.value! - a.value!);
   const ranked = [...sorted].sort((a, b) => b.gain! - a.gain!);
   const more = [
@@ -181,7 +181,7 @@ function Workspace({
             h.t.symbol,
             h.t.exchange,
             String(h.qty),
-            String(h.cost),
+            h.unknown ? 'Unknown' : String(h.cost),
             h.value ?? 'N/A',
           ]),
         ]),
@@ -283,8 +283,8 @@ function Workspace({
         <section>
           <details>
             <summary>
-              {b.pending.length} opening positions awaiting cost · excluded from balances and
-              returns
+              {b.pending.length} opening positions included in balances · cost and returns
+              incomplete
             </summary>
             {!hidden &&
               b.pending.map((t) => (
@@ -330,6 +330,7 @@ function Workspace({
             <section>Show values to review a file.</section>
           ) : (
             <Import
+              markets={data}
               key={account + b.updated}
               b={b}
               account={account}
@@ -372,7 +373,7 @@ function Workspace({
             <section>
               <div className="kpi">
                 {Object.entries({
-                  'Invested cost': m(r.cost),
+                  'Invested cost': m(r.incompleteBasis ? null : r.cost),
                   'Current value': m(r.value),
                   'Total P&L': m(r.gain),
                   XIRR: m(r.irr.rate, true),

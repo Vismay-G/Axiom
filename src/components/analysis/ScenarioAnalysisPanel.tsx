@@ -797,7 +797,7 @@ export function ScenarioAnalysisPanel({
       ) : null}
 
       {/* Borderless Scenario Comparison Table with Contextual Editing */}
-      <div className="w-full max-w-full overflow-x-auto">
+      <div className="w-full max-w-full overflow-x-auto axiom-table-frame">
         <table className="w-full min-w-[460px] border-collapse text-right font-mono text-[13.5px] tabular-nums">
           <thead>
             <tr className="border-b border-[var(--border-divider)] text-xs text-[var(--ink-muted)]">

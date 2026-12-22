@@ -108,7 +108,9 @@ export function validate(t: Tx, b: Book, pending = false) {
   return a;
 }
 export function fingerprints(t: Tx) {
-  const ref = t.ref ? JSON.stringify([t.account, t.exchange, t.date, t.ref]) : '';
+  const ref = t.ref
+    ? JSON.stringify([t.account, t.broker || '', t.folio || '', t.exchange, t.date, t.ref])
+    : '';
   const trade = JSON.stringify([
     t.account,
     key(t),

@@ -479,7 +479,7 @@ export function ScheduleTableCard({
       ) : null}
 
       {/* Flat Borderless Financial Statement Table */}
-      <div className="w-full max-w-full overflow-x-auto">
+      <div className="w-full max-w-full overflow-x-auto axiom-table-frame">
         <table className="w-max min-w-full border-collapse text-right font-mono text-[13.5px] tabular-nums">
           <thead>
             <tr className="border-b border-[var(--border-divider)] text-[12px] font-medium text-[var(--ink-muted)]">

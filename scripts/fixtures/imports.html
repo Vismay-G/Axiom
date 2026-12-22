@@ -1,0 +1,27 @@
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<main class="pf"></main>
+<script type="module">
+  import React from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { Import } from '/src/portfolio/Queue';
+  import { book } from '/src/portfolio/model';
+  import '/src/index.css';
+  import '/src/portfolio/portfolio.css';
+  const root = createRoot(document.querySelector('main'));
+  function show(portfolio) {
+    root.render(
+      React.createElement(Import, {
+        key: portfolio.batches.length,
+        b: portfolio,
+        account: 'Main',
+        save: async (b) => {
+          document.title = String(b.rows.length);
+          window.saved = b;
+          show(b);
+        },
+        done: () => {},
+      }),
+    );
+  }
+  show(book());
+</script>

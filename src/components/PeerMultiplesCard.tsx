@@ -535,7 +535,7 @@ export function PeerMultiplesCard({
           ) : null}
         </div>
       ) : (
-        <div className="w-full overflow-x-auto">
+        <div className="w-full overflow-x-auto axiom-table-frame">
           <table className="w-full min-w-[680px] border-collapse text-right text-sm tabular-nums">
             <thead>
               <tr className="border-b border-[var(--border-divider)] text-[12px] font-medium text-[var(--ink-muted)]">

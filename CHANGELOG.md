@@ -4,6 +4,27 @@ All notable releases of **AXIOM** follow Semantic Versioning (`vMAJOR.MINOR.PATC
 
 ---
 
+## v3.4.1 · 2026-12-22
+
+### Portfolio
+- Detailed CAS imports now read equity and mutual fund tables separately. Closing quantities check the ledger without adding extra shares or units.
+- Matching broker executions are excluded from overlapping statements. Review discrepancies and rejected lines before saving.
+- Holdings with unknown acquisition costs now count toward quantities and available market value. Cost-based returns stay unavailable until the basis is complete.
+
+### Terminal
+- Rounded the scenario, forecast and peer tables and removed the contrasting strip behind row labels.
+
+## v3.4.0 · 2026-12-22
+
+### Portfolio imports
+
+- Stage multiple spreadsheets and text-based CAS PDFs locally, including password-protected statements. Review the detected source and destination before saving.
+- Compare statement quantities with dated ledger balances, inspect overlapping trades and confirm reconciled opening replacements.
+- Inspect local import decisions, export exceptions and check for dependent edits before undoing a batch.
+
+PDF support is limited to recognized text tables. Scans and unfamiliar layouts require a spreadsheet export.
+
+
 ## [3.3.1] — 2026-12-22
 
 ### Portfolio imports

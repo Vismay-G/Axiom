@@ -36,7 +36,7 @@ function cells(h: Holding, r: Report) {
     +h.qty,
     h.avg,
     h.price,
-    +h.cost,
+    h.unknown ? null : +h.cost,
     h.value,
     h.change,
     h.gain,
@@ -45,7 +45,7 @@ function cells(h: Holding, r: Report) {
     h.real,
     h.div,
     h.irr.rate,
-    [...new Set(h.lots.map((l) => l.account))].join(', '),
+    [...new Set(h.lots.map((l) => l.account).concat(h.unknown ? [h.t.account] : []))].join(', '),
     h.t.currency,
     date ? (Date.parse(r.date) - Date.parse(date)) / 86400000 : null,
   ];

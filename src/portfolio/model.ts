@@ -41,6 +41,12 @@ export type Tx = {
   sector: string;
   peer: string;
   batch?: string;
+  reference?: string;
+  broker?: string;
+  order?: string;
+  reportedAmount?: string;
+  folio?: string;
+  replacedBy?: string;
   void?: boolean;
   history?: Tx[];
   modified?: string;
@@ -56,6 +62,16 @@ export type Book = {
   batches: {
     id: string;
     source: string;
+    audit?: {
+      filename: string;
+      hash: string;
+      period: string;
+      accounts: string[];
+      sheet: string;
+      details: string[][];
+      mapping: Record<string, string>;
+    };
+    restored?: Tx[];
     count: number;
     date: string;
     undone?: boolean;
@@ -159,10 +175,24 @@ export function revise(t: Tx, patch: Partial<Tx>): Tx {
   };
 }
 export function undo(b: Book, id: string): Book {
+  const batch = b.batches.find((x) => x.id === id);
+  if (batch?.undone) throw Error('Already reversed');
+  const restored = batch?.restored || [];
+  if (
+    [...b.rows, ...(b.pending || [])].some((t) => t.batch === id && (t.modified || t.void)) ||
+    restored.some((t) => b.batches.some((x) => x.id === t.batch && x.undone))
+  )
+    throw Error('Later edits or replacements depend on this batch. Review them before undo.');
   return {
     ...b,
-    pending: b.pending?.filter((t) => t.batch !== id),
-    rows: b.rows.map((t) => (t.batch === id && !t.void ? revise(t, { void: true }) : t)),
+    pending: [...(b.pending || []).filter((t) => t.batch !== id), ...restored],
+    rows: b.rows.map((t) =>
+      t.replacedBy === id
+        ? revise(t, { void: false, replacedBy: undefined })
+        : t.batch === id && !t.void
+          ? revise(t, { void: true })
+          : t,
+    ),
     batches: b.batches.map((x) => (x.id === id ? { ...x, undone: true } : x)),
   };
 }

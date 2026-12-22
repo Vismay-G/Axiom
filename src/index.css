@@ -382,3 +382,18 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
     padding-right: max(3.5rem, env(safe-area-inset-right, 0px));
   }
 }
+
+.axiom-table-frame {
+  border: 1px solid var(--border-hairline);
+  border-radius: 18px;
+  background: var(--bg-panel);
+  scrollbar-width: thin;
+}
+.axiom-table-frame > table tr > :first-child {
+  padding-left: 14px;
+  background-color: var(--bg-panel);
+}
+.axiom-table-frame > table tr > :last-child { padding-right: 14px; }
+.axiom-table-frame > table thead tr > :first-child,
+.axiom-table-frame > table thead tr > * { background-color: var(--bg-surface); }
+.axiom-table-frame > table tbody tr:hover > :first-child { background-color: var(--bg-hover); }

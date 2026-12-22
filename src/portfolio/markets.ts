@@ -19,11 +19,13 @@ export function useMarkets(b: Book, active: boolean) {
       signal = abort.signal;
     const queue = [
       ...new Set(
-        b.rows.flatMap((t) =>
-          t.void || !t.symbol
-            ? []
-            : [ticker(t), ...(t.currency === b.base ? [] : [t.currency + b.base + '=X'])],
-        ),
+        b.rows
+          .concat(b.pending || [])
+          .flatMap((t) =>
+            t.void || !t.symbol
+              ? []
+              : [ticker(t), ...(t.currency === b.base ? [] : [t.currency + b.base + '=X'])],
+          ),
       ),
     ];
     async function run() {
@@ -87,6 +89,6 @@ export function useMarkets(b: Book, active: boolean) {
         if (!signal.aborted) wait(false);
       });
     return () => abort.abort();
-  }, [b.rows, b.base, active, refresh]);
+  }, [b.rows, b.pending, b.base, active, refresh]);
   return { data, busy, refresh: () => trigger((r) => r + 1) };
 }

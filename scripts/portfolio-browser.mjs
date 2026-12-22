@@ -42,7 +42,7 @@ try {
   await click('Import transactions');
   await pf.locator('input[type=file]').setInputFiles('docs/portfolio-fictional.csv');
   await click('Validate & preview');
-  await pf.getByText('Confirm import · 6').waitFor();
+  await pf.getByText('Stage transactions · 6').waitFor();
   for (const mode of ['Light', 'Dark']) {
     await click('Switch to ' + mode + ' Mode');
     await pause(600);
@@ -59,7 +59,8 @@ try {
       await shot('review' + mode + width);
     }
   }
-  await pf.getByText('Confirm import · 6').click();
+  await pf.getByText('Stage transactions · 6').click();
+  await pf.getByText('Confirm import · 1').click();
   await click('Overview');
   await page.waitForFunction(
     () =>

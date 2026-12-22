@@ -1,3 +1,5 @@
+import { detect, profiles, mask } from './statements';
+import { replay } from './engine';
 import { HoldingsReview, type Command } from './HoldingsReview';
 import { documents } from './holdings';
 import { useEffect, useRef, useState } from 'react';
@@ -33,7 +35,7 @@ function Affected({ b, id }: { b: Book; id: string }) {
             items.map((t) => (
               <p key={t.id}>
                 {t.batch === id ? 'Reverse' : 'Recheck'} · {t.date} · {t.type} {t.symbol} ·{' '}
-                {t.account}
+                {mask(t.account)}
               </p>
             ))
           }
@@ -42,17 +44,45 @@ function Affected({ b, id }: { b: Book; id: string }) {
     </details>
   );
 }
-export function Import({
+export function Editor({
+  visible = true,
+  markets,
+  initial,
+  add,
+  remove,
+  report,
+  enabled = true,
   b,
   account,
   save,
   done,
 }: {
+  visible?: boolean;
+  markets?: import('./markets').Markets;
+  initial?: File;
+  add: (files: FileList) => void;
+  remove?: () => void;
+  report?: (s: string) => void;
+  enabled?: boolean;
   b: Book;
   account: string;
   save: Save;
   done: () => void;
 }) {
+  const [omitted, omit] = useState<number[]>([]);
+  const [password, prompt] = useState<{
+    retry: boolean;
+    submit: (p: string) => void;
+  }>();
+  const endDate = useRef('');
+  const [broker, profile] = useState('Generic'),
+    [hash, fingerprint] = useState(''),
+    [period, range] = useState(''),
+    [missing, miss] = useState(0),
+    [openings, approveOpenings] = useState<number[]>([]),
+    [replace, replaceRows] = useState<number[]>([]),
+    [query, find] = useState('');
+  const reading = useRef<AbortController | null>(null);
   const [file, set] = useState<FileData>(),
     [review, result] = useState<Review>(),
     [format, date] = useState('Auto'),
@@ -72,6 +102,7 @@ export function Import({
     fund: false,
     resetSuggestions: false,
     snapshot: false,
+    complete: false,
     statement: '',
     exchange: '',
     defaultAction: '',
@@ -126,7 +157,11 @@ export function Import({
             one &&
             (!edits.symbol || edits.bulk)
           ) {
-            Object.assign(edits, { symbol: one.symbol, exchange: one.exchange, bulk: 'yes' });
+            Object.assign(edits, {
+              symbol: one.symbol,
+              exchange: one.exchange,
+              bulk: 'yes',
+            });
           } else if (
             cmd.kind === 'Accept high-confidence matches' &&
             l.confidence === 'High' &&
@@ -134,7 +169,11 @@ export function Import({
             l.symbol &&
             !edits.symbol
           )
-            Object.assign(edits, { symbol: l.symbol, exchange: l.exchange, bulk: 'yes' });
+            Object.assign(edits, {
+              symbol: l.symbol,
+              exchange: l.exchange,
+              bulk: 'yes',
+            });
           else if (
             cmd.kind === 'Apply preferred exchange' &&
             settings.exchange &&
@@ -170,14 +209,16 @@ export function Import({
   }
   function select(f: FileData) {
     previous.current = null;
-
+    replaceRows([]);
+    approveOpenings([]);
     configure({
       ...settings,
+      complete: false,
       document: f.document,
       fund: f.document === documents[3],
       resetSuggestions: false,
       snapshot: f.snapshot,
-      statement: f.snapshot ? f.detectedStatementDate || today() : '',
+      statement: f.snapshot ? f.detectedStatementDate || endDate.current || today() : '',
       scale: f.scale,
 
       exchange: f.snapshot ? localStorage.getItem('axiom_listing_preference') || '' : '',
@@ -193,6 +234,13 @@ export function Import({
     choose('');
   }
   function change(p: Partial<typeof settings>) {
+    if (replace.length || openings.length) {
+      replaceRows([]);
+      approveOpenings([]);
+      result(undefined);
+      configure({ ...settings, ...p });
+      return;
+    }
     const next = { ...settings, ...p };
     if (p.exchange !== undefined) localStorage.setItem('axiom_listing_preference', p.exchange);
     configure(next);
@@ -298,6 +346,46 @@ export function Import({
     );
     if (!controller.signal.aborted) process({ ...f });
   }
+  useEffect(() => {
+    if (!initial) return;
+    const controller = new AbortController(),
+      signal = controller.signal;
+    reading.current = controller;
+    wait('Reading local file…');
+    void (async () => {
+      const bytes = await initial.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      signal.throwIfAborted();
+      fingerprint(
+        Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, '0')).join(''),
+      );
+      if (/\.pdf$/i.test(initial.name)) {
+        const f = await (
+          await import('./pdf')
+        ).readPdf(bytes, signal, (retry, submit) => prompt({ retry, submit }), wait);
+        signal.throwIfAborted();
+        endDate.current = f.detectedStatementDate;
+        range(f.period);
+        miss(f.missed);
+        profile(f.issuer);
+        select(f);
+        wait('');
+      } else process(initial);
+    })().catch((e) => {
+      if (!signal.aborted) {
+        wait('');
+        fail(e.message);
+      }
+    });
+    return () => controller.abort();
+  }, [initial]);
+  useEffect(() => {
+    cancel();
+    result(undefined);
+    replaceRows([]);
+    approveOpenings([]);
+    allow([]);
+  }, [b]);
   const worker = useRef<Worker | null>(null);
 
   useEffect(
@@ -336,6 +424,7 @@ export function Import({
         fail(data.error);
       }
       if (data.file) {
+        profile(detect(data.file, initial?.name || ''));
         select(data.file);
       }
       if (data.review) result(data.review);
@@ -349,6 +438,21 @@ export function Import({
       file: input instanceof File ? input : { ...input, sheets: [] },
       options: {
         ...opts,
+        replace,
+        openings,
+        prices:
+          opts.snapshot && opts.statement
+            ? Object.fromEntries(
+                Object.entries(markets || {}).map(([key, s]) => [
+                  key,
+                  {
+                    currency: s.currency,
+                    price: s.points.find((p) => p[0] === opts.statement)?.[1],
+                  },
+                ]),
+              )
+            : undefined,
+        broker: broker === 'Generic' ? undefined : broker,
         b: { ...b, disclosures: undefined },
         asset,
         currency,
@@ -360,7 +464,114 @@ export function Import({
       },
     });
   }
-  const source = file?.zerodha ? 'Zerodha EQ' : file?.sheets[file.index].name || 'Spreadsheet';
+  const source = broker;
+  const sheet = file?.sheets[file.index].name || '';
+  const same = b.batches.some(
+    (x) => !x.undone && x.audit?.hash === hash && x.audit.sheet === mask(sheet),
+  );
+  const summary = password
+    ? 'Password required'
+    : error ||
+      busy ||
+      (file
+        ? [
+            source,
+            settings.document,
+            period || settings.statement,
+            mask(settings.account),
+            file.rows.length + ' rows',
+            review
+              ? review.approved.length +
+                review.pending.length +
+                ' valid · ' +
+                review.preview.filter((x) => !['Ready', 'Duplicate', 'Excluded'].includes(x.status))
+                  .length +
+                ' unresolved'
+              : 'Map columns',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : 'Cancelled');
+  useEffect(() => report?.(summary), [summary]);
+  function batch(r: Review) {
+    const next = commitBatch(b, r, source);
+    const last: Book['batches'][number] = next.batches.at(-1)!;
+    last.audit = {
+      filename: mask(initial?.name || ''),
+      sheet: mask(sheet),
+      hash,
+      period: period || settings.statement,
+      accounts: [...new Set([...r.approved, ...r.pending].map((t) => mask(t.account)))],
+      mapping: file!.map,
+      details: r.preview
+        .filter(
+          (x) =>
+            x.status !== 'Ready' ||
+            x.reconciliation ||
+            x.autoFixes.length ||
+            Object.keys(file!.rows[x.n - file!.start - 2]?.edits || {}).length,
+        )
+        .map((x) =>
+          [
+            String(x.n),
+            mask(x.symbol),
+            x.status,
+            x.issue,
+            x.reconciliation,
+            x.ledger,
+            x.qty,
+            openings.includes(x.n)
+              ? 'Replace opening'
+              : replace.includes(x.n)
+                ? 'Use incoming'
+                : accepted.has(x.n)
+                  ? 'Keep both'
+                  : Object.keys(file!.rows[x.n - file!.start - 2]?.edits || {}).join(', '),
+            x.autoFixes.join(' · '),
+          ].map(mask),
+        ),
+    };
+    for (const entry of r.absent.map((x) => [
+      '',
+      mask(x.symbol),
+      'Review',
+      '',
+      'Missing in Statement',
+      x.ledger,
+      '',
+      '',
+      '',
+    ]))
+      last.audit.details.push(entry);
+    for (const i of omitted) {
+      const d = file!.cas?.diagnostics[i];
+      if (d)
+        last.audit.details.push([
+          'Page ' + d.page,
+          d.section,
+          'Excluded',
+          d.reason,
+          '',
+          '',
+          '',
+          '',
+          '',
+        ]);
+    }
+    for (const c of r.controls)
+      last.audit.details.push([
+        '',
+        c.symbol,
+        c.date,
+        c.difference,
+        c.status,
+        c.ledger,
+        c.qty,
+        'Control only',
+        '',
+      ]);
+    return next;
+  }
   const row = file?.rows.find((x) => x.n === edit);
   const active = review?.preview.find((r) => r.n === detail);
   const matches = (r: Review['preview'][number], k: string) =>
@@ -371,20 +582,37 @@ export function Import({
         ? ['Error', 'Conflict'].includes(r.status)
         : r.status === k);
   const count = (review?.approved.length || 0) + (review?.pending.length || 0);
-  const filtered = settings.snapshot ? [] : review?.preview.filter((r) => matches(r, filter)) || [];
+  const filtered = settings.snapshot
+    ? []
+    : review?.preview.filter(
+        (r) =>
+          matches(r, filter) &&
+          (!query ||
+            [r.symbol, r.date, r.type, r.issue]
+              .join(' ')
+              .toLowerCase()
+              .includes(query.toLowerCase())),
+      ) || [];
   const excluded = new Set(skip),
     accepted = new Set(keep);
   const blocked = review?.preview.some(
     (x) =>
-      !['Excluded', 'Ready'].includes(x.status) && !(x.status === 'Warning' && accepted.has(x.n)),
+      !['Excluded', 'Duplicate', 'Ready'].includes(x.status) &&
+      !(x.status === 'Warning' && accepted.has(x.n)),
   );
   const mismatch =
     !!control &&
     !!review &&
     !new D(control).toDecimalPlaces(2).eq(new D(review.summary.net).toDecimalPlaces(2));
   async function commit(next: Book) {
+    if (
+      initial &&
+      (!enabled || same || (file?.cas && file.cas.diagnostics.length > omitted.length))
+    )
+      return;
     wait('Saving…');
     try {
+      replay(next);
       await save(next);
       try {
         rememberListings();
@@ -400,7 +628,81 @@ export function Import({
   }
   return (
     <section>
+      {visible && password && (
+        <Dialog
+          title={password.retry ? 'Incorrect password · retry' : 'Unlock statement'}
+          close={() => {
+            reading.current?.abort();
+            prompt(undefined);
+            wait('');
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const field = e.currentTarget.elements.namedItem('secret') as HTMLInputElement;
+              password.submit(field.value);
+              field.value = '';
+              prompt(undefined);
+            }}
+          >
+            <input
+              name="secret"
+              aria-label="PDF password"
+              type="password"
+              autoComplete="off"
+              autoFocus
+              required
+            />
+            <button>Unlock locally</button>
+          </form>
+        </Dialog>
+      )}
       <h2>Import transactions</h2>
+      {period && (
+        <p>
+          Text table detection is experimental. Check every total and use a separate destination for
+          each folio or demat account.
+        </p>
+      )}
+      {same && (
+        <p role="alert">This worksheet was already imported. Undo its batch before reimporting.</p>
+      )}
+      {file?.cas ? (
+        <div>
+          <p>
+            {file.document} · {file.snapshot ? 0 : file.rows.length} transactions ·{' '}
+            {file.cas.controls.length} holdings · {file.cas.supplementary} supplementary lines
+          </p>
+          {file.cas.diagnostics.length > 0 && (
+            <details>
+              <summary>{file.cas.diagnostics.length} lines need review</summary>
+              {file.cas.diagnostics.map((d, i) => (
+                <article key={i}>
+                  <strong>
+                    Page {d.page} · {d.section}
+                  </strong>
+                  <p>{d.text}</p>
+                  <p>{d.reason}. Verify the source columns or enter this record manually.</p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={omitted.includes(i)}
+                      onChange={(e) =>
+                        omit(e.target.checked ? [...omitted, i] : omitted.filter((n) => n !== i))
+                      }
+                    />{' '}
+                    Exclude this line
+                  </label>
+                </article>
+              ))}
+            </details>
+          )}
+        </div>
+      ) : (
+        missing > 0 && <p role="alert">{missing} unrecognized CAS lines. Partial coverage only.</p>
+      )}
+      {initial && !enabled && <p>Stage earlier files before validating this one.</p>}
       <p>
         {b.name} · Default account {settings.account} (mapped aliases take priority) · Your file is
         processed locally on this device.
@@ -411,6 +713,7 @@ export function Import({
           {busy !== 'Saving…' && (
             <button
               onClick={() => {
+                reading.current?.abort();
                 cancel();
                 result(undefined);
               }}
@@ -421,27 +724,28 @@ export function Import({
         </p>
       )}
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }} disabled={!!busy}>
-        {!file ? (
+        {!file && initial ? null : !file ? (
           <>
             <div
               className="drop"
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                if (e.dataTransfer.files[0]) process(e.dataTransfer.files[0]);
+                add(e.dataTransfer.files);
               }}
             >
               <UploadCloud size={32} />
-              <h3>Excel & CSV supported — processed 100% locally</h3>or
+              <h3>CAS PDF, Excel, CSV & TSV — processed 100% locally</h3>or
               <label className="primary">
                 Choose file
                 <input
                   aria-label="Choose file"
                   type="file"
                   className="sr-only"
-                  accept=".xlsx,.xls,.csv,.tsv,text/csv"
+                  multiple
+                  accept=".pdf,.xlsx,.xls,.csv,.tsv,text/csv"
                   onChange={(e) => {
-                    if (e.target.files?.[0]) process(e.target.files[0]);
+                    if (e.target.files) add(e.target.files);
                   }}
                 />
               </label>
@@ -461,6 +765,45 @@ export function Import({
               {b.batches.map((x) => (
                 <div key={x.id}>
                   {x.date.slice(0, 10)} · {x.source} · {x.count}{' '}
+                  {x.audit && (
+                    <details>
+                      <summary>
+                        {x.audit.filename} · {x.audit.period} · {x.audit.accounts.join(', ')}
+                      </summary>
+                      <p style={{ overflowWrap: 'anywhere' }}>
+                        {x.id} · {x.date} · {x.audit.sheet} · {x.audit.hash}
+                      </p>
+                      <button
+                        onClick={() =>
+                          download(
+                            'exceptions.csv',
+                            csv([
+                              [
+                                'Row',
+                                'Security',
+                                'Decision',
+                                'Issue',
+                                'Status',
+                                'Ledger',
+                                'Reported',
+                                'Override',
+                                'Repairs',
+                              ],
+                              ...x.audit!.details,
+                            ]),
+                          )
+                        }
+                      >
+                        Export exceptions
+                      </button>
+                      <Paged
+                        items={x.audit.details}
+                        render={(items) =>
+                          items.map((r, i) => <p key={i}>{r.filter(Boolean).join(' · ')}</p>)
+                        }
+                      />
+                    </details>
+                  )}
                   {x.undone ? (
                     'Reversed'
                   ) : (
@@ -475,7 +818,13 @@ export function Import({
                                 ' records including corrections? Subsequent sales or transfers with insufficient units will block this undo.',
                             )
                           )
-                            void commit(undo(b, x.id));
+                            try {
+                              const next = undo(b, x.id);
+                              replay(next);
+                              void commit(next);
+                            } catch (e) {
+                              fail((e as Error).message);
+                            }
                         }}
                       >
                         Undo batch
@@ -491,6 +840,7 @@ export function Import({
             <footer>
               <button
                 onClick={() => {
+                  remove?.();
                   set(undefined);
                   result(undefined);
                 }}
@@ -498,7 +848,30 @@ export function Import({
                 Change file
               </button>
               {review && <button onClick={() => result(undefined)}>Back to mapping</button>}
-              {source} · {file.rows.length} rows
+              <label>
+                Source ·{' '}
+                {broker === 'Generic'
+                  ? 'Low confidence'
+                  : file.zerodha || period
+                    ? 'High confidence'
+                    : 'Check selection'}
+                <Select
+                  label="Source"
+                  list={profiles}
+                  value={broker}
+                  set={(v) => {
+                    profile(v);
+                    result(undefined);
+                  }}
+                />
+              </label>
+              {period} · {file.rows.length} rows
+              {file.sheets.length > 1 && (
+                <small>
+                  Review one worksheet or account per queue entry. Add the file again for another
+                  sheet.
+                </small>
+              )}
             </footer>
 
             <footer>
@@ -544,7 +917,7 @@ export function Import({
                   list={documents}
                   value={settings.document}
                   set={(document) => {
-                    const snapshot = document !== documents[1];
+                    const snapshot = document !== documents[1] && document !== 'Detailed CAS';
                     change({
                       document,
                       snapshot,
@@ -613,6 +986,16 @@ export function Import({
               <span>Personal account · {b.name}</span>
               {settings.snapshot ? (
                 <>
+                  {!settings.fund && !missing && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={settings.complete}
+                        onChange={(e) => change({ complete: e.target.checked })}
+                      />{' '}
+                      Covers all holdings in {mask(settings.account)}
+                    </label>
+                  )}
                   <label>
                     Statement date
                     <input
@@ -766,7 +1149,14 @@ export function Import({
                     <input value={currency} onChange={(e) => cc(e.target.value.toUpperCase())} />
                   </label>
                   {b.mapping && (
-                    <button onClick={() => set({ ...file, map: b.mapping! })}>
+                    <button
+                      onClick={() => {
+                        replaceRows([]);
+                        approveOpenings([]);
+                        allow([]);
+                        set({ ...file, map: b.mapping! });
+                      }}
+                    >
                       Use saved mapping
                     </button>
                   )}
@@ -781,13 +1171,16 @@ export function Import({
                           const map = { ...file.map };
                           if (e.target.value) map[k] = e.target.value;
                           else delete map[k];
+                          replaceRows([]);
+                          approveOpenings([]);
+                          allow([]);
                           set({ ...file, map });
                         }}
                       >
                         <option value="">Ignore / default</option>
                         {file.header.map((h, i) => (
                           <option key={i} value={i}>
-                            {h} · {file.rows[0]?.cells[i]}
+                            {mask(h)} · {mask(file.rows[0]?.cells[i] || '')}
                           </option>
                         ))}
                       </select>
@@ -801,7 +1194,12 @@ export function Import({
                   </label>
                   <button
                     className="primary"
-                    disabled={settings.document === documents[0]}
+                    disabled={
+                      !enabled ||
+                      same ||
+                      settings.document === documents[0] ||
+                      (!!file.cas && omitted.length < file.cas.diagnostics.length)
+                    }
                     onClick={() => process(file)}
                   >
                     Validate & preview
@@ -810,6 +1208,112 @@ export function Import({
               </>
             ) : (
               <>
+                <p>
+                  {review.preview.length} detected · {count} ready ·{' '}
+                  {review.preview.filter((x) => x.status === 'Duplicate').length} duplicates
+                  prevented · {review.preview.filter((x) => x.status === 'Conflict').length}{' '}
+                  conflicts · {review.preview.filter((x) => x.reconciliation === 'Matched').length}{' '}
+                  matched
+                </p>
+                {!!review.distributions.length && (
+                  <p>Also adds {review.distributions.length} matching reinvested distributions.</p>
+                )}
+                {review.controls.length > 0 && (
+                  <section>
+                    <h3>
+                      Closing holdings · {mask(settings.account)} · {review.controls[0].date}
+                    </h3>
+                    <p>Comparison only. Differences do not create opening positions.</p>
+                    <div className="scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            {['Security', 'Ledger', 'Statement', 'Difference', 'Status'].map(
+                              (k) => (
+                                <th key={k}>{k}</th>
+                              ),
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {review.controls.map((c, i) => (
+                            <tr key={i}>
+                              {[c.symbol, c.ledger, c.qty, c.difference, c.status].map((v, j) => (
+                                <td key={j}>{v}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
+                {settings.snapshot && !settings.fund && (
+                  <details open>
+                    <summary>
+                      Reconciliation · {settings.statement} ·{' '}
+                      {settings.complete ? 'full account' : 'partial coverage'}
+                    </summary>
+                    <Paged
+                      items={review.absent}
+                      render={(items) =>
+                        items.map((x, i) => (
+                          <p key={i}>
+                            {x.symbol} · {mask(x.account)} · {x.ledger} units · Missing in Statement
+                            · verify coverage
+                          </p>
+                        ))
+                      }
+                    />
+                    <Paged
+                      items={review.preview}
+                      render={(items) => (
+                        <div className="scroll">
+                          <table>
+                            <thead>
+                              <tr>
+                                {[
+                                  'Security',
+                                  'Account',
+                                  'Ledger',
+                                  'Statement',
+                                  'Difference',
+                                  'Status',
+                                ].map((k) => (
+                                  <th key={k}>{k}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {items.map((r) => (
+                                <tr key={r.n}>
+                                  {[
+                                    r.symbol,
+                                    mask(r.account),
+                                    r.ledger,
+                                    r.qty,
+                                    r.ledger && Number.isFinite(+r.qty)
+                                      ? new D(r.qty || 0).minus(r.ledger).toFixed()
+                                      : '—',
+                                    r.status === 'Duplicate'
+                                      ? 'Duplicate'
+                                      : r.reconciliation || 'Unresolved',
+                                  ].map((v, i) => (
+                                    <td key={i}>{v}</td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    />
+                    <p>
+                      Exclude matched positions. Check missing trades and corporate actions before
+                      adding openings.
+                    </p>
+                  </details>
+                )}
                 {settings.snapshot && review.analysis ? (
                   <HoldingsReview
                     key={String(settings.fund)}
@@ -841,13 +1345,16 @@ export function Import({
                         )
                       ) {
                         void commit({
-                          ...commitBatch(b, review, source),
+                          ...batch(review),
                           mapping: remember ? file.map : b.mapping,
                         });
                       }
                     }}
                     save={(d) => {
-                      void commit({ ...b, disclosures: [...(b.disclosures || []), d] });
+                      void commit({
+                        ...b,
+                        disclosures: [...(b.disclosures || []), d],
+                      });
                     }}
                   />
                 ) : (
@@ -881,6 +1388,26 @@ export function Import({
                     >
                       Export exceptions
                     </button>
+                    <input
+                      type="search"
+                      placeholder="Search transactions"
+                      value={query}
+                      onChange={(e) => find(e.target.value)}
+                    />
+                    {review.preview.some((r) => r.issue.includes('History overlaps')) && (
+                      <button
+                        onClick={() => {
+                          approveOpenings(
+                            review.preview
+                              .filter((r) => r.issue.includes('History overlaps'))
+                              .map((r) => r.n),
+                          );
+                          result(undefined);
+                        }}
+                      >
+                        Recheck and replace fully reconciled openings
+                      </button>
+                    )}
                     {filter && filter !== 'Excluded' && (
                       <button
                         onClick={() =>
@@ -1004,7 +1531,38 @@ export function Import({
                                           ? 'Include'
                                           : 'Exclude'}
                                     </button>
-                                    {r.status === 'Warning' && (
+                                    {r.comparison && (
+                                      <details>
+                                        <summary>Compare</summary>
+                                        <table>
+                                          <tbody>
+                                            {[r.comparison, r].map((t, i) => (
+                                              <tr key={i}>
+                                                <td>{i ? 'Incoming' : 'Existing'}</td>
+                                                <td>
+                                                  {t.date} {t.symbol} {t.type} {t.qty} × {t.price}
+                                                </td>
+                                              </tr>
+                                            ))}
+                                          </tbody>
+                                        </table>
+                                        <button onClick={() => exclude([...skip, r.n])}>
+                                          Keep existing
+                                        </button>
+                                        {r.status !== 'Duplicate' && (
+                                          <button
+                                            onClick={() => {
+                                              replaceRows([...replace, r.n]);
+                                              result(undefined);
+                                            }}
+                                          >
+                                            Use incoming
+                                          </button>
+                                        )}
+                                      </details>
+                                    )}
+                                    {(r.status === 'Warning' ||
+                                      (r.status === 'Conflict' && r.comparison)) && (
                                       <button
                                         onClick={() =>
                                           allow(
@@ -1027,7 +1585,9 @@ export function Import({
                     />
                     <button onClick={() => process(file)}>Recheck selections</button>
                     <h3>Internal validation · {b.base}</h3>
-                    <p>Recheck after changing selections. No independent statement supplied.</p>
+                    <p>
+                      Recheck after changing selections. Totals reflect accepted transactions only.
+                    </p>
                     <div className="stats">
                       {Object.entries(review.summary).map(([k, v]) => (
                         <div key={k}>
@@ -1068,7 +1628,7 @@ export function Import({
                         !!review.error ||
                         blocked ||
                         mismatch ||
-                        !count ||
+                        (!count && !review.preview.some((r) => r.status === 'Duplicate')) ||
                         review.preview.some(
                           (r) => !r.reason && (r.status === 'Excluded') !== excluded.has(r.n),
                         ) ||
@@ -1081,7 +1641,7 @@ export function Import({
                       onClick={() => {
                         if (
                           confirm(
-                            'Import ' +
+                            'Stage ' +
                               count +
                               ' transactions with ' +
                               review.preview.filter((r) => r.status === 'Warning').length +
@@ -1089,12 +1649,12 @@ export function Import({
                           )
                         )
                           void commit({
-                            ...commitBatch(b, review, source),
+                            ...batch(review),
                             mapping: remember ? file.map : b.mapping,
                           });
                       }}
                     >
-                      Confirm import · {count}
+                      Stage transactions · {count}
                     </button>
                   </>
                 )}
