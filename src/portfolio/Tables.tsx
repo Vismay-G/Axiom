@@ -1,3 +1,4 @@
+import { Instrument, label, units, when, toneClass, metricClass } from './presentation';
 import { useState, type ReactNode } from 'react';
 import { assets, types, fy, type Book, type Tx } from './model';
 import { Paged, Select } from './ui';
@@ -69,15 +70,15 @@ export function Holdings({
     .filter(
       (h) =>
         (!ids || ids.has(h.id)) &&
-        match(h.t.symbol + ' ' + h.t.name + ' ' + h.t.isin, query) &&
+        match(label(h.t) + ' ' + h.t.symbol + ' ' + h.t.name + ' ' + h.t.isin, query) &&
         (!asset || h.t.asset === asset) &&
         (!sector || h.t.sector === sector) &&
         (state === 'All' || h.active === (state === 'Active')),
     )
     .map((h) => ({ h, values: cells(h, r) }))
     .sort((a, b) => {
-      const av = order < 0 ? a.h.t.symbol : a.values[order],
-        bv = order < 0 ? b.h.t.symbol : b.values[order];
+      const av = order < 0 ? label(a.h.t) : a.values[order],
+        bv = order < 0 ? label(b.h.t) : b.values[order];
       if (av == null || bv == null) return Number(av == null) - Number(bv == null);
       return (
         dir *
@@ -153,15 +154,26 @@ export function Holdings({
                   {items.map(({ h, values }) => (
                     <tr key={h.id} onClick={() => holding(h)}>
                       <td>
-                        <button>{h.t.symbol}</button>
+                        <button>
+                          <Instrument value={h.t} compact />
+                        </button>
                         <small>
-                          {h.t.exchange} · {h.stale ? 'Stale' : h.asOf || 'No quote'}
+                          {h.t.exchange} · {h.stale ? 'Stale' : when(h.asOf)}
                         </small>
                       </td>
                       {visible.map((i) => (
-                        <td key={i}>
+                        <td
+                          key={i}
+                          className={
+                            m(0) === '••••'
+                              ? ''
+                              : [5, 6, 7, 9, 11].includes(i)
+                                ? toneClass(Number(values[i]))
+                                : ''
+                          }
+                        >
                           {i === 0
-                            ? q(h.qty)
+                            ? q(units(+h.qty, h.t))
                             : i >= 12
                               ? (values[i] ?? '—')
                               : m(values[i] as number | null, [5, 7, 8, 11].includes(i))}
@@ -176,9 +188,9 @@ export function Holdings({
               {items.map(({ h }) => (
                 <button key={h.id} onClick={() => holding(h)}>
                   <span>
-                    {h.t.symbol}
+                    <Instrument value={h.t} compact />
                     <small>
-                      {q(h.qty)} · {h.t.exchange}
+                      {q(units(+h.qty, h.t))} · {h.t.exchange}
                     </small>
                   </span>
                   <b>
@@ -260,9 +272,9 @@ export function Transactions({ r, b, m, inspect, initial = '' }: View & { initia
           items.map((e) => (
             <button className="line" key={e.t.id} onClick={() => inspect(e)}>
               <span>
-                {e.t.type} {e.t.symbol}
+                {e.t.type} {e.t.symbol && label(e.t)}
                 <small>
-                  {e.t.date} · {e.t.account} · {e.t.ref}
+                  {when(e.t.date)} · {e.t.account} · {e.t.ref}
                 </small>
               </span>
               <b>
@@ -289,7 +301,7 @@ export function Audit({ t }: { t: Tx }) {
   return (
     <details>
       <summary>
-        {t.date} · {t.type} {t.symbol} · Record & corrections
+        {when(t.date)} · {t.type} {t.symbol && label(t)} · Record & corrections
       </summary>
       {[t, ...(t.history || [])].map((x, i) => (
         <article key={i}>
@@ -312,7 +324,7 @@ export function Stats({ values }: { values: Record<string, ReactNode> }) {
       {Object.entries(values).map(([k, v]) => (
         <div key={k}>
           {k}
-          <b>{v}</b>
+          <b className={metricClass(k, v)}>{v}</b>
         </div>
       ))}
     </div>
@@ -332,7 +344,7 @@ export function Detail({ h, m, q, r, inspect }: View & { h: Holding }) {
       )}
       <Stats
         values={{
-          Units: q(h.qty),
+          Units: q(units(+h.qty, h.t)),
           'Avg cost': m(h.avg),
           Price: m(h.price),
           Value: m(h.value),
@@ -377,7 +389,7 @@ export function Detail({ h, m, q, r, inspect }: View & { h: Holding }) {
         render={(items) =>
           items.map((e) => (
             <button key={e.t.id} className="line" onClick={() => inspect(e)}>
-              {e.t.date} · {e.t.type}
+              {when(e.t.date)} · {e.t.type}
               <b>{q(e.t.qty)}</b>
             </button>
           ))
@@ -392,7 +404,7 @@ export function Performance({ r, m, holding }: View) {
     for (const k of [
       e.t.date.slice(0, 7),
       'FY ' + fy(e.t.date),
-      'Income · ' + (e.t.symbol || 'Cash'),
+      'Income · ' + (label(e.t) || 'Cash'),
     ]) {
       const a = groups.get(k) || [0, 0, 0, 0];
       if (e.t.type === 'DEPOSIT') a[0] += +e.gross * +e.fx;
@@ -442,7 +454,7 @@ export function Performance({ r, m, holding }: View) {
         render={(items) =>
           items.map((h) => (
             <button className="line" key={h.id} onClick={() => holding(h)}>
-              {h.t.symbol}
+              <Instrument value={h.t} compact />
               <b>{m(h.irr.rate, true)}</b>
             </button>
           ))

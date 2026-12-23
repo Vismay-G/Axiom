@@ -1,0 +1,130 @@
+.sandbox .simgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 14px;
+  padding-block: 16px;
+}
+.sandbox .virtualbar {
+  position: sticky;
+  top: var(--axiom-header-h, 56px);
+  z-index: 5;
+  background: var(--accent-solid-bg);
+  color: var(--accent-solid-ink);
+  padding: 10px 16px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+.sandbox h2 {
+  font-size: 18px;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+.sandbox input,
+.sandbox td,
+.sandbox strong {
+  font-variant-numeric: tabular-nums;
+  font-family: 'JetBrains Mono', monospace;
+}
+.sandbox textarea {
+  background: var(--bg-surface);
+  color: inherit;
+}
+.sandbox footer {
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .sandbox .pair {
+    grid-template-columns: 1fr;
+  }
+  .sandbox .simgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pf .marketPicker {
+  margin: 12px 0;
+  max-width: 100%;
+}
+.pf .pickerTitle,
+.pf .pickerInput,
+.pf .marketResults button,
+.pf .picked button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pf .pickerTitle {
+  margin-bottom: 6px;
+}
+.pf .pickerInput {
+  background: var(--bg-surface);
+  border: var(--line);
+  border-radius: 12px;
+  padding: 0 12px;
+}
+.pf .pickerInput:focus-within {
+  outline: 2px solid var(--ink-primary);
+}
+.pf .pickerInput input {
+  flex: 1;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  min-height: 44px;
+  background: transparent;
+  outline: none;
+}
+.pf .pickerInput button {
+  padding: 4px;
+}
+.pf .marketPicker svg {
+  flex-shrink: 0;
+}
+.pf .marketResults {
+  max-height: min(310px, 42dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 6px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--bg-panel);
+  padding: 5px;
+}
+.pf .marketResults button {
+  width: 100%;
+  text-align: left;
+  min-height: 52px;
+}
+.pf .marketResults button.highlight,
+.pf .marketResults button:hover {
+  background: var(--bg-surface);
+}
+.pf .marketResults p {
+  padding: 4px 12px;
+}
+.pf .picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pf .picked button {
+  margin-top: 8px;
+  text-align: left;
+  border: var(--line);
+  max-width: 100%;
+}
+.pf .marketPicker small {
+  font-weight: 400;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .pf .pickerInput input {
+    font-size: 16px;
+  }
+  .pf .pickerInput input::placeholder {
+    font-size: 12px;
+  }
+  .pf .picked button {
+    width: 100%;
+  }
+}

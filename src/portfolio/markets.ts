@@ -2,9 +2,14 @@ import { useState, useEffect } from 'react';
 import { connect } from './storage';
 import { ticker, type Book } from './model';
 export type Series = {
+  fullHistory?: boolean;
+  name?: string;
+  provisional?: string;
   points: [string, number][];
   currency: string;
   fetched: number;
+  dividends?: { date: string; amount: number }[];
+  source?: string;
   failed?: boolean;
   splits?: { date: string; factor: number }[];
 };
@@ -58,6 +63,7 @@ export function useMarkets(b: Book, active: boolean) {
                 ...(fund
                   ? {
                       currency: 'INR',
+                      name: j.name,
                       points: j.history.map((p: { date: string; nav: number }) => [p.date, p.nav]),
                     }
                   : j),

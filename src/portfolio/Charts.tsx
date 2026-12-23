@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Maximize2 } from 'lucide-react';
-import { Dialog, Select } from './ui';
+import { label } from './presentation';
+import { MarketPlot } from './MarketPlot';
+import { Select } from './ui';
 import { allocation, periodGain, type Report } from './report';
 export type Format = (v: number | null | undefined, pct?: boolean) => string;
 export function Charts({
@@ -14,144 +15,45 @@ export function Charts({
   filter: (ids: Set<string>, broker: string) => void;
   hidden: boolean;
 }) {
-  const [by, set] = useState('Asset'),
-    [period, range] = useState('ALL'),
-    [pos, move] = useState(-1),
-    [big, expand] = useState(false);
-  const options: Record<string, number> = {
-    '1M': 30,
-    '3M': 91,
-    '6M': 182,
-    YTD: (Date.parse(r.date) - Date.parse(r.date.slice(0, 4) + '-01-01')) / 86400000,
-    '1Y': 365,
-    '3Y': 1095,
-    '5Y': 1825,
-    ALL: Infinity,
-  };
-  const points = r.history.slice(-options[period] - 1);
-  const i = points[pos] ? pos : points.length - 1,
-    p = points[i];
-  const gain = p ? periodGain(r, points[0], p) : null;
-  const values = points.flatMap((x) => [
-    ...(x.value == null ? [] : [x.value]),
-    ...(r.cash == null ? [] : [x.net]),
-  ]);
-  const lo = Math.min(...values),
-    hi = Math.max(...values);
-  const x = (j: number) => (j * 800) / Math.max(points.length - 1, 1);
-  const y = (v: number) => (hi === lo ? 115 : 220 - (210 * (v - lo)) / (hi - lo));
-  function line(field: 'net' | 'value') {
-    return points
-      .map((a, j) =>
-        a[field] == null
-          ? ''
-          : (points[j - 1]?.[field] == null ? 'M' : 'L') + x(j) + ',' + y(a[field]),
-      )
-      .join('');
-  }
+  const [by, set] = useState('Asset');
   const groups = allocation(r, by);
   const color = (i: number) =>
     ['#71717a', '#059669', '#a1a1aa', '#525252', '#10b981', '#d4d4d8'][i % 6];
   let offset = 0;
-  const chart = (
-    <>
-      <header>
-        <h2>Portfolio value</h2>
-        {!big && (
-          <button aria-label="Expand chart" onClick={() => expand(true)}>
-            <Maximize2 size={16} />
-          </button>
-        )}
-      </header>
-      <footer>
-        {Object.keys(options)
-          .filter((k) => k === 'ALL' || options[k] < r.history.length)
-          .map((k) => (
-            <button
-              key={k}
-              className={period === k ? 'primary' : ''}
-              onClick={() => {
-                range(k);
-                move(-1);
-              }}
-            >
-              {k}
-            </button>
-          ))}
-      </footer>
-      {p && (
-        <>
-          <p>
-            {p.date} · <b>{m(p.value)}</b> {r.cash != null && ' · Net deposits ' + m(p.net)}
-          </p>
-          {!hidden && values.length > 0 ? (
-            <svg
-              className="series"
-              viewBox="0 0 800 230"
-              preserveAspectRatio="none"
-              onPointerMove={(e) => {
-                const a = e.currentTarget.getBoundingClientRect();
-                move(Math.round(((e.clientX - a.left) / a.width) * (points.length - 1)));
-              }}
-            >
-              {[10, 80, 150, 220].map((v) => (
-                <path key={v} d={'M0 ' + v + 'h800'} stroke="var(--grid-line)" />
-              ))}
-              {r.cash != null && (
-                <path
-                  d={line('net')}
-                  stroke="var(--ink-muted)"
-                  strokeDasharray="6 5"
-                  fill="none"
-                  strokeWidth="2"
-                />
-              )}
-              <path
-                d={line('value')}
-                stroke="var(--pos-color)"
-                strokeWidth="3"
-                vectorEffect="non-scaling-stroke"
-                fill="none"
-              />
-              <path d={'M' + x(i) + ' 0v230'} stroke="currentColor" />
-              {p.value != null && (
-                <circle cx={x(i)} cy={y(p.value)} r={5} fill="var(--pos-color)" />
-              )}
-            </svg>
-          ) : (
-            <p>{hidden ? 'Values hidden' : 'Awaiting price coverage'}</p>
-          )}
-          <input
-            aria-label="Valuation date"
-            type="range"
-            min={0}
-            max={points.length - 1}
-            value={i}
-            onChange={(e) => move(+e.target.value)}
-          />
-          <header>
-            <small>{points[0].date}</small>
-            <small>{r.date}</small>
-          </header>
-          <p>
-            {points.some((x) => x.value == null) && 'Gaps indicate incomplete coverage. '}
-            {gain != null
-              ? 'Period gain after flows ' + m(gain)
-              : 'Value history · up to five years'}
-          </p>
-        </>
-      )}
-    </>
-  );
   return (
     <div className="charts">
       <section>
-        {big ? (
-          <Dialog title="History" close={() => expand(false)}>
-            {chart}
-          </Dialog>
+        <h2>Portfolio value</h2>
+        {hidden ? (
+          <p>Values hidden</p>
         ) : (
-          chart
+          <MarketPlot
+            dates={r.history.map((x) => x.date)}
+            format={(v) => m(v)}
+            lines={[
+              { name: 'Portfolio value', values: r.history.map((x) => x.value ?? NaN) },
+              ...(r.cash != null
+                ? [
+                    {
+                      kind: 'capital' as const,
+                      name: 'Net contributions',
+                      values: r.history.map((x) => x.net),
+                    },
+                  ]
+                : []),
+            ]}
+            baseline={r.history.map((x) => (r.cash == null ? x.invested : x.net))}
+            metrics={(i, j) => {
+              const gain = periodGain(r, r.history[i], r.history[j]);
+              return (
+                <p>
+                  {gain != null ? 'Period gain after flows ' + m(gain) : 'Value history'}{' '}
+                  {r.history.slice(i, j + 1).some((x) => x.value == null) &&
+                    ' · Gaps indicate incomplete coverage'}
+                </p>
+              );
+            }}
+          />
         )}
       </section>
       <section>
@@ -196,7 +98,7 @@ export function Charts({
               {groups.map(([k, v], j) => (
                 <button key={k} onClick={() => filter(v.ids, by === 'Broker' ? k : '')}>
                   <i style={{ background: color(j) }} />
-                  {k} ({v.ids.size}){' '}
+                  {by === 'Holding' ? label(k.split(' · ')[0]) : k} ({v.ids.size}){' '}
                   <b>
                     {m(v.value)} · {m(v.value / r.securities!, true)}
                   </b>

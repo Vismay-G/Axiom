@@ -142,6 +142,7 @@ function syncThemeColorMeta(mode: ThemeMode) {
 }
 
 export function App() {
+  useEffect(()=>{void import('./portfolio/catchup').then(m=>m.catchUp()).catch(()=>undefined)},[]);
   const initialPrefs = useMemo(() => loadGlobalPrefs(), []);
   const initialShared = useMemo(() => parseShareUrl(window.location.search), []);
 
@@ -2168,6 +2169,13 @@ export function App() {
                   activeTab === 'news' ? 'p-3' : ''
                 }`}
               >
+                {activeTab === 'dcf' && <div className="axiom-container flex flex-wrap gap-3 py-2 text-xs font-semibold">
+                  {['Invest Virtually','Historical Simulation','Compare Investment','Analyze Potential Returns'].map((label,i)=><button key={label} onClick={()=>{
+                    const symbol = activeWorkspace === 'mutual_funds' ? activeFund.symbol : activeWorkspace === 'crypto' ? activeCrypto.symbol.split('-')[0]+'-USD' : activeTicker.symbol;
+                    sessionStorage.setItem('virtualEntry',i+'|'+symbol+(isEquityWorkspace && activeTicker.quoteType!=='ETF' ? '|'+activeTicker.spotPrice+'|'+valuation.bridge.intrinsicPerShare : ''));
+                    setActiveTab('portfolio');
+                  }}>{label}</button>)}
+                </div>}
                 {(activeTab === 'portfolio' || visitedPortfolio) && (
                   <Suspense fallback={null}>
                     <Portfolio active={activeTab === 'portfolio'} open={async (t, mode) => {

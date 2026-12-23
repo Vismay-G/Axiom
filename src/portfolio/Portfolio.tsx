@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+const Sandbox = lazy(() => import('./Sandbox'));
 const Intelligence = lazy(() => import('./Intelligence'));
 import { Analysis } from './HoldingsReview';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,6 +26,16 @@ import { Charts, type Format } from './Charts';
 import { Audit, Detail, Holdings, Performance, Stats, Transactions } from './Tables';
 import { csv, ledgerCsv } from './csv';
 import './portfolio.css';
+import './financial.css';
+import {
+  remember,
+  useInstrumentNames,
+  label,
+  when,
+  units,
+  signal,
+  resolvePublicNames,
+} from './presentation';
 type Props = { active: boolean; open: (t: Tx, mode: string) => Promise<void> };
 export default function Portfolio(props: Props) {
   const [s, set] = useState<State>(),
@@ -63,14 +74,40 @@ export default function Portfolio(props: Props) {
       throw Error('Could not save. Check free space or reload to resolve changes in another tab.');
     }
   }
+  useEffect(() => {
+    void resolvePublicNames([]).catch(() => undefined);
+  }, []);
+  const [view, switchView] = useState('');
+  useEffect(() => {
+    if (props.active && sessionStorage.getItem('virtualEntry')) {
+      switchView(sessionStorage.getItem('virtualEntry')!);
+      sessionStorage.removeItem('virtualEntry');
+    }
+  }, [props.active]);
   const b = s?.books.find((x) => x.id === s.active);
   return (
     <div hidden={!props.active} className="pf axiom-container">
-      {error && <p role="alert">{error}</p>}
-      {s && b ? (
-        <Workspace {...props} key={b.id} s={s} b={b} save={save} />
+      <footer>
+        <button className={!view ? 'primary' : ''} onClick={() => switchView('')}>
+          Real Portfolio
+        </button>
+        <button className={view ? 'primary' : ''} onClick={() => switchView('new')}>
+          Virtual Portfolio · Simulator
+        </button>
+      </footer>
+      {view ? (
+        <Suspense fallback="Opening simulator…">
+          <Sandbox key={view} entry={view} open={props.open} active={props.active} />
+        </Suspense>
       ) : (
-        !error && 'Opening portfolio…'
+        <>
+          {error && <p role="alert">{error}</p>}
+          {s && b ? (
+            <Workspace {...props} key={b.id} s={s} b={b} save={save} />
+          ) : (
+            !error && 'Opening portfolio…'
+          )}
+        </>
       )}
     </div>
   );
@@ -92,13 +129,15 @@ function Workspace({
     [ids, filter] = useState<Set<string>>(),
     [batch, source] = useState('');
   const { data, busy, refresh } = useMarkets(b, active);
+  useInstrumentNames();
+  useEffect(() => remember(data), [data]);
   const [accounts, group] = useState<string[]>([]);
   const r = useMemo(
     () => report(b, accounts.length ? accounts : account, data),
     [b, account, accounts, data],
   );
   const hidden = s.hidden;
-  const money = new Intl.NumberFormat('en-IN', {
+  const money = new Intl.NumberFormat(b.base === 'INR' ? 'en-IN' : 'en-US', {
     style: 'currency',
     currency: b.base,
     minimumFractionDigits: 2,
@@ -313,7 +352,7 @@ function Workspace({
                     );
                   }}
                 >
-                  {t.date} · {t.account} · {t.symbol} × {t.qty} · {t.notes}
+                  {when(t.date)} · {t.account} · {label(t)} × {units(+t.qty, t)} · {t.notes}
                   <input name="basis" required placeholder="Acquisition price" />
                   <button>Record opening cost</button>
                 </form>
@@ -409,16 +448,14 @@ function Workspace({
                 }).map(([k, v]) => (
                   <div key={k}>
                     {k}
-                    <b
-                      style={
-                        k === 'Total P&L' && !hidden && r.gain
-                          ? {
-                              color: r.gain > 0 ? 'var(--pos-ink)' : 'var(--neg-ink)',
-                            }
-                          : {}
-                      }
-                    >
-                      {v}
+                    <b>
+                      {hidden
+                        ? v
+                        : k === 'Total P&L'
+                          ? signal(r.gain, b.base)
+                          : k === 'XIRR'
+                            ? signal(r.irr.rate)
+                            : v}
                     </b>
                   </div>
                 ))}
@@ -486,8 +523,8 @@ function Workspace({
                   {!list.length && <p>No priced positions in this group.</p>}
                   {list.slice(0, 4).map((x) => (
                     <button className="line" key={x.id} onClick={() => holding(x)}>
-                      {x.t.symbol}
-                      <b>{m(i ? x.gain : x.value)}</b>
+                      {label(x.t)}
+                      <b>{!hidden && i ? signal(x.gain, b.base) : m(i ? x.gain : x.value)}</b>
                     </button>
                   ))}
                 </section>
@@ -499,7 +536,7 @@ function Workspace({
                   .reverse()
                   .map((x) => (
                     <button className="line" key={x.t.id} onClick={() => inspect(x)}>
-                      {x.t.type} {x.t.symbol} · {x.t.date}
+                      {x.t.type} {label(x.t)} · {when(x.t.date)}
                       <b>{m(+x.cash)}</b>
                     </button>
                   ))}
@@ -528,7 +565,7 @@ function Workspace({
                           if (x) inspect(x);
                         }}
                       >
-                        {i.t.symbol} · {i.msg}
+                        {label(i.t)} · {i.msg}
                       </button>
                     ))
                   }
@@ -550,7 +587,9 @@ function Workspace({
                 ? 'Correct transaction'
                 : 'Add transaction'
               : modal === 'Holding'
-                ? h?.t.symbol || modal
+                ? h
+                  ? label(h.t)
+                  : modal
                 : modal
           }
           close={close}
@@ -625,7 +664,7 @@ function Workspace({
           ) : modal === 'Record' && e && !hidden ? (
             <>
               <p>
-                {e.t.date} · {e.t.account} · {e.t.type} {e.t.symbol} ·{' '}
+                {when(e.t.date)} · {e.t.account} · {e.t.type} {label(e.t)} ·{' '}
                 {b.batches.find((x) => x.id === e.t.batch)?.source || 'Manual'}
               </p>
               <Stats

@@ -95,7 +95,7 @@ export function report(
     if (
       !q ||
       !fx ||
-      ((capture || d !== date) && [q, fx].some(([v]) => Date.parse(d) - Date.parse(v) > 7 * day))
+      ((capture || b.asOf || d !== date) && [q, fx].some(([v]) => Date.parse(d) - Date.parse(v) > 7 * day))
     )
       return null;
     return new D(q[1]).times(fx[1]);
@@ -256,7 +256,7 @@ export function report(
   const snapshots = capture ? [...pending].sort((a, b) => a.date.localeCompare(b.date)) : [];
   let snapshotIndex = 0;
   const first = [events[0]?.t.date, snapshots[0]?.date].filter(Boolean).sort()[0];
-  const start = Math.max(Date.parse(first), Date.parse(date) - 1826 * day);
+  const start = b.asOf ? Date.parse(first) : Math.max(Date.parse(first), Date.parse(date) - 1826 * day);
   for (let ms = start; (capture || !pending.length) && ms <= Date.parse(date); ms += day) {
     const d = new Date(ms).toISOString().slice(0, 10);
     const transfers: Record<string, number> = Object.create(null);

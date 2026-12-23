@@ -1,4 +1,7 @@
-import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { common } from './alignment';
+import { MarketPlot } from './MarketPlot';
+import { label as displayName, when, metricClass, signal, toneClass } from './presentation';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import type { Result } from './history.worker';
 import type { Markets } from './markets';
 import { today, ticker, type Book } from './model';
@@ -26,6 +29,8 @@ const names: Record<string, string> = {
   'NIFTY MIDCAP 150': 'NIFTYMIDCAP150.NS',
   'NIFTY SMALLCAP 250': 'NIFTYSMLCAP250.NS',
   'NIFTY 50 TRI': '',
+  'NIFTY 500 TRI': '',
+  None: '',
   'SENSEX TRI': '',
   'MSCI World': '',
   'Gold futures': 'GC=F',
@@ -39,7 +44,7 @@ const names: Record<string, string> = {
 };
 const finite = Number.isFinite;
 const pct = (n: number) => (finite(n) ? (100 * n).toFixed(2) + '%' : 'N/A');
-const num = (n: number) => (finite(n) ? n.toFixed(3) : 'N/A');
+const num = (n: number) => (finite(n) ? n.toFixed(2) : 'N/A');
 const definitions: Record<string, string> = {
   'Ending value': 'Closing quantity × historical price × FX, plus selected cash.',
   'Opening + net flows': 'First close plus signed flows after that close.',
@@ -74,7 +79,7 @@ async function load(k: string, data: Markets) {
   if (Object.hasOwn(data, k)) return data[k];
   if (Object.hasOwn(cache, k) && Date.now() - cache[k].fetched < 900000) return cache[k];
   try {
-    const res = await fetch('/api/prices?symbol=' + encodeURIComponent(k), {
+    const res = await fetch('/api/prices?full=1&symbol=' + encodeURIComponent(k), {
       signal: AbortSignal.timeout(15000),
     });
     if (res.ok) {
@@ -93,7 +98,7 @@ function grid(items: Record<string, ReactNode>) {
           <small tabIndex={definitions[k] ? 0 : undefined} title={definitions[k]}>
             {k}
           </small>
-          <strong>{v}</strong>
+          <strong className={metricClass(k, v)}>{v}</strong>
         </div>
       ))}
     </div>
@@ -123,8 +128,8 @@ export default function Intelligence({ b, data, account, tab }: Props) {
     [source, describe] = useState('');
   const currency = p.currency || b.base,
     cash = (p.cash || String(b.cash)) === 'true',
-    benchmark = p.benchmark || 'NIFTY 50';
-  const spec = benchmark === 'Custom' ? p.custom || '' : names[benchmark] || '';
+    benchmark = p.benchmark || b.benchmark || 'NIFTY 50';
+  const spec = benchmark === 'Custom' ? p.custom || b.customIndex || '' : names[benchmark] || '';
   const weights = useMemo(() => {
     const w = spec
       .toUpperCase()
@@ -167,17 +172,24 @@ export default function Intelligence({ b, data, account, tab }: Props) {
         }),
       );
       if (stop) return;
+      if (b.asOf)
+        for (const [k, s] of Object.entries(all))
+          all[k] = {
+            ...s,
+            points: s.points.filter(([d]) => d <= b.asOf!),
+            splits: s.splits?.filter((x) => x.date <= b.asOf!),
+          };
       describe(
         weights
           .map(
             ([k, w]) =>
-              k +
+              displayName(k) +
               ' ' +
               pct(w) +
               ' · ' +
               (all[k]?.currency || 'Unavailable') +
               ' · ' +
-              (all[k]?.points.at(-1)?.[0] || '—'),
+              when(all[k]?.points.at(-1)?.[0]),
           )
           .join(' / '),
       );
@@ -203,10 +215,12 @@ export default function Intelligence({ b, data, account, tab }: Props) {
             ? iso(Date.parse(end) - 7 * day)
             : shift(end, parseInt(period) * (period.endsWith('Y') ? 12 : 1))
     : '';
-  const rows = useMemo(
-    () => full.filter((x) => x.date >= start && x.date <= (end || '')),
-    [full, start, end],
-  );
+  const rows = useMemo(() => {
+    const periodRows = full.filter((x) => x.date >= start && x.date <= (end || ''));
+    if (!weights.length || tab === 'Allocation') return periodRows;
+    const sync = common(periodRows, (x) => x.synchronized);
+    return sync.length ? sync : periodRows.map((x) => ({ ...x, index: NaN, observed: false }));
+  }, [full, start, end, weights, tab]);
   const a = useMemo(() => link(rows), [rows]);
   const valid = rows.filter((x) => finite(x.value)),
     bench = rows.filter((x) => finite(x.index));
@@ -276,7 +290,22 @@ export default function Intelligence({ b, data, account, tab }: Props) {
           ...new Set([b.base, 'INR', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD']),
         ])}
         {select('cash', 'Include cash', ['true', 'false'], String(b.cash))}
-        {select('benchmark', 'Benchmark', Object.keys(names))}
+        {select('benchmark', 'Benchmark', Object.keys(names), benchmark)}
+        {weights.length > 0 && tab !== 'Allocation' && (
+          <small
+            title={
+              'Requested ' +
+              (start || full[0]?.date) +
+              ' – ' +
+              end +
+              ' · Completed common endpoints, local session dates. Prior marks between endpoints only.'
+            }
+          >
+            {bench.length
+              ? 'Common closes · ' + when(rows[0]?.date) + ' – ' + when(rows.at(-1)?.date)
+              : 'No common closes'}
+          </small>
+        )}
         {benchmark === 'Custom' && (
           <form
             onSubmit={(e) => {
@@ -302,12 +331,14 @@ export default function Intelligence({ b, data, account, tab }: Props) {
             ? 'Provider close'
             : 'Price return'}{' '}
         ·{' '}
-        {source ||
-          (!weights.length
-            ? benchmark !== 'Custom'
-              ? 'Verified series unavailable. Select another benchmark.'
-              : 'Use public tickers with weights totaling 100%.'
-            : 'Checking coverage…')}
+        {benchmark === 'None'
+          ? 'No benchmark selected'
+          : source ||
+            (!weights.length
+              ? benchmark !== 'Custom'
+                ? 'Verified series unavailable. Select another benchmark.'
+                : 'Use public tickers with weights totaling 100%.'
+              : 'Checking coverage…')}
       </small>
       {error ? (
         <p>Replay failed. Check the ledger and refresh prices.</p>
@@ -322,10 +353,10 @@ export default function Intelligence({ b, data, account, tab }: Props) {
               intervals
             </summary>
             <p>
-              {a[0]?.date} – {last?.date} · First valued close {valid[0]?.date || 'N/A'} · MAX
-              covers up to five years. Yahoo closes restored to historical units and MFapi NAVs use
-              prior quotes for up to seven days. FX uses the same limit. Recorded dividends enter
-              once. Price benchmarks exclude dividends and weighted mixes reset daily.
+              {when(a[0]?.date)} – {when(last?.date)} · First valued close {valid[0]?.date || 'N/A'}{' '}
+              · MAX covers up to five years. Yahoo closes restored to historical units and MFapi
+              NAVs use prior quotes for up to seven days. FX uses the same limit. Recorded dividends
+              enter once. Price benchmarks exclude dividends and weighted mixes reset daily.
             </p>
             <p>
               First close starts at 100. Daily return = (closing value − net flow) / prior close −
@@ -341,7 +372,7 @@ export default function Intelligence({ b, data, account, tab }: Props) {
               Known basis {Object.keys(result.metadata).length - result.unknownIds.length}/
               {Object.keys(result.metadata).length} securities · Missing sectors{' '}
               {Object.values(result.metadata).filter((t) => !t.sector).length} · Stale{' '}
-              {result.stale.join(', ') || 'none'} · Latest fetch{' '}
+              {result.stale.map(displayName).join(', ') || 'none'} · Latest fetch{' '}
               {result.updated ? new Date(result.updated).toLocaleString() : 'N/A'}
             </p>
             <p>{result.issues.join(' · ')}</p>
@@ -377,8 +408,9 @@ export default function Intelligence({ b, data, account, tab }: Props) {
           )}
           {result.unknown && (
             <p>
-              Unknown costs for {result.unknownIds.map((k) => result.metadata[k].symbol).join(', ')}
-              . Tracking begins at the dated snapshot. Cost-dependent totals are unavailable.
+              Unknown costs for{' '}
+              {result.unknownIds.map((k) => displayName(result.metadata[k])).join(', ')}. Tracking
+              begins at the dated snapshot. Cost-dependent totals are unavailable.
             </p>
           )}
           {result.blocked && <p>{result.blocked}</p>}
@@ -588,11 +620,33 @@ function Returns({
           </button>
         ))}
       </div>
-      <Plot
-        {...{ series, a, rows }}
-        format={mode.includes('value') ? money : mode.includes('100') ? num : pct}
-        secondary={mode === 'Capital vs value' ? 'Capital' : 'Benchmark'}
+      <MarketPlot
         key={mode + a[0].date + last.date}
+        dates={a.map((x) => x.date)}
+        presets={false}
+        lines={[
+          { name: mode, values: series.map((x) => x[0]) },
+          {
+            name: mode === 'Capital vs value' ? 'Capital' : 'Benchmark',
+            kind: mode === 'Capital vs value' ? 'capital' : 'benchmark',
+            values: series.map((x) => x[1]),
+          },
+        ]}
+        baseline={
+          mode.includes('value')
+            ? a.map((x) => x.capital)
+            : mode.includes('100')
+              ? a.map(() => 100)
+              : undefined
+        }
+        format={mode.includes('value') ? money : mode.includes('100') ? num : pct}
+        draw={mode === 'Drawdown'}
+        zero={mode.toLowerCase().includes('return')}
+        detail={(i) => (
+          <small>
+            Flow {money(a[i].flow)} · {rows[i].trades.map((t) => t.type).join(' ')}
+          </small>
+        )}
       />
       {riskView ? (
         <>
@@ -609,7 +663,14 @@ function Returns({
               <tbody>
                 {ep.slice(0, 5).map((e, i) => (
                   <tr key={e.peak}>
-                    {[i + 1, e.peak, e.trough, pct(e.depth), e.recovery, e.duration].map((v, j) => (
+                    {[
+                      i + 1,
+                      when(e.peak),
+                      when(e.trough),
+                      signal(e.depth),
+                      e.recovery === 'Open' ? 'Open' : when(e.recovery),
+                      e.duration,
+                    ].map((v, j) => (
                       <td key={j}>{v}</td>
                     ))}
                   </tr>
@@ -642,156 +703,6 @@ function Returns({
         </>
       )}
     </>
-  );
-}
-function Plot({
-  series,
-  a,
-  rows,
-  format,
-  secondary,
-}: {
-  series: number[][];
-  a: Point[];
-  rows: Rows;
-  format: (v: number) => string;
-  secondary: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null),
-    n = a.length - 1;
-  const [start, move] = useState(0),
-    [size, resize] = useState(n),
-    [cursor, hover] = useState(n),
-    [show, toggle] = useState(true),
-    [events, mark] = useState(false);
-  const i = Math.max(start, Math.min(cursor, start + size)),
-    x = (j: number) => (1000 * (j - start)) / size;
-  const visible = series
-    .slice(start, start + size + 1)
-    .flatMap((v) => (show ? v : [v[0]]))
-    .filter(finite);
-  const min = Math.min(...visible),
-    max = Math.max(...visible);
-  const y = (v: number) => 215 - (200 * (v - min)) / (max - min || 1);
-  function zoom(s: number) {
-    resize(s);
-    move(Math.max(0, Math.min(start, n - s)));
-  }
-  return (
-    <div ref={ref} className="plot">
-      <div className="filters">
-        <strong>
-          {a[i].date} · {format(series[i][0])}
-        </strong>
-        {show && finite(series[i][1]) && (
-          <span>
-            ┄ {secondary} {format(series[i][1])}
-          </span>
-        )}
-        <button onClick={() => toggle(!show)} aria-pressed={show}>
-          {secondary}
-        </button>
-        <button onClick={() => mark(!events)} aria-pressed={events}>
-          Events
-        </button>
-        <button onClick={() => zoom(Math.max(1, Math.floor(size / 2)))}>Zoom +</button>
-        <button onClick={() => zoom(n)}>Reset</button>
-        <button
-          onClick={() =>
-            document.fullscreenElement
-              ? document.exitFullscreen()
-              : ref.current?.requestFullscreen()
-          }
-        >
-          Fullscreen
-        </button>
-      </div>
-      {visible.length ? (
-        <>
-          <small>{format(max)}</small>
-          <svg
-            viewBox="0 0 1000 230"
-            preserveAspectRatio="none"
-            tabIndex={0}
-            aria-label="Use arrow keys to inspect daily values"
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-                hover(
-                  Math.max(start, Math.min(start + size, i + (e.key === 'ArrowLeft' ? -1 : 1))),
-                );
-            }}
-            onPointerMove={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              hover(start + Math.round((size * (e.clientX - r.left)) / r.width));
-            }}
-          >
-            {[0, 1].map((k) =>
-              k && !show ? null : (
-                <path
-                  key={k}
-                  d={series
-                    .slice(start, start + size + 1)
-                    .map((v, j) =>
-                      size > 1000 &&
-                      j % 2 &&
-                      j < size - 1 &&
-                      finite(series[start + j - 1][k]) &&
-                      finite(series[start + j + 1][k]) &&
-                      (v[k] - series[start + j - 1][k]) * (series[start + j + 1][k] - v[k]) >= 0
-                        ? ''
-                        : finite(v[k])
-                          ? (j && finite(series[start + j - 1][k]) ? 'L' : 'M') +
-                            x(j + start) +
-                            ' ' +
-                            y(v[k])
-                          : '',
-                    )
-                    .join(' ')}
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  fill="none"
-                  strokeDasharray={k ? '6 5' : undefined}
-                  opacity={k ? 0.55 : 1}
-                />
-              ),
-            )}
-            {a
-              .slice(start, start + size + 1)
-              .map((v, j) =>
-                v.flow || (events && rows[j + start].trades.length) ? (
-                  <circle key={j} cx={x(j + start)} cy={224} r="4" fill="currentColor" />
-                ) : null,
-              )}
-            <path
-              stroke="currentColor"
-              opacity=".4"
-              d={
-                'M' +
-                x(i) +
-                ' 0v230' +
-                (finite(series[i][0]) ? ' M0 ' + y(series[i][0]) + 'h1000' : '')
-              }
-            />
-          </svg>
-          <small>
-            {format(min)} · {a[start].date} — {a[start + size].date} · Flow {a[i].flow.toFixed(2)}{' '}
-            {rows[i].trades.map((t) => t.type).join(' ')}
-          </small>
-          {size < n && (
-            <input
-              aria-label="Pan"
-              type="range"
-              min={0}
-              max={n - size}
-              value={start}
-              onChange={(e) => move(+e.target.value)}
-            />
-          )}
-        </>
-      ) : (
-        <p>Insufficient observations.</p>
-      )}
-    </div>
   );
 }
 function Calendar({
@@ -926,7 +837,11 @@ function Breakdown({ a, rows }: { a: Point[]; rows: Rows }) {
 }
 const tone = (v: number) => ({
   background: finite(v)
-    ? 'rgba(' + (v > 0 ? '16,160,112,' : '201,47,76,') + Math.min(0.32, Math.abs(v) * 0.32) + ')'
+    ? 'color-mix(in srgb, var(--' +
+      (v > 0 ? 'positive' : 'negative') +
+      ') ' +
+      Math.min(42, Math.abs(v) * 42) +
+      '%, transparent)'
     : '',
 });
 function Matrix({
@@ -949,7 +864,12 @@ function Matrix({
       .filter(
         (k) =>
           k !== 'Cash' &&
-          (k + result.metadata[k]?.sector + result.metadata[k]?.symbol)
+          (
+            k +
+            result.metadata[k]?.sector +
+            result.metadata[k]?.symbol +
+            (result.metadata[k] ? displayName(result.metadata[k]) : '')
+          )
             .toLowerCase()
             .includes(filter.toLowerCase()),
       )
@@ -964,7 +884,7 @@ function Matrix({
     if (valid) ids.push('Benchmark');
     return ids;
   }, [rows, filter, order, limit, valid]);
-  const label = (k: string) => result.metadata[k]?.symbol || k;
+  const label = (k: string) => (result.metadata[k] ? displayName(result.metadata[k]) : k);
   const [page, paginate] = useState(0);
   const [matrix, store] = useState<ReturnType<typeof import('./correlations.worker').matrix>>([]);
   const [failed, fail] = useState(false);
@@ -1148,7 +1068,7 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
     meta = result.metadata;
   const [by, group] = useState(result.partialTransfers ? 'Account' : 'Security'),
     [reverse, sort] = useState(false);
-  const loading = useProfiles(result, by);
+  const loading = useProfiles(result, result.historical ? '' : by);
   const broker = by === 'Account';
   const keys = broker
     ? new Set(rows.flatMap((x) => Object.keys(x.accounts)))
@@ -1201,15 +1121,15 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
           linked += contribution(pnl, a[i - 1].value, a[i - 1].wealth);
         }
       const t = meta[k],
-        name = broker ? k : t?.symbol || 'Cash';
-      const info = t ? profiles.get(ticker(t)) : undefined;
+        name = broker ? k : t ? displayName(t) : 'Cash';
+      const info = t && !result.historical ? profiles.get(ticker(t)) : undefined;
       const cap = info?.cap;
       const category = broker
         ? k
         : !t
           ? 'Cash'
           : by === 'Security'
-            ? name
+            ? t.symbol
             : by === 'Sector'
               ? t.sector || info?.sector
               : by === 'Industry'
@@ -1271,7 +1191,7 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
       const total = (k: 'value' | 'linked' | 'gain' | 'weight' | 'income' | 'fees') =>
         sum(members.map((x) => x[k]));
       return {
-        name,
+        name: by === 'Security' && !broker ? members[0].name : name,
         members,
         value: total('value'),
         score: a ? total('linked') : total('value') / last.value,
@@ -1288,7 +1208,7 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
     <>
       {a && <AttributionSources result={result} rows={rows} money={money} />}
       <h3>
-        {a ? 'Linked attribution' : 'Closing allocation'} · {last.date}
+        {a ? 'Linked attribution' : 'Closing allocation'} · {when(last.date)}
       </h3>
       {a ? (
         <p>
@@ -1380,7 +1300,7 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
                 .slice(0, 5)
                 .map(([id, v]) => (
                   <p key={id}>
-                    {meta[id]?.symbol || 'Cash'} · {pct(v / last.value)}
+                    {meta[id] ? displayName(meta[id]) : 'Cash'} · {pct(v / last.value)}
                   </p>
                 ))}
             </details>
@@ -1431,7 +1351,7 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
                         {x.name} · {money(a ? x.gain : x.value)}
                         {x.trades.map((t, i) => (
                           <p key={i}>
-                            {t.date} {t.account} {t.type} {money(t.cost)}
+                            {when(t.date)} {t.account} {t.type} {money(t.cost)}
                           </p>
                         ))}
                       </div>
@@ -1441,12 +1361,17 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
                 <td>
                   {a || eligible ? (
                     <>
-                      {pct(g.score)}
+                      {a ? signal(g.score) : pct(g.score)}
                       <div
                         style={{
                           height: 4,
                           width: Math.min(100, Math.abs(g.score) * 100) + '%',
-                          background: g.score < 0 ? '#c84255' : 'currentColor',
+                          background:
+                            g.score < 0
+                              ? 'var(--negative)'
+                              : g.score > 0
+                                ? 'var(--positive)'
+                                : 'var(--capital)',
                         }}
                       />
                     </>
@@ -1454,7 +1379,7 @@ function Exposure({ rows, result, money, p, update, a }: Shared & { result: Resu
                     'N/A'
                   )}
                 </td>
-                <td>{money(a ? g.gain : g.value)}</td>
+                <td className={a ? toneClass(g.gain) : ''}>{money(a ? g.gain : g.value)}</td>
                 {a && (
                   <>
                     <td>{pct(g.weight)}</td>
@@ -1494,7 +1419,14 @@ function Distribution({
   if (!current || (!eligible && !linked)) return null;
   const label = (g: Slice) => g.name + ' · ' + (units ? money(g.value) : pct(g.score));
   const sorted = [...groups].sort((x, y) => y.score - x.score);
-  const color = (g: Slice) => (g === current ? 'var(--ink-primary)' : 'var(--ink-muted)');
+  const color = (g: Slice) =>
+    !linked
+      ? ['#059669', '#737373', '#a16207', '#9ca3af', '#0f766e', '#a85552'][
+          Math.max(0, groups.indexOf(g)) % 6
+        ]
+      : g.score > 0
+        ? 'var(--positive)'
+        : 'var(--capital)';
   function props(g: Slice) {
     return {
       role: 'button',
@@ -1639,7 +1571,7 @@ function Distribution({
               width={410 / steps.length}
               y={98 - (Math.max(start, end) * 90) / scale}
               height={(Math.abs(g.score) * 90) / scale}
-              fill={g.score < 0 ? '#c84255' : color(g)}
+              fill={g.score < 0 ? 'var(--negative)' : color(g)}
             >
               <title>{label(g)}</title>
             </rect>

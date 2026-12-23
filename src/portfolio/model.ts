@@ -52,6 +52,9 @@ export type Tx = {
   modified?: string;
 } & Record<(typeof fees)[number], string>;
 export type Book = {
+  asOf?: string;
+  benchmark?: string;
+  customIndex?: string;
   id: string;
   name: string;
   base: string;

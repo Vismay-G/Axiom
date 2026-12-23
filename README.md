@@ -2,7 +2,7 @@
 
 > **Live Web App:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Signed APK (v3.0.0 TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Version v3.5.0](https://img.shields.io/badge/Release-v3.5.0-111113?style=flat-square)
+![Version v3.6.0](https://img.shields.io/badge/Release-v3.6.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
@@ -17,7 +17,7 @@
 
 - **Android APK (Recommended on Android):**
   1. Download the compatible signed [`Axiom-v3.0.0.apk`](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk) from [GitHub Releases](https://github.com/Vismay-G/Axiom/releases).
-  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.5.0** web, Portfolio, Snapshot, engine, and market data updates with zero APK reinstall required.
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.6.0** web, Portfolio, Snapshot, engine, and market data updates with zero APK reinstall required.
 - **Installable PWA (iOS, Android & Desktop):**
   Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and select **Install App** from the header `⋯` overflow menu (or your browser's *Add to Home Screen* / *Install* action).
 
@@ -168,3 +168,19 @@ Select a book and account in Portfolio, then open Performance, Risk, Allocation 
 - Yahoo Finance supplies historical closes, FX and optional current profiles. MFapi supplies fund NAVs. Prior marks can carry for seven calendar days. Splits are reversed in historical ledger prices and handled through position quantities. Price benchmarks exclude dividends. A mix such as `^NSEI:60,^GSPC:40` resets weights at each close. Benchmark amounts settle at the available closing mark, including on holidays. Gold futures do not represent spot gold. NIFTY 50 TRI, SENSEX TRI and MSCI World lack a verified series in this integration.
 - Risk uses daily calendar returns, including carried valuations, and 365 periods per year. The optional manual annual rate applies to the full period in the selected currency. Historical one-day tail losses use the worst rounded-up 5% and 1% of observations. Security correlations use common observed price periods. Classification data describes current instruments, with unknown entries retained.
 - Daily contributions equal net marked gains divided by opening value, multiplied by cumulative wealth through the prior day. The reconciliation tolerance is 0.00000001 in return units. FIFO gains and the change in unrealized value are complementary disclosures. They are not added to gross capital gains again.
+
+## Investment Sandbox · v3.6.0
+
+Under Portfolio, choose Virtual Portfolio · Simulator and open Demos. These books use a separate local IndexedDB database and stay outside personal reports, encrypted real-ledger backups and share links. Clearing site data removes virtual portfolios. No brokerage connection or background service runs.
+
+- Search by investment name. Set an amount or percentage per holding, or explicitly split available cash. The first investment starts at the opening budget. Each additional allocation starts at zero under Custom amount. Duplicate configurations share one position, reinvestment policy and sale balance. A sale percentage applies to the entire position. Templates stay in this browser.
+- SIP dates use the selected calendar interval and clamp missing days to month-end. Initial purchases draw opening cash. New contributions enter once on execution. Independent scheduled deposits enter cash before orders. Unfilled and pending instructions require review and recalculation.
+- Comparisons begin and end on dates with completed observations for the portfolio instruments, benchmark components and required FX. Each series uses its own exchange-local date, so these closes can be hours apart. Inside the period the latest earlier observation may carry up to seven days. Standalone portfolio valuation may use newer prices. Recent missing NIFTY 50 closes are checked against dated NSE index files. Unverified TRI and scheme benchmarks stay unavailable.
+- Estimated charges cover Indian mutual fund purchase stamp duty of 0.005% from 1 July 2020. Custom rates replace estimates. Fees come out of trade budgets, with fractional units available for funds and crypto. A fee-free run uses the same market history. Exit charges apply only to sales. Published NAVs include fund expenses.
+- Historical simulations start automatically at the earliest configured purchase, SIP or cash deposit. Editing the portfolio start pins that date. The inline extension changes only the window. MAX spans the virtual ledger from opening cash through the valuation date. Full daily histories are requested by public identifier without transmitting investment dates. NSE equity history is restricted to the current listing when exchange metadata is available.
+- Historical orders use the next observed close or NAV within seven days. Each order must fall within its own instrument’s historical coverage, and foreign executions require same-day FX. Current-day observations may be provisional. Review skipped dates and missing data before interpreting results. Yahoo close history is restored to contemporaneous units for splits. Dividends are approximated on ex-dates. Other reorganizations and fund distributions can be incomplete.
+- Import a local CSV with Date,Symbol,Close,Currency,Adjustment Type. Use ISO dates and Raw for the adjustment type. Local overrides persist until cleared and have no corporate action metadata. Paper fills require provider data.
+- Saved recurring plans that you explicitly enable catch up on launch through two calendar days ago. Pause skips elapsed dates. Failed catch-up keeps the prior ledger intact. Check Saved for errors. Time Travel uses price-only snapshots. Earlier edits create a separate branch after confirmation.
+- Future paper installments require manual application through two days ago before placing newer trades. Saving a replacement starts prospectively. Completed trades are retained.
+- Paper orders are checked manually against later daily observations. An eligible session must start more than 14 hours after placement in UTC and its date must be more than 36 hours old. A stop crossing activates eligibility at a later close. No intraday sequence or partial fills are inferred. Limit orders require an eligible close including slippage. Review reservations, expiry and charges in Trade.
+- Demo assets are disclosed before loading. The growth profile uses a mid-cap fund and small-cap ETF over two years. The household and conservative profiles use a liquid ETF as a debt proxy. Demo histories are educational scenarios, subject to provider revisions.

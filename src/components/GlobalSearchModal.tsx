@@ -86,6 +86,34 @@ function classifyYahooMatch(q: {
   };
 }
 
+export async function searchMarkets(q: string) {
+  const [tickerRes, mfRes] = await Promise.all([
+    searchTickers(q, { scope: 'all' }).catch(() => []),
+    searchMutualFunds(q).catch(() => []),
+  ]);
+
+  const merged = new Map<string, GlobalLiveMatch>();
+  for (const t of tickerRes) {
+    const item = classifyYahooMatch(t);
+    merged.set(item.symbol.toUpperCase(), item);
+  }
+  for (const m of mfRes) {
+    const key = m.id.toUpperCase();
+    if (!merged.has(key) && !merged.has(m.symbol.toUpperCase())) {
+      merged.set(key, {
+        id: m.id,
+        symbol: m.source === 'amfi' ? `AMFI:${m.schemeCode || m.symbol}` : m.symbol,
+        name: m.name,
+        workspace: 'mutual_funds',
+        badge: m.plan.toUpperCase(),
+        sublabel: m.sublabel,
+        source: m.source === 'amfi' ? 'amfi' : 'yahoo',
+      });
+    }
+  }
+  return Array.from(merged.values());
+}
+
 export function GlobalSearchModal({
   open,
   onClose,
@@ -131,32 +159,8 @@ export function GlobalSearchModal({
     setSearching(true);
     const timer = window.setTimeout(async () => {
       try {
-        const [tickerRes, mfRes] = await Promise.all([
-          searchTickers(q, { scope: 'all' }).catch(() => []),
-          searchMutualFunds(q).catch(() => []),
-        ]);
-        if (cancelled) return;
-
-        const merged = new Map<string, GlobalLiveMatch>();
-        for (const t of tickerRes) {
-          const item = classifyYahooMatch(t);
-          merged.set(item.symbol.toUpperCase(), item);
-        }
-        for (const m of mfRes) {
-          const key = m.id.toUpperCase();
-          if (!merged.has(key) && !merged.has(m.symbol.toUpperCase())) {
-            merged.set(key, {
-              id: m.id,
-              symbol: m.source === 'amfi' ? `AMFI:${m.schemeCode || m.symbol}` : m.symbol,
-              name: m.name,
-              workspace: 'mutual_funds',
-              badge: m.plan.toUpperCase(),
-              sublabel: m.sublabel,
-              source: m.source === 'amfi' ? 'amfi' : 'yahoo',
-            });
-          }
-        }
-        setLiveMatches(Array.from(merged.values()).slice(0, 14));
+        const matches = await searchMarkets(q);
+        if (!cancelled) setLiveMatches(matches.slice(0, 14));
       } finally {
         if (!cancelled) setSearching(false);
       }
@@ -192,9 +196,7 @@ export function GlobalSearchModal({
   const remoteMatches = useMemo(
     () =>
       liveMatches.filter(
-        (m) =>
-          !savedKeys.has(m.id.toUpperCase()) &&
-          !savedKeys.has(m.symbol.toUpperCase()),
+        (m) => !savedKeys.has(m.id.toUpperCase()) && !savedKeys.has(m.symbol.toUpperCase()),
       ),
     [liveMatches, savedKeys],
   );
@@ -216,8 +218,7 @@ export function GlobalSearchModal({
     e.preventDefault();
     if (!trimmed) return;
     const exactSaved = savedItems.find(
-      (item) =>
-        item.id.toUpperCase() === trimmed || item.symbol.toUpperCase() === trimmed,
+      (item) => item.id.toUpperCase() === trimmed || item.symbol.toUpperCase() === trimmed,
     );
     if (exactSaved) {
       onSelectSaved(exactSaved);

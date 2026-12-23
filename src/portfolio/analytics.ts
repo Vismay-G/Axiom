@@ -61,7 +61,13 @@ export function risk(a: number[], b: number[], rf: number, n = 365) {
     var99: tail(100),
   };
 }
-export type Mark = { date: string; value: number; flow: number; index: number };
+export type Mark = {
+  synchronized?: boolean;
+  date: string;
+  value: number;
+  flow: number;
+  index: number;
+};
 export function link(rows: Mark[]) {
   let wealth = 1,
     peak = 1,
@@ -157,7 +163,9 @@ export function rolling(a: Point[], months: number, days: number) {
     const power = months > 12 || days > 365 ? 365 / (i - j) : 1;
     return [
       (x.wealth / a[j].wealth) ** power - 1,
-      (x.relative / a[j].relative) ** power - 1,
+      x.synchronized === false || a[j].synchronized === false
+        ? NaN
+        : (x.relative / a[j].relative) ** power - 1,
       sd(a.slice(j + 1, i + 1).map((v) => v.ret)) * Math.sqrt(365),
     ];
   });

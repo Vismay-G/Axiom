@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.6.0 — Investment Sandbox & Virtual Portfolio Management · 2026-12-23
+
+### New Features
+- Create local virtual portfolios or explore eight demo investor profiles separately from your real holdings.
+- Launch historical simulations from Terminal, replay daily closes and fund NAVs with Time Travel, and model lump sums, SIPs, recurring deposits and partial withdrawals.
+- Place paper orders, review their potential portfolio impact and record decisions in a journal. No orders reach a broker.
+- Compare up to five investments and explore target-price scenarios.
+
+### Improvements
+- Set individual amounts, weights and schedules. Preview funding needs, save templates and recalculate a simulation before saving changes.
+- Review longer market histories and compare portfolios with benchmarks on common closing dates.
+- Compare fee-free results with estimated fund stamp duty or custom transaction costs.
+- Read instrument and fund names, formatted amounts and interactive performance charts across desktop and mobile in both themes.
+
+### Fixes
+- Historical simulations follow the earliest investment or deposit. Fixed windows can be extended without moving other investments.
+- Date validation explains unavailable coverage and prevents purchases before available history.
+- Benchmark comparisons exclude provisional prices at period boundaries. Holdings rows no longer show an extra divider above each name.
+
 ## v3.5.0 — Portfolio Intelligence & Risk Analytics · 2026-12-22
 
 ### Performance and benchmarks

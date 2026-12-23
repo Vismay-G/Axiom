@@ -1,3 +1,5 @@
+import { complete } from './alignment';
+import { ticker } from './model';
 import { report, quote } from './report';
 import { key, transfer, action, type Book } from './model';
 import type { Scope } from './engine';
@@ -21,7 +23,7 @@ export function reconstruct({
     string,
     { marks: Values; prices: Values; accounts: Values; transfers: Values }
   >();
-  const r = report(b, account, data, undefined, (date, marks, prices, accounts, transfers) =>
+  const r = report(b, account, data, b.asOf, (date, marks, prices, accounts, transfers) =>
     snapshots.set(date, { marks, prices, accounts, transfers }),
   );
   function rate(from: string, d: string) {
@@ -131,6 +133,11 @@ export function reconstruct({
       marks,
       prices,
       trades,
+      synchronized:
+        valid &&
+        weights.every(([k]) => complete(data, k, x.date, currency)) &&
+        r.rows.every((h) => complete(data, ticker(h.t), x.date, b.base)) &&
+        (currency === b.base || complete(data, b.base + currency + '=X', x.date, currency)),
       observed:
         weights.length > 0 && weights.every(([k]) => quote(data[k], x.date)?.[0] === x.date),
       index,
@@ -139,6 +146,7 @@ export function reconstruct({
   });
   return {
     history,
+    historical: !!b.asOf,
     unknown: r.incompleteBasis,
     blocked: '',
     updated: Math.max(0, ...Object.values(data).map((s) => s.fetched)),

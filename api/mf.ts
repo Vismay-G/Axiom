@@ -166,7 +166,7 @@ async function fetchAmfiDetail(code: string, daily = false): Promise<Record<stri
 
   const fiveYearsAgoMs = latest.ms - 5 * 365.25 * 86_400_000;
   const recent5Y = asc.filter((p) => p.ms >= fiveYearsAgoMs);
-  const history = (daily ? recent5Y : downsample(recent5Y.length > 10 ? recent5Y : asc, 90)).map((p) => ({
+  const history = (daily ? asc : downsample(recent5Y.length > 10 ? recent5Y : asc, 90)).map((p) => ({
     date: p.date,
     nav: Number(p.nav.toFixed(4)),
   }));

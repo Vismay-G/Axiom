@@ -1,0 +1,399 @@
+.pf {
+  --positive: #16a34a;
+  --negative: #dc2626;
+  --benchmark: #64748b;
+  --capital: #525252;
+  --warning: #d97706;
+  --mono: 'JetBrains Mono', monospace;
+}
+[data-theme='dark'] .pf {
+  --positive: #22c55e;
+  --negative: #f87171;
+  --benchmark: #94a3b8;
+  --capital: #a3a3a3;
+  --warning: #fbbf24;
+}
+.pf .positive,
+.pf .negative,
+.pf .caution {
+  color: color-mix(in srgb, var(--signal) 75%, var(--ink-primary));
+}
+.pf .positive {
+  --signal: var(--positive);
+}
+.pf .negative {
+  --signal: var(--negative);
+}
+.pf .caution {
+  --signal: var(--warning);
+}
+.pf .inst {
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  display: inline-block;
+  vertical-align: middle;
+}
+.pf .inst small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.pf .marketPlot {
+  position: relative;
+  color: var(--ink-primary);
+  width: 100%;
+  background: var(--bg-panel);
+  padding-block: 8px;
+}
+.pf .marketPlot.expandedPlot {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  padding: clamp(12px, 3vw, 44px);
+  overflow: auto;
+  height: 100dvh;
+}
+.pf .plotTools,
+.pf .plotTools > div,
+.pf .plotLegend,
+.pf .plotLegend button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+.pf .plotTools {
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.pf .plotTools button,
+.pf .plotLegend button {
+  border: none;
+  background: transparent;
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+.pf .plotTools button:hover,
+.pf .plotLegend button:hover {
+  background: var(--bg-surface);
+}
+.pf .plotTools button[aria-pressed='true'] {
+  background: var(--accent-solid-bg);
+  color: var(--accent-solid-ink);
+}
+.pf .plotTools svg {
+  height: 16px;
+  width: 16px;
+}
+.pf .plotLegend button {
+  gap: 6px;
+}
+.pf .plotLegend button:disabled {
+  opacity: 1;
+}
+.pf .plotLegend button[aria-pressed='false'] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.pf .plotLegend i {
+  width: 18px;
+  border-width: 2px 0 0;
+}
+.pf .plotCanvas {
+  position: relative;
+  margin-block: 8px 16px;
+}
+.pf .plotCanvas svg {
+  display: block;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+}
+.pf .plotCanvas text {
+  font: 11px var(--mono);
+  fill: var(--ink-muted);
+}
+.pf .marketTip {
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  border: var(--line);
+  box-shadow: 0 6px 28px #0002;
+  border-radius: 14px;
+  padding: 13px;
+  position: absolute;
+  width: min(296px, 100%);
+  top: 5px;
+  pointer-events: none;
+  z-index: 3;
+  font-size: 12px;
+}
+.pf .marketTip > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+}
+.pf .marketTip small {
+  display: block;
+  margin-top: 6px;
+}
+.pf .marketTip i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.pf .marketTip strong,
+.pf .marketTip .negative {
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+.pf .workspacePanel .virtualbar {
+  position: sticky;
+  top: var(--axiom-header-h, 56px);
+  color: inherit;
+  background: var(--bg-panel);
+  border-radius: 0;
+  padding: 8px 0;
+  gap: 5px;
+  border-bottom: var(--line);
+  z-index: 6;
+}
+.pf .virtualbar h2 {
+  font-size: clamp(18px, 1.65vw, 25px);
+  letter-spacing: -0.035em;
+  margin: 5px 0;
+}
+.pf .virtualbar b {
+  display: inline-block;
+  padding: 3px 7px;
+  letter-spacing: 0.08em;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 10px;
+  margin-right: 6px;
+}
+.pf .workspacePanel footer {
+  margin: 6px 0;
+}
+.pf .workspacePanel > footer {
+  border-bottom: var(--line);
+  padding-bottom: 14px;
+}
+.pf .workspacePanel > footer button,
+.pf .performanceBlock button {
+  border: none;
+}
+.pf .workspacePanel .simgrid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.pf .portfolioSummary .simgrid {
+  padding-block: 14px 18px;
+  border-bottom: var(--line);
+}
+.pf .portfolioSummary strong {
+  font-size: clamp(19px, 1.68vw, 27px);
+  letter-spacing: -0.055em;
+  line-height: 1.6;
+}
+.pf .workspacePanel .simgrid strong {
+  white-space: nowrap;
+}
+.pf .performanceBlock {
+  padding: 10px 0;
+  border-bottom: var(--line);
+}
+.pf .performanceBlock header {
+  flex-wrap: wrap;
+}
+.pf .performanceBlock h2 {
+  margin: 0;
+}
+.pf .plotStats .simgrid {
+  padding: 12px 0;
+}
+.pf .plotStats strong {
+  font-size: 16px;
+}
+.pf details.disclosure > summary,
+.pf .workspacePanel > details > summary {
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.pf .positionList {
+  padding: 22px 0;
+}
+.pf .ledgerScroll {
+  overflow: auto;
+  max-height: 520px;
+  isolation: isolate;
+}
+.pf .ledgerScroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.pf .ledgerScroll thead th:first-child {
+  z-index: 3;
+}
+.pf .ledgerScroll th button,
+.pf .ledgerScroll summary {
+  padding: 0;
+  min-height: 32px;
+  font-size: inherit;
+}
+.pf .ledgerScroll td:not(:first-child),
+.pf .sandbox td:not(:first-child) {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.pf .ledgerScroll tr > :first-child {
+  min-width: 190px;
+  left: 0;
+  position: sticky;
+  z-index: 1;
+}
+.pf .ledgerScroll td details {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.pf .ledgerScroll summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pf .ledgerScroll summary:after {
+  content: '⌄';
+  color: var(--ink-muted);
+}
+.pf .ledgerScroll tfoot td {
+  font-weight: 700;
+  border-bottom: none;
+}
+.pf .sandbox .view,
+.pf .sandbox section,
+.pf .workspacePanel {
+  min-width: 0;
+}
+@media (max-width: 1250px) {
+  .pf .workspacePanel .simgrid {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+  .pf .portfolioSummary strong {
+    font-size: 18px;
+  }
+}
+@media (max-width: 700px) {
+  .pf .workspacePanel .simgrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .pf .portfolioSummary .simgrid > div:first-child {
+    grid-column: span 2;
+  }
+  .pf .portfolioSummary .simgrid > div:first-child strong {
+    font-size: 24px;
+  }
+  .pf .workspacePanel .simgrid strong {
+    font-size: clamp(13px, 3.9vw, 17px);
+    white-space: normal;
+  }
+  .pf .workspacePanel .virtualbar {
+    position: relative;
+    top: auto;
+  }
+  .pf .workspacePanel footer button {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .pf .plotTools > div:first-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pf .plotTools button {
+    font-size: 11px;
+    min-height: 36px;
+    padding: 5px;
+  }
+  .pf .plotLegend button {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .pf .ledgerScroll tr > :first-child {
+    min-width: 135px;
+    max-width: 135px;
+  }
+  .pf .marketTip {
+    top: auto;
+    bottom: 96%;
+  }
+  .pf .plotCanvas text {
+    font-size: 10px;
+  }
+}
+.pf .planner .funding {
+  position: sticky;
+  top: var(--axiom-header-h, 56px);
+  background: var(--bg-panel);
+  z-index: 4;
+  padding: 10px 0;
+  border-block: var(--line);
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.pf .planner .funding small {
+  display: block;
+}
+.pf .planner .planLine {
+  margin: 8px 0;
+  border: 0;
+  border-bottom: var(--line);
+  padding-bottom: 6px;
+}
+.pf .planner .planLine summary {
+  padding: 10px 0;
+}
+.pf .planInputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.pf .planInputs[data-mode='Percentage allocation'] .percentField {
+  order: -1;
+}
+.pf .planner .planLine details {
+  border: none;
+  margin: 0;
+  font-size: 13px;
+}
+.pf .planner .planLine footer {
+  margin: 0;
+}
+.pf .planner .planLine footer button {
+  font-size: 12px;
+  padding: 6px 10px;
+  min-height: 36px;
+}
+@media (max-width: 700px) {
+  .pf .planner .funding {
+    font-size: 12px;
+    top: var(--axiom-header-h, 100px);
+  }
+  .pf .planInputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
