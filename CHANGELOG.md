@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.8.0 — Mutual Fund Intelligence & Portfolio Overlap · 2026-12-25
+
+### New Features
+- **Mutual Fund Discovery & Screener:** Added live AMFI scheme universe discovery supporting search by scheme name, AMC, AMFI code, ISIN, and category, with Direct/Regular, Growth/IDCW, and structure filters, customizable columns, pagination, and saved screener presets.
+- **Expanded Mutual Fund Terminal:** Upgraded the Mutual Fund workspace with **Discover**, **Overview**, **Performance**, **Holdings**, **Risk**, **SIP Analysis**, **Expenses**, **Management**, **Compare**, **Changes**, and **News** views, while preserving the wealth compounding curve and Maturity Matrix.
+- **Full Historical NAV & Rolling Returns:** Loaded full daily NAV histories from AMFI/MFapi with `1M` to `MAX` and custom ranges, 8 interactive chart modes, synchronized benchmark comparisons, calendar and Indian financial-year return tables, rolling-return consistency histograms, and comprehensive risk metrics (including Tracking Difference for passive funds).
+- **Underlying Holdings Engine & Local AMC Importer:** Connected the local disclosure importer (`.xlsx`, `.xls`, `.csv`, `.tsv`, and text-based `.pdf`) directly inside Mutual Fund Holdings, storing dated portfolio snapshots independently from personal transactions with reconciliation validation and equity drill-down.
+- **Weighted Portfolio Overlap Calculator:** Added pairwise overlap heatmap analysis for 2–10 funds using ISIN-verified `Σ min(weight A, weight B)` matching, Jaccard similarity, scope filters (Total, Equity, Debt, Issuer, Sector), optional cash inclusion, date-mismatch warnings, and shared/unique security breakdowns.
+- **Look-Through Portfolio Exposure & Hidden Concentration:** Added a **Direct Holdings / Look-Through Holdings** toggle inside Portfolio, supporting recursive Fund-of-Funds/ETF expansion with cycle guards, exact reconciliation preserving undisclosed funds, expandable contributing fund paths, and Before-vs-After HHI and concentration metrics.
+- **Direct vs. Regular, Expense Drag & SIP Intelligence:** Added synchronized historical Direct vs. Regular plan comparison (zero double-counting of TER), an interactive long-term Expense Ratio & Fee Drag calculator, and fund-level historical SIP backtesting with installment breakdowns and equal-cash-flow comparisons.
+- **Monthly Portfolio Change Tracking & Fund Management:** Added multi-snapshot diffing reporting weight shifts in percentage points without misclassifying unchanged-quantity moves as trades, plus local verified factsheet metadata attribution.
+- **Ticker 2.0 Integration:** Connected disclosed mutual fund holdings into Portfolio Intelligence for separate direct vs. estimated indirect exposure and deduplicated story matching, with strict historical replay isolation.
+
+### Fixes
+- Corrected two featured Indian mutual fund scheme identifiers after live AMFI verification (**Bandhan Multi Asset Allocation Fund** and **ICICI Prudential Floating Interest Rates Fund**).
+- Fixed nested-parenthesis parsing in AMFI subcategory filter labels and ensured mutual fund holdings in Ticker Portfolio Intelligence display human-readable fund names instead of raw AMFI codes.
+
 ## v3.7.0 — Ticker 2.0 & Market Intelligence · 2026-12-25
 
 ### New Features

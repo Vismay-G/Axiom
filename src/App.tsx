@@ -2485,6 +2485,13 @@ export function App() {
                       })
                     }
                     onOpenAllNews={() => setActiveTab('news')}
+                    onOpenEquitySymbol={(sym) => {
+                      handleNavigateFromNews(sym);
+                    }}
+                    onLaunchVirtual={(sym, modeIndex) => {
+                      sessionStorage.setItem('virtualEntry', `${modeIndex}|${sym}`);
+                      setActiveTab('portfolio');
+                    }}
                     searchOpen={searchOpen}
                     onSetSearchOpen={setSearchOpen}
                   />
