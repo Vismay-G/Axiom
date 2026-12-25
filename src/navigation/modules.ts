@@ -47,8 +47,8 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
   },
   {
     id: 'news',
-    label: 'Market News',
-    tooltip: 'Market News & Pulse',
+    label: 'Ticker',
+    tooltip: 'Ticker — Market Intelligence & News',
     icon: Newspaper,
     group: 'primary',
     destination: { kind: 'tab', tab: 'news' },

@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.7.0 — Ticker 2.0 & Market Intelligence · 2026-12-25
+
+### New Features
+- Upgraded **Ticker** into a unified market intelligence workspace with **Overview**, **News**, **Trending**, **Movers**, **Sectors**, **Events**, **Watchlist**, and **Portfolio** views, plus shared market and time filters persisted locally.
+- Added a compact **Market Snapshot** across Indian indices, US indices, Bitcoin/Ethereum (with global market cap and dominance where available), Gold, Silver, Crude Oil, and USD/INR, paired with a universe-labeled **Market Pulse** breadth bar and an expandable deterministic **Daily Market Brief**.
+- Added **News Engine 2.0** with multi-category event classification, story clustering and syndicated duplicate folding, publication-date protection against stale breaking tags, security-to-news mapping with ambiguous-symbol guards and local override controls, and a deterministic contextual **Financial Sentiment Engine** supporting asymmetric instrument-level impact.
+- Added the **Trending & Market Activity** scoring engine (Activity Score, independent directional signal, and Data Confidence) with a sortable, column-configurable table and **Market Movers** covering gainers, losers, volume, turnover, unusual volume, gaps, session reversals, 52-week highs/lows, and benchmark-relative performance.
+- Added the **"Why is this moving?"** research drawer with confirmed vs. possible catalysts, component breakdowns, interactive price chart with mapped event markers, chronological developments, and quick actions to open **Terminal**, **Watchlist**, **Compare**, **Historical Simulation**, **Invest Virtually**, or **Alerts** while preserving originating filters.
+- Added **Sector Intelligence** (interactive heatmap, constituent drill-down, and verified index vs. constituent-sample disclosures), **Market Events**, **Personalized Watchlist Intelligence**, local-only **Real & Virtual Portfolio Intelligence** (direct sector exposure, daily contribution estimates, and Portfolio Daily Brief), dedicated **Cryptocurrency Intelligence** views, a configurable **Global Ticker Strip**, and a local-first **Alert Center**.
+
+### Reliability & Isolation
+- Added request deduplication, shared TTL caching, exponential backoff, cancellation, visibility-aware polling, and honest unavailable/delayed states across market intelligence endpoints.
+- Preserved strict **Time Travel** historical replay isolation so live ticker strips, live alerts, and current market intelligence never leak into past simulated dates.
+
 ## v3.6.0 — Investment Sandbox & Virtual Portfolio Management · 2026-12-23
 
 ### New Features

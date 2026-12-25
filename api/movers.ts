@@ -14,6 +14,10 @@ interface MoverItem {
   currencySymbol: string;
   dayChangePct: number;
   sparkline: number[];
+  volume?: number | null;
+  avgVolume?: number | null;
+  marketCap?: number | null;
+  marketState?: string;
 }
 
 interface CacheEntry {
@@ -170,6 +174,10 @@ function normalizeQuoteToMover(q: Record<string, unknown> | null | undefined): M
     currencySymbol: currencySymbolFor(rawCur, sym),
     dayChangePct,
     sparkline: buildDirectionalSparkline(price, prevClose, avg50, dayChangePct),
+    volume: Number.isFinite(Number(q.regularMarketVolume)) ? Number(q.regularMarketVolume) : null,
+    avgVolume: Number.isFinite(Number(q.averageDailyVolume3Month)) ? Number(q.averageDailyVolume3Month) : null,
+    marketCap: Number.isFinite(Number(q.marketCap)) ? Number(q.marketCap) : null,
+    marketState: typeof q.marketState === 'string' ? q.marketState : undefined,
   };
 }
 

@@ -14,7 +14,14 @@ import {
   type GlobalSavedAsset,
 } from './components/GlobalSearchModal';
 import { LeftIconRail } from './components/LeftIconRail';
-import { MarketNewsView, type NewsPriceChartTarget } from './components/MarketNewsView';
+import { GlobalTickerStrip } from './components/ticker/GlobalTickerStrip';
+import {
+  loadTickerPrefs,
+  saveTickerPrefs,
+  TickerWorkspace,
+} from './components/ticker/TickerWorkspace';
+import { cachedFetchJson } from './intelligence/requestManager';
+import type { MarketIntelPayload, TickerStripConfig } from './intelligence/types';
 import { MutualFundWorkspace } from './components/MutualFundWorkspace';
 import { PriceHistoryModal } from './components/PriceHistoryModal';
 import { SearchModal } from './components/SearchModal';
@@ -190,9 +197,23 @@ export function App() {
   const refreshedEquityRef = useRef<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<AppTab>('dcf');
   const [visitedPortfolio, setVisitedPortfolio] = useState(false);
+  const [returnToTicker, setReturnToTicker] = useState(false);
+  const [isReplayActive, setIsReplayActive] = useState(false);
+  const [stripConfig, setStripConfig] = useState<TickerStripConfig>(() => loadTickerPrefs().strip);
+  const [stripIntel, setStripIntel] = useState<MarketIntelPayload | null>(null);
   useEffect(() => {
     if (activeTab === 'portfolio') setVisitedPortfolio(true);
+    if (activeTab === 'news') setReturnToTicker(false);
   }, [activeTab]);
+  useEffect(() => {
+    if (!stripConfig.enabled || isReplayActive || stripIntel) return;
+    void cachedFetchJson<MarketIntelPayload>('intel:overview:', '/api/market-intel?mode=overview', {
+      provider: 'market-intel',
+      ttlMs: 180_000,
+    })
+      .then((res) => setStripIntel(res.data))
+      .catch(() => {});
+  }, [stripConfig.enabled, isReplayActive, stripIntel]);
   const [activeWorkspace, setActiveWorkspace] = useState<AssetWorkspace>(() => {
     if (initialShared?.workspace) return initialShared.workspace;
     if (initialShared?.symbol) {
@@ -1788,6 +1809,61 @@ export function App() {
     return Array.from(new Set(syms));
   }, [inTickers, globalTickers, cryptoList]);
 
+  const handleToggleWatchlistSymbol = useCallback(
+    (symbol: string) => {
+      const upper = symbol.trim().toUpperCase();
+      if (!upper) return;
+      if (upper.endsWith('-USD')) {
+        const existing = cryptoListRef.current.find((c) => c.symbol.toUpperCase() === upper);
+        if (existing) {
+          handleRemoveToken(existing);
+        } else {
+          void fetchLiveCrypto(upper, { onColdStart: setIsWakingEngine })
+            .then((token) => handleAddOrUpdateToken(token))
+            .catch(() => {});
+        }
+        return;
+      }
+      const targetIsIn = isIndianSymbol(upper);
+      const list = targetIsIn ? inTickersRef.current : globalTickersRef.current;
+      const existing = list.find((t) => t.symbol.toUpperCase() === upper);
+      if (existing) {
+        const seeds = targetIsIn ? SEED_INDIAN_TICKERS : SEED_GLOBAL_TICKERS;
+        const setter = targetIsIn ? setInState : setGlobalState;
+        if (list.length <= 1) return;
+        const remaining = list.filter((t) => t.symbol.toUpperCase() !== upper);
+        setter((prev) => {
+          const isSeed = seeds.some((s) => s.symbol.toUpperCase() === upper);
+          return {
+            ...prev,
+            activeSymbol: prev.activeSymbol.toUpperCase() === upper ? remaining[0].symbol : prev.activeSymbol,
+            removedSeedSymbols: isSeed
+              ? prev.removedSeedSymbols.includes(upper)
+                ? prev.removedSeedSymbols
+                : [...prev.removedSeedSymbols, upper]
+              : prev.removedSeedSymbols,
+            customTickers: prev.customTickers.filter((t) => t.symbol.toUpperCase() !== upper),
+          };
+        });
+      } else {
+        void fetchLiveTicker(upper, { onColdStart: setIsWakingEngine })
+          .then(({ ticker }) => {
+            const setter = isIndianSymbol(ticker.symbol) ? setInState : setGlobalState;
+            setter((prev) => ({
+              ...prev,
+              removedSeedSymbols: prev.removedSeedSymbols.filter((s) => s.toUpperCase() !== ticker.symbol.toUpperCase()),
+              customTickers: [
+                ticker,
+                ...prev.customTickers.filter((t) => t.symbol.toUpperCase() !== ticker.symbol.toUpperCase()),
+              ],
+            }));
+          })
+          .catch(() => {});
+      }
+    },
+    [handleAddOrUpdateToken, handleRemoveToken],
+  );
+
   const handleNavigateFromNews = useCallback(
     (symbol: string) => {
       const upper = symbol.toUpperCase();
@@ -1836,58 +1912,6 @@ export function App() {
       handleAddOrUpdateToken,
       handleLookupLiveTicker,
     ],
-  );
-
-  const handleOpenNewsPriceChart = useCallback(
-    (target: NewsPriceChartTarget) => {
-      const upper = target.symbol.toUpperCase();
-      const matchedEquity = [...inTickers, ...globalTickers].find(
-        (t) => t.symbol.toUpperCase() === upper,
-      );
-      if (matchedEquity) {
-        setChartModalTicker(matchedEquity);
-        return;
-      }
-
-      const matchedCrypto = cryptoList.find(
-        (c) => c.symbol.toUpperCase() === upper,
-      );
-      if (matchedCrypto) {
-        setChartModalTicker({
-          ...SEED_GLOBAL_TICKERS[0],
-          symbol: matchedCrypto.symbol,
-          name: matchedCrypto.name,
-          exchange: 'CRYPTO',
-          currency: matchedCrypto.currency,
-          currencySymbol: matchedCrypto.currencySymbol,
-          spotPrice: matchedCrypto.spotPrice,
-          dayChangePct: matchedCrypto.dayChangePct,
-          week52High: matchedCrypto.week52High,
-          week52Low: matchedCrypto.week52Low,
-        });
-        return;
-      }
-
-      const isIn = upper.endsWith('.NS') || upper.endsWith('.BO');
-      const isCrypto = upper.endsWith('-USD');
-      const currencySymbol =
-        target.currencySymbol || (isIn ? '₹' : '$');
-      const spot = target.price ?? 0;
-
-      setChartModalTicker({
-        ...SEED_GLOBAL_TICKERS[0],
-        symbol: upper,
-        name: target.name || upper,
-        exchange: target.exchange || (isCrypto ? 'CRYPTO' : isIn ? 'NSE/BSE' : 'GLOBAL'),
-        currency: isIn ? 'INR' : 'USD',
-        currencySymbol,
-        spotPrice: spot,
-        dayChangePct: target.dayChangePct ?? 0,
-        week52High: spot > 0 ? spot * 1.15 : 100,
-        week52Low: spot > 0 ? spot * 0.85 : 50,
-      });
-    },
-    [inTickers, globalTickers, cryptoList],
   );
 
   const handleToggleTheme = useCallback(
@@ -2079,6 +2103,23 @@ export function App() {
     [handleAddOrUpdateToken, handleAddOrUpdateFund, handleLookupLiveTicker],
   );
 
+  const handleOpenVirtualFromTicker = useCallback(
+    (intent: 0 | 1 | 2, symbol: string, spotPrice?: number) => {
+      sessionStorage.setItem(
+        'virtualEntry',
+        `${intent}|${symbol}${spotPrice ? `|${spotPrice}` : ''}`,
+      );
+      setActiveTab('portfolio');
+    },
+    [],
+  );
+
+  const handleUpdateStripConfig = useCallback((next: TickerStripConfig) => {
+    setStripConfig(next);
+    const prefs = loadTickerPrefs();
+    saveTickerPrefs({ ...prefs, strip: next });
+  }, []);
+
   const handleToggleSidebar = useCallback(() => {
     if (typeof window !== 'undefined' && window.innerWidth >= 640) {
       setDesktopSidebarExpanded((prev) => !prev);
@@ -2133,6 +2174,22 @@ export function App() {
             sidebarId="axiom-primary-sidebar"
           />
 
+          <GlobalTickerStrip
+            config={stripConfig}
+            indicators={stripIntel?.indicators || []}
+            quotes={stripIntel?.quotes || []}
+            watchlistSymbols={combinedWatchlistSymbols}
+            portfolioSymbols={[]}
+            isReplayActive={isReplayActive}
+            onUpdateConfig={handleUpdateStripConfig}
+            onSelectSymbol={(sym) => {
+              if (!sym.startsWith('^') && !sym.endsWith('=F') && !sym.endsWith('=X')) {
+                setSnapshotHasSelection(true);
+                handleNavigateFromNews(sym);
+              }
+            }}
+          />
+
           <div className="flex flex-1 overflow-x-clip">
             <LeftIconRail
               id="axiom-primary-sidebar"
@@ -2169,16 +2226,33 @@ export function App() {
                   activeTab === 'news' ? 'p-3' : ''
                 }`}
               >
-                {activeTab === 'dcf' && <div className="axiom-container flex flex-wrap gap-3 py-2 text-xs font-semibold">
-                  {['Invest Virtually','Historical Simulation','Compare Investment','Analyze Potential Returns'].map((label,i)=><button key={label} onClick={()=>{
-                    const symbol = activeWorkspace === 'mutual_funds' ? activeFund.symbol : activeWorkspace === 'crypto' ? activeCrypto.symbol.split('-')[0]+'-USD' : activeTicker.symbol;
-                    sessionStorage.setItem('virtualEntry',i+'|'+symbol+(isEquityWorkspace && activeTicker.quoteType!=='ETF' ? '|'+activeTicker.spotPrice+'|'+valuation.bridge.intrinsicPerShare : ''));
-                    setActiveTab('portfolio');
-                  }}>{label}</button>)}
-                </div>}
+                {activeTab === 'dcf' && (
+                  <div className="axiom-container flex flex-wrap items-center gap-2 py-2 text-xs font-semibold">
+                    {returnToTicker ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReturnToTicker(false);
+                          setActiveTab('news');
+                        }}
+                        className="rounded-lg border border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] px-2.5 py-1 text-[var(--accent-solid-ink)]"
+                      >
+                        ← Back to Ticker
+                      </button>
+                    ) : null}
+                    {['Invest Virtually','Historical Simulation','Compare Investment','Analyze Potential Returns'].map((label,i)=><button key={label} type="button" onClick={()=>{
+                      const symbol = activeWorkspace === 'mutual_funds' ? activeFund.symbol : activeWorkspace === 'crypto' ? activeCrypto.symbol.split('-')[0]+'-USD' : activeTicker.symbol;
+                      sessionStorage.setItem('virtualEntry',i+'|'+symbol+(isEquityWorkspace && activeTicker.quoteType!=='ETF' ? '|'+activeTicker.spotPrice+'|'+valuation.bridge.intrinsicPerShare : ''));
+                      setActiveTab('portfolio');
+                    }}>{label}</button>)}
+                  </div>
+                )}
                 {(activeTab === 'portfolio' || visitedPortfolio) && (
                   <Suspense fallback={null}>
-                    <Portfolio active={activeTab === 'portfolio'} open={async (t, mode) => {
+                    <Portfolio
+                      active={activeTab === 'portfolio'}
+                      onReplayChange={setIsReplayActive}
+                      open={async (t, mode) => {
                       const symbol = portfolioTicker(t);
                       const star = mode === 'Add to Watchlist';
                       if (t.asset === 'Fund') {
@@ -2219,13 +2293,21 @@ export function App() {
                   </Suspense>
                 )}
                 {activeTab === 'portfolio' ? null : activeTab === 'news' ? (
-                  <MarketNewsView
+                  <TickerWorkspace
                     watchlistSymbols={combinedWatchlistSymbols}
-                    onNavigateToAsset={(sym) => {
+                    indianWatchlist={inTickers.map((t) => t.symbol)}
+                    globalWatchlist={globalTickers.map((t) => t.symbol)}
+                    cryptoWatchlist={cryptoList.map((c) => c.symbol)}
+                    onNavigateToAsset={(sym, fromTicker) => {
                       setSnapshotHasSelection(true);
+                      if (fromTicker) setReturnToTicker(true);
                       handleNavigateFromNews(sym);
                     }}
-                    onOpenPriceChart={handleOpenNewsPriceChart}
+                    onToggleWatchlistSymbol={handleToggleWatchlistSymbol}
+                    onOpenVirtual={handleOpenVirtualFromTicker}
+                    onOpenPortfolio={() => setActiveTab('portfolio')}
+                    onStripConfigChange={setStripConfig}
+                    onIntelLoaded={setStripIntel}
                   />
                 ) : experienceMode === 'snapshot' ? (
                   <SnapshotPage

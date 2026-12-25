@@ -243,6 +243,33 @@ html.theme-switching-fade body {
 }
 
 /* Custom minimal scrollbar */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes axiomTickerScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.axiom-ticker-scroll {
+  animation: axiomTickerScroll 45s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .axiom-ticker-scroll {
+    animation: none !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

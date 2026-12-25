@@ -36,7 +36,7 @@ import {
   signal,
   resolvePublicNames,
 } from './presentation';
-type Props = { active: boolean; open: (t: Tx, mode: string) => Promise<void> };
+type Props = { active: boolean; open: (t: Tx, mode: string) => Promise<void>; onReplayChange?: (active: boolean) => void };
 export default function Portfolio(props: Props) {
   const [s, set] = useState<State>(),
     [error, fail] = useState('');
@@ -97,7 +97,7 @@ export default function Portfolio(props: Props) {
       </footer>
       {view ? (
         <Suspense fallback="Opening simulator…">
-          <Sandbox key={view} entry={view} open={props.open} active={props.active} />
+          <Sandbox key={view} entry={view} open={props.open} active={props.active} onReplayChange={props.onReplayChange} />
         </Suspense>
       ) : (
         <>

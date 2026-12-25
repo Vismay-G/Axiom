@@ -691,6 +691,8 @@ export interface NewsItem {
   url: string;
   publisher: string;
   publishedAt: string;
+  retrievedAt?: string;
+  dateUncertain?: boolean;
   category: Exclude<NewsCategory, 'all'>;
   snippet?: string;
   topic?: NewsTopic;
@@ -698,6 +700,7 @@ export interface NewsItem {
   readMinutes?: number;
   mentionedTickers?: string[];
   relatedTickers?: string[];
+  sourceQuality?: number;
 }
 
 export interface MarketMoverItem {

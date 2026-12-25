@@ -655,10 +655,12 @@ export default function Sandbox({
   entry,
   open,
   active,
+  onReplayChange,
 }: {
   entry: string;
   open: (t: Tx, m: string) => Promise<void>;
   active: boolean;
+  onReplayChange?: (active: boolean) => void;
 }) {
   useInstrumentNames();
   const [intent, asset, spot, target] = entry.split('|');
@@ -939,6 +941,18 @@ export default function Sandbox({
   const move = (d: string) => {
     if (current && d >= current.config.start && d <= current.asOf!) jump(d);
   };
+  const isHistoricalReplayView = Boolean(
+    active &&
+      page === 'Workspace' &&
+      current &&
+      date &&
+      date < current.asOf! &&
+      current.config.mode !== 'Paper',
+  );
+  useEffect(() => {
+    onReplayChange?.(isHistoricalReplayView);
+    return () => onReplayChange?.(false);
+  }, [isHistoricalReplayView, onReplayChange]);
   const paper = b?.config.mode === 'Paper';
   const q = quote(visible[symbol], date);
   async function advanceTo(end: string, mode: string) {
@@ -1568,6 +1582,12 @@ export default function Sandbox({
                 <p>
                   Research, news and live estimates are excluded. Earlier edits create a new branch.
                 </p>
+                {isHistoricalReplayView ? (
+                  <p role="status" className="caution">
+                    Market intelligence is unavailable for this historical period.{' '}
+                    <button onClick={() => move(current.asOf!)}>Return to current market</button>
+                  </p>
+                ) : null}
                 <footer>
                   <input
                     type="date"

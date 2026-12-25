@@ -17,6 +17,8 @@ interface NewsItem {
   url: string;
   publisher: string;
   publishedAt: string;
+  retrievedAt?: string;
+  dateUncertain?: boolean;
   category: NewsCat;
   snippet?: string;
   topic: NewsTopic;
@@ -24,6 +26,7 @@ interface NewsItem {
   readMinutes: number;
   mentionedTickers: string[];
   relatedTickers?: string[];
+  sourceQuality?: number;
 }
 
 interface CacheEntry {
@@ -33,6 +36,26 @@ interface CacheEntry {
 }
 
 const newsCache = new Map<string, CacheEntry>();
+const newsInflight = new Map<string, Promise<NewsItem[]>>();
+
+function safeHttpUrl(raw: string): string {
+  const clean = raw.trim();
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.toString();
+  } catch {
+    // Reject malformed or dangerous URLs (javascript:, data:, etc.)
+  }
+  return '';
+}
+
+function scoreSourceQuality(publisher: string): number {
+  const p = publisher.toLowerCase();
+  if (/reserve bank of india|\brbi\b|federal reserve|sebi|sec\.gov|nse india|bse india|press release/.test(p)) return 96;
+  if (/reuters|bloomberg|financial times|wall street journal|economic times|mint|livemint|cnbc|coindesk/.test(p)) return 84;
+  if (/yahoo finance|business standard|moneycontrol|cointelegraph|decrypt|the block|barron|marketwatch/.test(p)) return 76;
+  return 62;
+}
 
 const TICKER_MATCHERS: ReadonlyArray<{ symbol: string; patterns: RegExp[] }> = [
   { symbol: 'RELIANCE.NS', patterns: [/\breliance\b/i, /\breliance\.ns\b/i] },
@@ -240,29 +263,36 @@ async function fetchRssFeed(
       .slice(0, 15)
       .map((block, idx) => {
         const title = extractTagText(block, 'title');
-        const link = extractTagText(block, 'link');
+        const link = safeHttpUrl(extractTagText(block, 'link'));
         const pubDateRaw = extractTagText(block, 'pubDate');
         const sourceTag = extractTagText(block, 'source');
         const rawDesc = extractTagRaw(block, 'description');
-        const snippet = stripHtmlAndTruncate(rawDesc, 210);
+        const snippet = stripHtmlAndTruncate(rawDesc, 260);
         const cleanSnippet = snippet && snippet !== title ? snippet : '';
         const parsedMs = pubDateRaw ? Date.parse(pubDateRaw) : Number.NaN;
-        const publishedAt = Number.isFinite(parsedMs)
+        const dateUncertain = !Number.isFinite(parsedMs);
+        const retrievedAt = new Date().toISOString();
+        // Never pretend an undated article is breaking news by stamping retrieval time as publication time
+        const publishedAt = !dateUncertain
           ? new Date(parsedMs).toISOString()
-          : new Date().toISOString();
+          : '1970-01-01T00:00:00.000Z';
+        const resolvedPublisher = sourceTag || publisher;
 
         return {
           id: `${category}-${publisher}-${idx}-${title.slice(0, 24)}`,
           title,
           url: link,
-          publisher: sourceTag || publisher,
+          publisher: resolvedPublisher,
           publishedAt,
+          retrievedAt,
+          dateUncertain,
           category,
           snippet: cleanSnippet || undefined,
           topic: inferTopic(title, cleanSnippet, category),
           metrics: extractMetrics(title, cleanSnippet),
           readMinutes: estimateReadMinutes(title, cleanSnippet),
           mentionedTickers: detectMentionedTickers(title, cleanSnippet),
+          sourceQuality: scoreSourceQuality(resolvedPublisher),
         };
       })
       .filter((item) => item.title.length > 8 && item.url.startsWith('http'));
@@ -282,11 +312,12 @@ async function fetchYahooSearchNews(
     return raw
       .map((n, idx) => {
         const title = String(n?.title || '').trim();
-        const url = String(n?.link || '').trim();
+        const url = safeHttpUrl(String(n?.link || ''));
         const publisher = String(n?.publisher || 'Yahoo Finance').trim();
-        const ts = n?.providerPublishTime
-          ? new Date(n.providerPublishTime).toISOString()
-          : new Date().toISOString();
+        const hasPubTime = Boolean(n?.providerPublishTime);
+        const ts = hasPubTime
+          ? new Date(n.providerPublishTime!).toISOString()
+          : '1970-01-01T00:00:00.000Z';
         const relatedTickers = Array.isArray(n?.relatedTickers)
           ? n.relatedTickers.map(String)
           : undefined;
@@ -296,12 +327,15 @@ async function fetchYahooSearchNews(
           url,
           publisher,
           publishedAt: ts,
+          retrievedAt: new Date().toISOString(),
+          dateUncertain: !hasPubTime,
           category,
           topic: inferTopic(title, '', category),
           metrics: extractMetrics(title, ''),
           readMinutes: estimateReadMinutes(title, ''),
           mentionedTickers: detectMentionedTickers(title, '', relatedTickers),
           relatedTickers,
+          sourceQuality: scoreSourceQuality(publisher),
         };
       })
       .filter((item) => item.title.length > 8 && item.url.startsWith('http'));
@@ -418,6 +452,15 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
+  const existingFlight = !forceRefresh ? newsInflight.get(cacheKey) : undefined;
+  if (existingFlight) {
+    const items = await existingFlight;
+    return new Response(
+      JSON.stringify({ items, fetchedAt: new Date().toISOString(), category }),
+      { status: 200, headers },
+    );
+  }
+
   const tasks: Array<Promise<NewsItem[]>> = [];
   if (category === 'all' || category === 'india') {
     tasks.push(
@@ -428,7 +471,12 @@ export async function GET(request: Request): Promise<Response> {
       ),
       fetchRssFeed('https://www.livemint.com/rss/markets', 'Mint Markets', 'india'),
       fetchRssFeed(
-        'https://feeds.finance.yahoo.com/rss/2.0/headline?s=RELIANCE.NS,TCS.NS,HDFCBANK.NS,INFY.NS&region=IN&lang=en-IN',
+        'https://www.rbi.org.in/pressreleases_rss.xml',
+        'Reserve Bank of India',
+        'india',
+      ),
+      fetchRssFeed(
+        'https://feeds.finance.yahoo.com/rss/2.0/headline?s=RELIANCE.NS,TCS.NS,HDFCBANK.NS,INFY.NS,ICICIBANK.NS,SBIN.NS&region=IN&lang=en-IN',
         'Yahoo Finance India',
         'india',
       ),
@@ -437,24 +485,35 @@ export async function GET(request: Request): Promise<Response> {
   if (category === 'all' || category === 'global') {
     tasks.push(
       fetchRssFeed(
-        'https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL,MSFT,NVDA,SPY&region=US&lang=en-US',
+        'https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL,MSFT,NVDA,AMZN,META,GOOGL,SPY&region=US&lang=en-US',
         'Yahoo Finance',
+        'global',
+      ),
+      fetchRssFeed(
+        'https://www.federalreserve.gov/feeds/press_monetary.xml',
+        'Federal Reserve',
         'global',
       ),
       fetchYahooSearchNews('AAPL', 'global', 6),
       fetchYahooSearchNews('NVDA', 'global', 5),
+      fetchYahooSearchNews('MSFT', 'global', 4),
     );
   }
   if (category === 'all' || category === 'crypto') {
     tasks.push(
       fetchRssFeed('https://cointelegraph.com/rss', 'Cointelegraph', 'crypto'),
+      fetchRssFeed('https://www.coindesk.com/arc/outboundfeeds/rss/', 'CoinDesk', 'crypto'),
       fetchYahooSearchNews('BTC-USD', 'crypto', 6),
       fetchYahooSearchNews('ETH-USD', 'crypto', 4),
     );
   }
 
-  const merged = (await Promise.all(tasks)).flat();
-  const items = dedupeAndSort(merged, 42);
+  const job = Promise.all(tasks)
+    .then((batches) => dedupeAndSort(batches.flat(), 80))
+    .finally(() => newsInflight.delete(cacheKey));
+  newsInflight.set(cacheKey, job);
+
+  const items = await job;
   const fetchedAt = new Date().toISOString();
 
   if (items.length > 0) {

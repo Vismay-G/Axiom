@@ -2,7 +2,7 @@
 
 > **Live Web App:** [Launch AXIOM on Vercel](https://axiom-dcf.vercel.app) · **Android App:** [Download Signed APK (v3.0.0 TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Version v3.6.0](https://img.shields.io/badge/Release-v3.6.0-111113?style=flat-square)
+![Version v3.7.0](https://img.shields.io/badge/Release-v3.7.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
@@ -17,7 +17,7 @@
 
 - **Android APK (Recommended on Android):**
   1. Download the compatible signed [`Axiom-v3.0.0.apk`](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk) from [GitHub Releases](https://github.com/Vismay-G/Axiom/releases).
-  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.6.0** web, Portfolio, Snapshot, engine, and market data updates with zero APK reinstall required.
+  2. Tap the downloaded `.apk` to install. AXIOM runs full-screen via Trusted Web Activity (`app.axiom.terminal`, verified via Digital Asset Links) and automatically receives all **v3.7.0** web, Ticker, Portfolio, Snapshot, engine, and market data updates with zero APK reinstall required.
 - **Installable PWA (iOS, Android & Desktop):**
   Open [https://axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) in Chrome, Edge, or Safari and select **Install App** from the header `⋯` overflow menu (or your browser's *Add to Home Screen* / *Install* action).
 
@@ -88,6 +88,7 @@ The portfolio implementation is original TypeScript. [Chavanni](https://github.c
 | `POST /api/export-xlsx` | Vercel Function (`exceljs`) | Streams a styled, formula-driven `.xlsx` valuation workbook |
 | `GET /api/health` | Vercel Function | Lightweight runtime health check |
 | `GET /api/prices?symbol=` | Vercel Function | Daily Yahoo market and FX closes with split metadata for local portfolio replay |
+| `GET /api/market-intel` | Vercel Function (`yahoo-finance2` + CoinGecko) | Cached overview indicators, CoinGecko global cap/dominance, sector performance (`1D`–`1Y`), and calendar events for Ticker 2.0 |
 
 ---
 
@@ -168,6 +169,15 @@ Select a book and account in Portfolio, then open Performance, Risk, Allocation 
 - Yahoo Finance supplies historical closes, FX and optional current profiles. MFapi supplies fund NAVs. Prior marks can carry for seven calendar days. Splits are reversed in historical ledger prices and handled through position quantities. Price benchmarks exclude dividends. A mix such as `^NSEI:60,^GSPC:40` resets weights at each close. Benchmark amounts settle at the available closing mark, including on holidays. Gold futures do not represent spot gold. NIFTY 50 TRI, SENSEX TRI and MSCI World lack a verified series in this integration.
 - Risk uses daily calendar returns, including carried valuations, and 365 periods per year. The optional manual annual rate applies to the full period in the selected currency. Historical one-day tail losses use the worst rounded-up 5% and 1% of observations. Security correlations use common observed price periods. Classification data describes current instruments, with unknown entries retained.
 - Daily contributions equal net marked gains divided by opening value, multiplied by cumulative wealth through the prior day. The reconciliation tolerance is 0.00000001 in return units. FIFO gains and the change in unrealized value are complementary disclosures. They are not added to gross capital gains again.
+
+## Ticker 2.0 & Market Intelligence · v3.7.0
+
+Open **Ticker** from the sidebar or mobile drawer for a unified market intelligence workspace connecting **Overview**, **News**, **Trending**, **Movers**, **Sectors**, **Events**, **Watchlist**, and **Portfolio** views across India, US, Global, Cryptocurrency, Indices, and Commodities.
+
+- **Market Snapshot & Briefs:** Displays supported indices, BTC/ETH (with CoinGecko global cap/dominance when reachable), Gold, Silver, Crude Oil, and USD/INR alongside universe-labeled Market Pulse breadth and deterministic Daily Market Briefs.
+- **News Engine 2.0 & Deterministic Sentiment:** Reuses RSS (`Economic Times`, `Mint Markets`, `RBI`, `Federal Reserve`, `Yahoo Finance`, `Cointelegraph`, `CoinDesk`) and Yahoo search feeds with multi-category classification, story clustering/deduplication, ambiguous-symbol mapping guards with local overrides, and contextual rule-based sentiment (`-100` to `+100`).
+- **Activity Scoring & Research Drawer:** Ranks securities independently of direction (`Momentum 25%`, `Rel. Volume 20%`, `News 20%`, `Benchmark-Rel 15%`, `Material Event 10%`, `Sector-Rel 10%`) alongside an evidence-quality Confidence score and a **"Why is this moving?"** drawer linking directly to Terminal, Watchlist, Virtual Simulator, and Alerts.
+- **Local Alerts, Strip & Privacy:** Real and virtual portfolio relevance matching runs locally without transmitting holdings or quantities externally. Alerts operate locally while AXIOM is open (browser notifications require explicit opt-in), and Time Travel historical replay isolates itself from live ticker strips and alerts.
 
 ## Investment Sandbox · v3.6.0
 
