@@ -1,6 +1,11 @@
 import { lazy, Suspense } from 'react';
 const Sandbox = lazy(() => import('./Sandbox'));
 const Intelligence = lazy(() => import('./Intelligence'));
+const PortfolioLookThroughPanel = lazy(() =>
+  import('../components/mutualFunds/PortfolioLookThroughPanel').then((m) => ({
+    default: m.PortfolioLookThroughPanel,
+  })),
+);
 import { Analysis } from './HoldingsReview';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -127,6 +132,7 @@ function Workspace({
     [event, choose] = useState(''),
     [notice, say] = useState(''),
     [ids, filter] = useState<Set<string>>(),
+    [exposureMode, setExposureMode] = useState<'direct' | 'lookthrough'>('direct'),
     [batch, source] = useState('');
   const { data, busy, refresh } = useMarkets(b, active);
   useInstrumentNames();
@@ -397,7 +403,60 @@ function Workspace({
             />
           )
         ) : tab === 'Holdings' ? (
-          <Holdings {...view} ids={ids} clear={() => filter(undefined)} />
+          <div className="space-y-4">
+            <div className="inline-flex rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setExposureMode('direct')}
+                className={`rounded-lg px-3.5 py-1.5 font-semibold ${
+                  exposureMode === 'direct'
+                    ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+                    : 'text-[var(--ink-secondary)]'
+                }`}
+              >
+                Direct Holdings
+              </button>
+              <button
+                type="button"
+                onClick={() => setExposureMode('lookthrough')}
+                className={`rounded-lg px-3.5 py-1.5 font-semibold ${
+                  exposureMode === 'lookthrough'
+                    ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+                    : 'text-[var(--ink-secondary)]'
+                }`}
+              >
+                Look-Through Holdings
+              </button>
+            </div>
+            {exposureMode === 'lookthrough' ? (
+              <Suspense fallback={<section>Loading look-through analysis…</section>}>
+                <PortfolioLookThroughPanel
+                  holdings={r.open}
+                  baseCurrency={b.base}
+                  hidden={hidden}
+                  onOpenEquity={(sym) => {
+                    const dummy = {
+                      ...blank(b.accounts[0], sym.endsWith('.NS') || sym.endsWith('.BO') ? 'INR' : 'USD'),
+                      asset: (sym.endsWith('.NS') || sym.endsWith('.BO') ? 'Indian' : 'Foreign') as Tx['asset'],
+                      symbol: sym,
+                    };
+                    void open(dummy, 'Terminal');
+                  }}
+                  onOpenFund={(sym) => {
+                    const dummy = {
+                      ...blank(b.accounts[0], 'INR'),
+                      asset: 'Fund' as Tx['asset'],
+                      exchange: 'AMFI',
+                      symbol: sym,
+                    };
+                    void open(dummy, 'Terminal');
+                  }}
+                />
+              </Suspense>
+            ) : (
+              <Holdings {...view} ids={ids} clear={() => filter(undefined)} />
+            )}
+          </div>
         ) : tab === 'Transactions' ? (
           <Transactions {...view} initial={batch} />
         ) : tab === 'Performance' ? (

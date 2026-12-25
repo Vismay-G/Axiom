@@ -20,7 +20,32 @@ import {
 import { useBackClose } from '../hooks/useBackClose';
 import { useElementSize } from '../hooks/useElementSize';
 import { fetchMutualFundDetail, searchMutualFunds } from '../services/api';
-import type { MutualFundProfile, SipAssumptions } from '../types/valuation';
+import {
+  formatAumFromCrores,
+  formatDdMmmYyyy,
+  formatFundAge,
+  formatNav,
+  formatPct2,
+  generateMfInsights,
+  getAllMfSnapshots,
+  getCachedNavSeries,
+  getMfMetadataOverride,
+  normalizeSchemeFamilyKey,
+  setCachedNavSeries,
+  type MfPortfolioSnapshot,
+  type MfSchemeMetadataOverride,
+} from '../mutualFunds';
+import { MfCompareOverlapPanel } from './mutualFunds/MfCompareOverlapPanel';
+import { MfDiscoverPanel, type CatalogItem } from './mutualFunds/MfDiscoverPanel';
+import { MfExpensesPanel } from './mutualFunds/MfExpensesPanel';
+import { MfHoldingsPanel } from './mutualFunds/MfHoldingsPanel';
+import {
+  MfManagementPanel,
+  MfPortfolioChangesPanel,
+} from './mutualFunds/MfManagementChangesPanel';
+import { MfPerformanceRiskPanel } from './mutualFunds/MfPerformanceRiskPanel';
+import { MfSipPanel } from './mutualFunds/MfSipPanel';
+import type { MutualFundNavPoint, MutualFundProfile, SipAssumptions } from '../types/valuation';
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
 import { MobileBottomSheet } from './terminal/MobileBottomSheet';
@@ -38,11 +63,30 @@ import {
 } from './terminal/WatchlistPopoverSheet';
 import { ConceptLabel } from './TermPopover';
 
-type MfTerminalTab = 'overview' | 'matrix' | 'news';
+type MfTerminalTab =
+  | 'discover'
+  | 'overview'
+  | 'performance'
+  | 'holdings'
+  | 'risk'
+  | 'sip'
+  | 'expenses'
+  | 'management'
+  | 'compare'
+  | 'changes'
+  | 'news';
 
 const MF_TERMINAL_TABS: ReadonlyArray<TerminalSubNavItem<MfTerminalTab>> = [
+  { id: 'discover', label: 'Discover' },
   { id: 'overview', label: 'Overview' },
-  { id: 'matrix', label: 'Maturity Matrix' },
+  { id: 'performance', label: 'Performance' },
+  { id: 'holdings', label: 'Holdings' },
+  { id: 'risk', label: 'Risk' },
+  { id: 'sip', label: 'SIP Analysis' },
+  { id: 'expenses', label: 'Expenses' },
+  { id: 'management', label: 'Management' },
+  { id: 'compare', label: 'Compare' },
+  { id: 'changes', label: 'Changes' },
   { id: 'news', label: 'News' },
 ];
 
@@ -65,6 +109,8 @@ interface MutualFundWorkspaceProps {
   onUpdateSip: (id: string, patch: Partial<SipAssumptions>) => void;
   onResetSip: (id: string) => void;
   onOpenAllNews?: () => void;
+  onOpenEquitySymbol?: (symbol: string) => void;
+  onLaunchVirtual?: (symbol: string, modeIndex: number) => void;
   searchOpen: boolean;
   onSetSearchOpen: (open: boolean) => void;
 }
@@ -93,10 +139,40 @@ export function MutualFundWorkspace({
   onUpdateSip,
   onResetSip,
   onOpenAllNews,
+  onOpenEquitySymbol,
+  onLaunchVirtual,
   searchOpen,
   onSetSearchOpen,
 }: MutualFundWorkspaceProps) {
   const [terminalTab, setTerminalTab] = useState<MfTerminalTab>('overview');
+  const [compareSubView, setCompareSubView] = useState<'compare' | 'overlap'>('compare');
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [fullHistory, setFullHistory] = useState<MutualFundNavPoint[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [allSnapshots, setAllSnapshots] = useState<MfPortfolioSnapshot[]>([]);
+  const [metadataOverride, setMetadataOverride] = useState<MfSchemeMetadataOverride | null>(null);
+  const [variants, setVariants] = useState<
+    Array<{
+      id: string;
+      schemeCode: string;
+      schemeName: string;
+      plan: string;
+      option: string;
+      latestNav: number | null;
+      navDate: string | null;
+    }>
+  >([]);
+  const [liveExtraMeta, setLiveExtraMeta] = useState<{
+    inceptionDate?: string | null;
+    schemeFamilyKey?: string;
+    isinGrowth?: string | null;
+    option?: string;
+    structure?: string;
+    cagr10Y?: number | null;
+    sinceInceptionCagr?: number | null;
+    observations?: number;
+    dayChangeAbs?: number | null;
+  }>({});
   const [newsExpandedAssump, setNewsExpandedAssump] = useState(false);
   const [mobileInputsOpen, setMobileInputsOpen] = useState(false);
   const [hoverYearIdx, setHoverYearIdx] = useState<number | null>(null);
@@ -187,11 +263,130 @@ export function MutualFundWorkspace({
   const lumpMax = isInr ? 2500000 : 100000;
   const lumpStep = isInr ? 25000 : 1000;
 
-  const isLeftCollapsed =
-    terminalTab === 'news' ? !newsExpandedAssump : assumptionsCollapsed;
+  // Load local AMC portfolio disclosures
+  const reloadSnapshots = useCallback(() => {
+    void getAllMfSnapshots().then(setAllSnapshots).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    reloadSnapshots();
+  }, [reloadSnapshots]);
+
+  const activeFamilyKey = useMemo(
+    () =>
+      liveExtraMeta.schemeFamilyKey ||
+      normalizeSchemeFamilyKey(activeFund.amc, activeFund.name),
+    [liveExtraMeta.schemeFamilyKey, activeFund.amc, activeFund.name],
+  );
+
+  const familySnapshots = useMemo(
+    () =>
+      allSnapshots
+        .filter((s) => s.schemeFamilyKey === activeFamilyKey)
+        .sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate)),
+    [allSnapshots, activeFamilyKey],
+  );
+
+  useEffect(() => {
+    void getMfMetadataOverride(activeFamilyKey)
+      .then(setMetadataOverride)
+      .catch(() => setMetadataOverride(null));
+  }, [activeFamilyKey]);
+
+  // Lazy-fetch full daily NAV history + AMFI scheme family metadata for active fund
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingHistory(true);
+    setLiveExtraMeta({});
+    setVariants([]);
+
+    const code = activeFund.id.startsWith('AMFI:')
+      ? activeFund.id.slice(5)
+      : activeFund.schemeCode || '';
+
+    const load = async () => {
+      if (code && /^\d+$/.test(code)) {
+        const cached = await getCachedNavSeries(code).catch(() => null);
+        if (cached && !cancelled) {
+          setFullHistory(cached.points);
+        }
+        try {
+          const res = await fetch(`/api/mf?full=1&code=${encodeURIComponent(code)}`);
+          if (res.ok) {
+            const json = (await res.json()) as {
+              history?: MutualFundNavPoint[];
+              inceptionDate?: string | null;
+              schemeFamilyKey?: string;
+              isinGrowth?: string | null;
+              option?: string;
+              structure?: string;
+              cagr10Y?: number | null;
+              sinceInceptionCagr?: number | null;
+              observations?: number;
+              dayChangeAbs?: number | null;
+              variants?: typeof variants;
+            };
+            if (!cancelled && Array.isArray(json.history) && json.history.length > 0) {
+              setFullHistory(json.history);
+              void setCachedNavSeries(code, json.history).catch(() => undefined);
+            }
+            if (!cancelled) {
+              setLiveExtraMeta({
+                inceptionDate: json.inceptionDate ?? null,
+                schemeFamilyKey: json.schemeFamilyKey,
+                isinGrowth: json.isinGrowth ?? null,
+                option: json.option,
+                structure: json.structure,
+                cagr10Y: json.cagr10Y ?? null,
+                sinceInceptionCagr: json.sinceInceptionCagr ?? null,
+                observations: json.observations,
+                dayChangeAbs: json.dayChangeAbs ?? null,
+              });
+              if (Array.isArray(json.variants)) setVariants(json.variants);
+            }
+          }
+        } catch {
+          if (!cancelled) setFullHistory(activeFund.history);
+        }
+      } else if (!cancelled) {
+        setFullHistory(activeFund.history);
+      }
+      if (!cancelled) setLoadingHistory(false);
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFund.id, activeFund.schemeCode]);
+
+  const activeInsights = useMemo(() => {
+    const staleCount = allSnapshots.filter(
+      (s) => (Date.now() - Date.parse(s.snapshotDate)) / 86_400_000 > 60,
+    ).length;
+    return generateMfInsights({
+      schemeName: activeFund.name,
+      staleDisclosureCount: staleCount,
+    });
+  }, [activeFund.name, allSnapshots]);
+
+  const isWideTab = [
+    'discover',
+    'performance',
+    'holdings',
+    'risk',
+    'sip',
+    'expenses',
+    'management',
+    'compare',
+    'changes',
+    'news',
+  ].includes(terminalTab);
+
+  const isLeftCollapsed = isWideTab ? !newsExpandedAssump : assumptionsCollapsed;
 
   const handleToggleLeftCollapse = () => {
-    if (terminalTab === 'news') {
+    if (isWideTab) {
       setNewsExpandedAssump((prev) => !prev);
     } else {
       onToggleAssumptionsCollapsed();
@@ -202,6 +397,62 @@ export function MutualFundWorkspace({
     setNewsExpandedAssump(false);
     setTerminalTab(next);
   };
+
+  const handleOpenFundFromDiscover = useCallback(
+    async (id: string) => {
+      try {
+        const live = await fetchMutualFundDetail(id);
+        onAddOrUpdateFund(live);
+        onSelectFund(live.id);
+      } catch {
+        onSelectFund(id);
+      }
+      setTerminalTab('overview');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [onAddOrUpdateFund, onSelectFund],
+  );
+
+  const handleToggleWatchlistFromDiscover = useCallback(
+    async (item: CatalogItem) => {
+      const exists = allFunds.find((f) => f.id.toUpperCase() === item.id.toUpperCase());
+      if (exists) {
+        onRemoveFund(exists);
+        return;
+      }
+      try {
+        const live = await fetchMutualFundDetail(item.id);
+        onAddOrUpdateFund(live);
+      } catch {
+        onAddOrUpdateFund({
+          id: item.id,
+          source: 'amfi',
+          schemeCode: item.schemeCode,
+          symbol: item.id,
+          name: item.schemeName,
+          amc: item.amc,
+          category: item.rawCategory || item.category,
+          plan: (item.plan as MutualFundProfile['plan']) || 'Direct',
+          currency: 'INR',
+          currencySymbol: '₹',
+          latestNav: item.latestNav ?? 0,
+          navDate: item.navDate || new Date().toISOString().slice(0, 10),
+          dayChangePct: 0,
+          cagr1Y: null,
+          cagr3Y: null,
+          cagr5Y: null,
+          history: [],
+        });
+      }
+    },
+    [allFunds, onAddOrUpdateFund, onRemoveFund],
+  );
+
+  const handleToggleCompare = useCallback((id: string) => {
+    setCompareIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 5 ? [...prev, id] : prev,
+    );
+  }, []);
 
   const handleSearchRemote = useCallback(async (q: string): Promise<AssetSearchMatch[]> => {
     const matches = await searchMutualFunds(q);
@@ -707,8 +958,242 @@ export function MutualFundWorkspace({
           ) : null}
 
           <div className="min-w-0 space-y-6">
+            {terminalTab === 'discover' ? (
+              <MfDiscoverPanel
+                activeId={activeFund.id}
+                watchlistIds={new Set(allFunds.map((f) => f.id.toUpperCase()))}
+                compareIds={compareIds}
+                onOpenFund={(id) => void handleOpenFundFromDiscover(id)}
+                onToggleWatchlist={(item) => void handleToggleWatchlistFromDiscover(item)}
+                onToggleCompare={handleToggleCompare}
+                onJumpToCompare={() => {
+                  setCompareSubView('compare');
+                  setTerminalTab('compare');
+                }}
+              />
+            ) : null}
+
+            {terminalTab === 'performance' ? (
+              <MfPerformanceRiskPanel
+                fund={activeFund}
+                fullHistory={fullHistory}
+                loadingHistory={loadingHistory}
+                metadataOverride={metadataOverride}
+                mode="performance"
+              />
+            ) : null}
+
+            {terminalTab === 'risk' ? (
+              <MfPerformanceRiskPanel
+                fund={activeFund}
+                fullHistory={fullHistory}
+                loadingHistory={loadingHistory}
+                metadataOverride={metadataOverride}
+                mode="risk"
+              />
+            ) : null}
+
+            {terminalTab === 'holdings' ? (
+              <MfHoldingsPanel
+                schemeFamilyKey={activeFamilyKey}
+                schemeCode={activeFund.schemeCode}
+                schemeName={activeFund.name}
+                amc={activeFund.amc}
+                snapshots={familySnapshots}
+                onSnapshotsChanged={reloadSnapshots}
+                onOpenEquitySymbol={onOpenEquitySymbol}
+              />
+            ) : null}
+
+            {terminalTab === 'sip' ? (
+              <MfSipPanel
+                fund={activeFund}
+                fullHistory={fullHistory}
+                onLaunchVirtualSip={(_amt, mode) => {
+                  if (onLaunchVirtual) onLaunchVirtual(activeFund.symbol, mode === 'simulate' ? 1 : 0);
+                }}
+                onJumpToCompare={() => {
+                  setCompareSubView('compare');
+                  setTerminalTab('compare');
+                }}
+              />
+            ) : null}
+
+            {terminalTab === 'expenses' ? (
+              <MfExpensesPanel
+                fund={activeFund}
+                fullHistory={fullHistory}
+                variants={variants}
+              />
+            ) : null}
+
+            {terminalTab === 'management' ? (
+              <MfManagementPanel
+                schemeFamilyKey={activeFamilyKey}
+                schemeCode={activeFund.schemeCode}
+                schemeName={activeFund.name}
+                metadata={metadataOverride}
+                onMetadataSaved={(next) => setMetadataOverride(next)}
+              />
+            ) : null}
+
+            {terminalTab === 'compare' ? (
+              <MfCompareOverlapPanel
+                activeFund={activeFund}
+                allFunds={allFunds}
+                compareIds={compareIds.length > 0 ? compareIds : [activeFund.id]}
+                snapshots={allSnapshots}
+                onSetCompareIds={setCompareIds}
+                onOpenEquitySymbol={onOpenEquitySymbol}
+                initialSubView={compareSubView}
+              />
+            ) : null}
+
+            {terminalTab === 'changes' ? (
+              <MfPortfolioChangesPanel
+                snapshots={familySnapshots}
+                onOpenEquitySymbol={onOpenEquitySymbol}
+              />
+            ) : null}
+
             {terminalTab === 'overview' ? (
               <>
+                {/* Contextual Research Actions */}
+                <section className="axiom-card rounded-3xl p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[var(--ink-secondary)]">
+                      <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--ink-primary)]">
+                        {activeFund.plan} Plan
+                      </span>
+                      <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5">
+                        {liveExtraMeta.option || (activeFund.name.toLowerCase().includes('idcw') ? 'IDCW' : 'Growth')}
+                      </span>
+                      {liveExtraMeta.structure && (
+                        <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5">
+                          {liveExtraMeta.structure}
+                        </span>
+                      )}
+                      {liveExtraMeta.inceptionDate && (
+                        <span className="font-mono">
+                          Age: {formatFundAge(liveExtraMeta.inceptionDate)}
+                        </span>
+                      )}
+                      {liveExtraMeta.isinGrowth && (
+                        <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                          ISIN {liveExtraMeta.isinGrowth}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleToggleCompare(activeFund.id);
+                          setCompareSubView('compare');
+                          setTerminalTab('compare');
+                        }}
+                        className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--ink-primary)]"
+                      >
+                        Compare
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCompareSubView('overlap');
+                          setTerminalTab('compare');
+                        }}
+                        className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--ink-primary)]"
+                      >
+                        Analyze Overlap
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTerminalTab('sip')}
+                        className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--ink-primary)]"
+                      >
+                        SIP Analysis
+                      </button>
+                      {onLaunchVirtual && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onLaunchVirtual(activeFund.symbol, 0)}
+                            className="h-8 rounded-lg bg-[var(--accent-solid-bg)] px-2.5 text-[11px] font-semibold text-[var(--accent-solid-ink)]"
+                          >
+                            Invest Virtually
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLaunchVirtual(activeFund.symbol, 1)}
+                            className="h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--ink-primary)]"
+                          >
+                            Historical Sim
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Key Financial Statistics (never displays 0 for unavailable fields) */}
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                    {[
+                      ['Latest NAV', formatNav(activeFund.latestNav, sym)],
+                      ['AUM', formatAumFromCrores(metadataOverride?.aumCrores)],
+                      ['Expense Ratio', metadataOverride?.expenseRatioPct != null ? formatPct2(metadataOverride.expenseRatioPct) : 'Unavailable'],
+                      ['Min SIP', metadataOverride?.minSip != null ? `₹${metadataOverride.minSip.toLocaleString('en-IN')}` : 'Unavailable'],
+                      ['Exit Load', metadataOverride?.exitLoad || 'Unavailable'],
+                      ['Riskometer', metadataOverride?.riskometer || 'Unavailable'],
+                      ['Fund Manager', metadataOverride?.fundManager || 'Unavailable'],
+                      ['Benchmark', metadataOverride?.benchmark || 'Price proxy only'],
+                      ['Holdings', familySnapshots[0] ? String(familySnapshots[0].holdings.length) : 'Not imported'],
+                      ['Cash Alloc.', familySnapshots[0] ? formatPct2(familySnapshots[0].cashWeightPct) : 'Unavailable'],
+                      ['Inception', liveExtraMeta.inceptionDate ? formatDdMmmYyyy(liveExtraMeta.inceptionDate) : 'Loading…'],
+                      ['10Y / Since Inc.', liveExtraMeta.cagr10Y != null ? formatPct2(liveExtraMeta.cagr10Y, true) : formatPct2(liveExtraMeta.sinceInceptionCagr, true)],
+                    ].map(([k, v]) => (
+                      <div key={k} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                        <div className="text-[10px] text-[var(--ink-muted)]">{k}</div>
+                        <div className="mt-0.5 truncate font-mono text-xs font-bold text-[var(--ink-primary)] tabular-nums" title={v}>
+                          {v}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {metadataOverride?.investmentObjective && (
+                    <div className="mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--ink-secondary)]">
+                      <strong className="text-[var(--ink-primary)]">Investment Objective:</strong> {metadataOverride.investmentObjective}{' '}
+                      <span className="text-[10px] text-[var(--ink-muted)]">({metadataOverride.sourceLabel})</span>
+                    </div>
+                  )}
+
+                  {/* Data Coverage Strip */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]">
+                    <span className="font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Coverage:</span>
+                    <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--ink-secondary)]">
+                      NAV: {fullHistory.length > 0 ? `Complete (${fullHistory.length} pts)` : 'Partial'}
+                    </span>
+                    <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--ink-secondary)]">
+                      Holdings: {familySnapshots[0] ? `Disclosed (${formatDdMmmYyyy(familySnapshots[0].snapshotDate)})` : 'Manual import required'}
+                    </span>
+                    <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--ink-secondary)]">
+                      TER / AUM / Manager: {metadataOverride ? 'Verified local' : 'Unavailable from free feed'}
+                    </span>
+                  </div>
+
+                  {activeInsights.length > 0 && (
+                    <div className="mt-3 space-y-1.5 border-t border-[var(--border-hairline)] pt-3">
+                      {activeInsights.map((ins) => (
+                        <div key={ins.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-[var(--ink-secondary)]">
+                            <strong className="text-[var(--ink-primary)]">{ins.title}:</strong> {ins.detail}
+                          </span>
+                          <span className="font-mono text-[10px] font-bold text-[var(--ink-primary)]">{ins.metric}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
                 {/* Wealth Compounding Trajectory Chart */}
                 <section className="axiom-card group rounded-3xl p-5 sm:p-6">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1028,7 +1513,7 @@ export function MutualFundWorkspace({
               </>
             ) : null}
 
-            {terminalTab === 'matrix' ? (
+            {terminalTab === 'overview' ? (
               <section className="axiom-card rounded-3xl p-5 sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>

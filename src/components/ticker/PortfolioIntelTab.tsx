@@ -2,7 +2,15 @@ import { BriefcaseBusiness, ExternalLink } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { computeSinglePeriodContributionPp } from '../../intelligence/activityEngine';
 import type { NormalizedNewsArticle, TrendingSecurity, UniverseQuoteItem } from '../../intelligence/types';
+import {
+  computeLookThroughExposure,
+  formatDdMmmYyyy,
+  getAllMfSnapshots,
+  normalizeSchemeFamilyKey,
+  type MfPortfolioSnapshot,
+} from '../../mutualFunds';
 import { replay } from '../../portfolio/engine';
+import { describe as describeInstrument } from '../../portfolio/presentation';
 import { ticker as portfolioTicker, type Book } from '../../portfolio/model';
 import type { Virtual } from '../../portfolio/simulation';
 import { read as readRealBooks } from '../../portfolio/storage';
@@ -30,6 +38,7 @@ export function PortfolioIntelTab({
   const [virtualBooks, setVirtualBooks] = useState<Virtual[]>([]);
   const [selectedBookId, setSelectedBookId] = useState<string>('');
   const [selectedAccount, setSelectedAccount] = useState<string>('ALL');
+  const [mfSnapshots, setMfSnapshots] = useState<MfPortfolioSnapshot[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -41,6 +50,11 @@ export function PortfolioIntelTab({
     void readVirtualBooks()
       .then((vs) => {
         if (alive) setVirtualBooks(vs.filter((b) => !b.archived));
+      })
+      .catch(() => {});
+    void getAllMfSnapshots()
+      .then((snaps) => {
+        if (alive) setMfSnapshots(snaps);
       })
       .catch(() => {});
     return () => {
@@ -72,7 +86,7 @@ export function PortfolioIntelTab({
         totalVal += Math.max(0, val);
         temp.push({
           symbol: sym,
-          name: h.t.name || q?.name || sym,
+          name: h.t.name || q?.name || describeInstrument(sym).name,
           sector: q?.sector || h.t.sector || (h.t.asset === 'Fund' ? 'Mutual Funds (Indirect)' : h.t.asset === 'Crypto' ? 'Digital Assets' : 'Unclassified'),
           asset: h.t.asset,
           marketVal: Math.max(0, val),
@@ -122,13 +136,58 @@ export function PortfolioIntelTab({
       .sort((a, b) => b.weightPct - a.weightPct);
   }, [holdingsSnapshot.positions]);
 
-  const affectedNews = useMemo(
-    () =>
-      articles.filter(
-        (a) => !a.isSyndicated && a.securities.some((s) => ownedSymbols.has(s.symbol)),
-      ),
-    [articles, ownedSymbols],
-  );
+  const lookThroughSummary = useMemo(() => {
+    if (holdingsSnapshot.positions.length === 0 || mfSnapshots.length === 0) return null;
+    const snapByCode = new Map<string, string>();
+    for (const s of mfSnapshots) {
+      if (s.schemeCode) snapByCode.set(s.schemeCode, s.schemeFamilyKey);
+    }
+    const ltInputs = holdingsSnapshot.positions.map((p) => {
+      const isFund = p.asset === 'Fund' || /ETF|BEES/i.test(p.symbol + p.name);
+      const code = p.symbol.replace(/^AMFI:/i, '');
+      const fam =
+        snapByCode.get(code) ||
+        (isFund ? normalizeSchemeFamilyKey('', p.name || p.symbol) : null);
+      return {
+        id: p.symbol,
+        name: p.name,
+        asset: p.asset,
+        symbol: p.symbol,
+        resolvedSymbol: p.symbol,
+        sector: p.sector,
+        currency: 'INR',
+        marketValue: (p.weightPct / 100) * holdingsSnapshot.totalVal,
+        isFundOrEtf: isFund,
+        schemeFamilyKey: fam,
+      };
+    });
+    return computeLookThroughExposure(ltInputs, mfSnapshots);
+  }, [holdingsSnapshot, mfSnapshots]);
+
+  const indirectSymbols = useMemo(() => {
+    const set = new Set<string>();
+    if (!lookThroughSummary) return set;
+    for (const row of lookThroughSummary.rows) {
+      if (row.indirectValue > 0 && row.resolvedSymbol && row.coverageStatus !== 'unresolved') {
+        set.add(row.resolvedSymbol.toUpperCase());
+      }
+    }
+    return set;
+  }, [lookThroughSummary]);
+
+  const affectedNews = useMemo(() => {
+    const seen = new Set<string>();
+    return articles.filter((a) => {
+      if (a.isSyndicated) return false;
+      const hitDirect = a.securities.some((s) => ownedSymbols.has(s.symbol));
+      const hitIndirect = a.securities.some((s) => indirectSymbols.has(s.symbol));
+      if (!hitDirect && !hitIndirect) return false;
+      const key = a.clusterId || a.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [articles, ownedSymbols, indirectSymbols]);
 
   const estimatedMovePp = useMemo(() => {
     const priced = holdingsSnapshot.positions.filter((p) => p.contribPp !== null);
@@ -277,7 +336,9 @@ export function PortfolioIntelTab({
                 Direct Sector Exposure
               </h3>
               <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-                Direct holdings only. Mutual fund look-through / underlying overlap is reserved for v3.8.0.
+                {lookThroughSummary && lookThroughSummary.hasEstimatedExposure
+                  ? `Direct holdings shown below. Disclosed mutual fund look-through also tracks ${indirectSymbols.size} indirect securities (oldest disclosure ${formatDdMmmYyyy(lookThroughSummary.oldestDisclosureDate)} — estimated, not live holdings).`
+                  : 'Direct holdings only. Import monthly AMC disclosures in the Mutual Funds tab to enable estimated indirect news & exposure matching.'}
               </p>
               <div className="mt-3 space-y-2.5">
                 {sectorExposure.map((s) => (
@@ -322,7 +383,7 @@ export function PortfolioIntelTab({
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-[var(--ink-primary)]">{p.name}</div>
                       <div className="font-mono text-[10px] text-[var(--ink-muted)]">
-                        {p.symbol} · Wt {p.weightPct.toFixed(1)}%
+                        {p.asset === 'Fund' ? 'Mutual Fund' : p.symbol} · Wt {p.weightPct.toFixed(1)}%
                         {p.trending?.activityScore !== null && p.trending?.activityScore !== undefined
                           ? ` · Activity ${p.trending.activityScore}`
                           : ''}
