@@ -199,7 +199,15 @@ export function TopCommandBar({
           className="hidden h-4 w-px bg-[var(--border-divider)] sm:block"
         />
 
-        {activeTab === 'portfolio' ? <strong className="text-sm">Portfolio</strong> :
+        {activeTab !== 'dcf' ? (
+          <strong className="px-1 text-sm font-bold tracking-tight text-[var(--ink-primary)]">
+            {activeTab === 'portfolio'
+              ? 'Portfolio'
+              : activeTab === 'calendar'
+                ? 'Calendar'
+                : 'Ticker'}
+          </strong>
+        ) : (
         <div
           role="tablist"
           aria-label="AXIOM Experience"
@@ -239,7 +247,8 @@ export function TopCommandBar({
               </button>
             );
           })}
-        </div>}
+        </div>
+        )}
       </div>
 
       {/* CENTRE: Universal Market Search */}

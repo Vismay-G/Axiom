@@ -1,4 +1,4 @@
-export type AppTab = 'dcf' | 'portfolio' | 'news';
+export type AppTab = 'dcf' | 'portfolio' | 'news' | 'calendar';
 export type ExperienceMode = 'snapshot' | 'terminal';
 export type AssetWorkspace = 'indian_stocks' | 'global_stocks' | 'mutual_funds' | 'crypto';
 export type ThemeMode = 'dark' | 'light';

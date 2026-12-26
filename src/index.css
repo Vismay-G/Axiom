@@ -424,3 +424,53 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
 .axiom-table-frame > table thead tr > :first-child,
 .axiom-table-frame > table thead tr > * { background-color: var(--bg-surface); }
 .axiom-table-frame > table tbody tr:hover > :first-child { background-color: var(--bg-hover); }
+
+/* Consistent, vertically centered native selects across Calendar & modals (Light + Dark) */
+.axiom-calendar select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  display: block;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-right: 1.75rem;
+  line-height: 2rem;
+  vertical-align: middle;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.55rem center;
+  background-size: 12px 12px;
+  cursor: pointer;
+}
+
+/* Suppress stray native ::picker-icon triangle inside Chromium customizable select */
+.axiom-calendar select::picker-icon,
+.pf select::picker-icon {
+  display: none !important;
+  content: none !important;
+}
+
+.axiom-calendar select::-ms-expand,
+.pf select::-ms-expand {
+  display: none;
+}
+
+.axiom-calendar select.h-9 {
+  line-height: 2.25rem;
+}
+
+:root[data-theme='dark'] .axiom-calendar select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.axiom-calendar select option {
+  background-color: var(--bg-panel);
+  color: var(--ink-primary);
+}
+
+/* Fix slight vertical mismatch on Calendar modal date/text inputs */
+.axiom-calendar input[type='date'],
+.axiom-calendar input[type='time'] {
+  line-height: normal;
+}

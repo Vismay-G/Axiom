@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.9.0 — Investment Calendar & Income Intelligence · 2026-12-26
+
+### New Features
+- **Dedicated Calendar Workspace:** Added a top-level **Calendar** workspace in the primary sidebar with **Overview**, **Calendar**, **Income**, **Corporate Actions**, **Earnings**, **Economic Events**, **Recurring**, and **Forecast** views, global market/portfolio/currency/timezone filters, and full functionality with or without an existing portfolio.
+- **Calendar Overview Dashboard:** Summarizes received income, confirmed upcoming income, estimated 12-month run-rate, upcoming investment commitments, 30-day portfolio events, and next scheduled installment — strictly distinguishing actual receipts from declared and estimated income — alongside Today/Tomorrow/7D/Month/30D event feeds, a compact monthly calendar, monthly income timeline, and recent receipts.
+- **Interactive Financial Calendar:** Implemented Month, Week, Day, Agenda, and Annual views with date navigation, month/year/date jumpers, search, category filters, `+N more` overflow handling, lifecycle-stage expansion (ex-date, record date, payment date without duplicating transactions), and a contextual event detail drawer linking directly to Terminal, News, Virtual Portfolios, Reminders, and `.ics` export.
+- **Historical Dividend Entitlement & Yield Analytics:** Calculates eligible dividend quantities by replaying ledger history per account prior to market-specific ex-date cutoffs (preserving entitlement after subsequent sales and never assuming ex-date equals payment date or marking overdue payouts as received), plus Trailing Yield, Forward Yield, and split-adjusted Yield on Cost without auto-annualizing one-time special dividends.
+- **Income Analytics Dashboard:** Classifies investment income strictly from ledgers (excluding external deposits, withdrawals, redemptions, and principal repayments) with `1M` to `MAX` period controls, gross/withholding/net separation, breakdowns by Month, Quarter, Calendar Year, Indian Financial Year, Sector, Asset Class, Account, Currency, and Income Type, top contributor concentration (HHI), and privacy-safe CSV export.
+- **Corporate Actions & Earnings Calendar:** Added expandable impact previews for stock splits, reverse splits, bonus issues, rights issues, and buybacks with duplicate-accounting safeguards and explicit confirmation requirements, alongside quarterly earnings calendars displaying consensus EPS estimates (only where available), actual EPS, and honest surprise calculations.
+- **Economic Events Calendar:** Aggregates verified central bank RSS releases (Federal Reserve, RBI, ECB) and public macro news with origin and user-local timezone conversion, importance tags, and an educational indicator guide without hardcoding unconfirmed future dates.
+- **Recurring Investment Management & Funding Calendar:** Supports mutual fund SIPs, equity/ETF recurring buys, crypto DCA, deposits, SWPs, STPs, and virtual schedules with annual step-ups, pause/resume/skip controls, and monthly cash shortfall detection identifying affected installments.
+- **Passive Income Forecast, DRIP Simulator & Income Goals:** Projects Conservative, Base, and Optimistic passive income scenarios (preventing double-counting of confirmed Year 1 payouts), compares 4 dividend reinvestment strategies respecting whole-share residual cash and XIRR, and evaluates custom monthly income goals with required-capital calculations.
+- **Manual Events, Reminders & Standard ICS Export:** Added local personal reminders with recurrence, completion toggles, duplicate/edit/delete actions, quiet-hour notification controls, and RFC 5545 `.ics` export compatible with Google Calendar, Outlook, and Apple Calendar.
+
+### Reliability & Isolation
+- Added cross-provider event deduplication with revision history tracking, strict historical replay point-in-time filtering (hiding future/unannounced events and stripping future actuals), and strict separation between real and virtual portfolios.
+
 ## v3.8.0 — Mutual Fund Intelligence & Portfolio Overlap · 2026-12-25
 
 ### New Features
