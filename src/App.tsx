@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { lazy, Suspense } from 'react';
 import { ticker as portfolioTicker } from './portfolio/model';
 const Portfolio = lazy(() => import('./portfolio/Portfolio'));
+const CalendarWorkspace = lazy(() => import('./components/calendar/CalendarWorkspace'));
 import { CopilotDrawer } from './components/CopilotDrawer';
 import { CryptoWorkspace } from './components/CryptoWorkspace';
 import { FormulaPreviewModal } from './components/FormulaPreviewModal';
@@ -2245,6 +2246,13 @@ export function App() {
                       sessionStorage.setItem('virtualEntry',i+'|'+symbol+(isEquityWorkspace && activeTicker.quoteType!=='ETF' ? '|'+activeTicker.spotPrice+'|'+valuation.bridge.intrinsicPerShare : ''));
                       setActiveTab('portfolio');
                     }}>{label}</button>)}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('calendar')}
+                      className="rounded-lg border border-[var(--border-hairline)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                    >
+                      Calendar & Events
+                    </button>
                   </div>
                 )}
                 {(activeTab === 'portfolio' || visitedPortfolio) && (
@@ -2292,7 +2300,26 @@ export function App() {
                     }} />
                   </Suspense>
                 )}
-                {activeTab === 'portfolio' ? null : activeTab === 'news' ? (
+                {activeTab === 'portfolio' ? null : activeTab === 'calendar' ? (
+                  <Suspense fallback={<div className="p-6 text-xs text-[var(--ink-muted)]">Loading Calendar workspace…</div>}>
+                    <CalendarWorkspace
+                      watchlistSymbols={combinedWatchlistSymbols}
+                      isReplayActive={isReplayActive}
+                      onOpenTerminal={(sym) => {
+                        setSnapshotHasSelection(true);
+                        setExperienceMode('terminal');
+                        setTerminalEquityTab('overview');
+                        handleNavigateFromNews(sym);
+                      }}
+                      onOpenNews={() => setActiveTab('news')}
+                      onOpenVirtual={(sym) => {
+                        sessionStorage.setItem('virtualEntry', '0|' + sym);
+                        setActiveTab('portfolio');
+                      }}
+                      onOpenPortfolio={() => setActiveTab('portfolio')}
+                    />
+                  </Suspense>
+                ) : activeTab === 'news' ? (
                   <TickerWorkspace
                     watchlistSymbols={combinedWatchlistSymbols}
                     indianWatchlist={inTickers.map((t) => t.symbol)}

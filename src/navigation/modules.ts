@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Calculator, Newspaper, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { BriefcaseBusiness, Calculator, CalendarDays, Newspaper, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import type { AppTab, AssetWorkspace, ExperienceMode } from '../types/valuation';
 
 export type NavModuleGroup = 'primary' | 'utility';
@@ -44,6 +44,14 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
     icon: BriefcaseBusiness,
     group: 'primary',
     destination: { kind: 'tab', tab: 'portfolio' },
+  },
+  {
+    id: 'calendar',
+    label: 'Calendar',
+    tooltip: 'Calendar — Events, Dividends & Income',
+    icon: CalendarDays,
+    group: 'primary',
+    destination: { kind: 'tab', tab: 'calendar' },
   },
   {
     id: 'news',
