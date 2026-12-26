@@ -23,7 +23,6 @@ function axiomApiDevPlugin(): Plugin {
         else if (pathOnly === '/api/news') modulePath = '/api/news.ts';
         else if (pathOnly === '/api/movers') modulePath = '/api/movers.ts';
         else if (pathOnly === '/api/market-intel') modulePath = '/api/market-intel.ts';
-        else if (pathOnly === '/api/calendar-events') modulePath = '/api/calendar-events.ts';
         else if (pathOnly === '/api/export-xlsx') modulePath = '/api/export-xlsx.ts';
         else if (pathOnly.startsWith('/api/ticker/')) modulePath = '/api/ticker/[symbol].ts';
         else if (pathOnly.startsWith('/api/chart/')) modulePath = '/api/chart/[symbol].ts';

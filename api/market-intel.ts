@@ -1,4 +1,5 @@
 import YahooFinance from 'yahoo-finance2';
+import { GET as handleCalendarEvents } from './_lib/calendarEvents.js';
 
 const yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
@@ -685,6 +686,12 @@ export async function GET(request: Request): Promise<Response> {
   };
 
   try {
+    if (mode === 'calendar-symbols' || mode === 'calendar-economic') {
+      const forwardedUrl = new URL(request.url);
+      forwardedUrl.searchParams.set('mode', mode === 'calendar-economic' ? 'economic' : 'symbols');
+      return handleCalendarEvents(new Request(forwardedUrl.toString(), { headers: request.headers }));
+    }
+
     if (mode === 'sectors') {
       const range = (url.searchParams.get('range') || '1D').toUpperCase();
       const cacheKey = `sectors:${range}`;

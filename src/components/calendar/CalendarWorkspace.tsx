@@ -226,7 +226,7 @@ export function CalendarWorkspace({
           dividendMeta: DividendMeta[];
           retrievedAt: string;
           coverageNote?: string;
-        }>(`cal:sym:${fetchSymbols.join(',')}`, `/api/calendar-events?mode=symbols&symbols=${symQuery}${force ? '&refresh=1' : ''}`, {
+        }>(`cal:sym:${fetchSymbols.join(',')}`, `/api/market-intel?mode=calendar-symbols&symbols=${symQuery}${force ? '&refresh=1' : ''}`, {
           provider: 'calendar-events',
           ttlMs: 900_000,
         }),
@@ -234,7 +234,7 @@ export function CalendarWorkspace({
           items: Array<Record<string, unknown>>;
           sourceStatus: Array<{ source: string; ok: boolean; count: number; error?: string }>;
           retrievedAt: string;
-        }>('cal:econ:v2', `/api/calendar-events?mode=economic${force ? '&refresh=1' : ''}`, {
+        }>('cal:econ:v2', `/api/market-intel?mode=calendar-economic${force ? '&refresh=1' : ''}`, {
           provider: 'calendar-economic',
           ttlMs: 1_800_000,
         }),

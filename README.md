@@ -109,8 +109,7 @@
 | `GET /api/crypto/[symbol]` | Crypto spot price, market cap, FDV, supply, and ATH metrics |
 | `GET /api/news` | Regional and asset-scoped financial headlines |
 | `GET /api/movers` | Gainers/losers screeners and universe quotes |
-| `GET /api/market-intel` | Cached market indicators, sectors, and Ticker 2.0 events |
-| `GET /api/calendar-events` | Dividends, splits, earnings dates/history, and central bank RSS releases |
+| `GET /api/market-intel` | Cached market indicators, sectors, Ticker 2.0 events, and Calendar dividends/splits/earnings/central bank RSS releases (`mode=calendar-symbols`, `mode=calendar-economic`) |
 | `POST /api/export-xlsx` | Formula-driven `.xlsx` valuation workbook generation |
 | `GET /api/health` | Runtime health check |
 
