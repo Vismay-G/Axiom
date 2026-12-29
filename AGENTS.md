@@ -71,3 +71,13 @@ For every release pushed to GitHub and deployed to production:
 
 - Write `CHANGELOG.md` as a clean, human-readable product changelog (Linear / Vercel style)—lead with what changed for the user, not code-level diffs.
 - Do **not** include `.tsx`/`.ts` filenames, Tailwind utility classes, React hook/animation internals, or `localStorage` keys in `CHANGELOG.md`. Keep finance and high-level engineering terms (e.g., `FCFF`, `Residual Income`, `WACC`, `AMFI`, formula-driven `.xlsx`) where they clearly communicate product value.
+
+## Independent QA Subagents
+
+Permanent read-only QA reviewer definitions live under `.agents/agents/`:
+
+- `axiom-ui-auditor` — Audits visual hierarchy, spacing, duplicate controls, theme consistency (zero-blue Light Mode, neutral Dark Mode), tab alignment, typography, truncation, scrollbars, and reference alignment from rendered screenshots and stylesheets.
+- `axiom-browser-qa` — Audits interactive workflows, navigation, responsive viewports (`1920×1080` to `390×844`), keyboard shortcuts, persistence, console errors, failed network requests, and horizontal overflow using browser evidence and DOM/source checks.
+- `axiom-financial-qa` — Traces provider payloads through normalization, valuation/analytics engines, and display formatters for unit scaling (INR lakh/crore, USD M/B/T), currency conversion, ratio basis (`P/E (TTM)` vs `EPS (TTM)`/`EPS (FY)`), and real vs. virtual portfolio isolation.
+
+Scope reviews to affected areas during routine development; run all three before major UI or financial releases. QA agents are strictly read-only and must never deploy or push changes.
