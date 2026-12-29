@@ -194,7 +194,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   try {
-    const [quote, summary, timeSeries] = await Promise.all([
+    let [quote, summary, timeSeries] = await Promise.all([
       yf.quote(rawSymbol),
       yf
         .quoteSummary(rawSymbol, {
@@ -203,6 +203,7 @@ export async function GET(request: Request): Promise<Response> {
             'defaultKeyStatistics',
             'financialData',
             'summaryDetail',
+            'price',
           ],
         })
         .catch(() => null),
@@ -292,21 +293,119 @@ export async function GET(request: Request): Promise<Response> {
     const keyStats = summary?.defaultKeyStatistics;
     const assetProfile = summary?.assetProfile;
     const summaryDetail = summary?.summaryDetail;
+    const priceModule = (summary as { price?: Record<string, unknown> } | null)?.price;
 
     const finCurrencyRaw = String(finData?.financialCurrency || currency);
     const finCurrency = finCurrencyRaw === 'GBp' ? 'GBP' : finCurrencyRaw.toUpperCase();
     const { rate: fxRate, failed: fxFailed } = await getFxRate(finCurrency, currency);
     const divisor = unitLabel === 'Cr' ? 1e7 : 1e6;
 
-    let sharesRaw = safeNum(
-      quote?.sharesOutstanding ?? keyStats?.sharesOutstanding ?? keyStats?.impliedSharesOutstanding,
-      0,
-    );
-    if (sharesRaw <= 0) {
-      const mktCap = safeNum(quote?.marketCap, spotPrice * 1e8);
-      sharesRaw = mktCap / Math.max(spotPrice, 0.01);
+    // Filter fundamentalsTimeSeries rows early so we can also read annual share counts
+    const rawTsRows = (
+      Array.isArray(timeSeries) ? timeSeries : []
+    ) as unknown as Array<Record<string, unknown>>;
+
+    const tsShareCount = (() => {
+      const sorted = [...rawTsRows].sort((a, b) => {
+        const ta = a.date instanceof Date ? a.date.getTime() : Date.parse(String(a.date || ''));
+        const tb = b.date instanceof Date ? b.date.getTime() : Date.parse(String(b.date || ''));
+        return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+      });
+      for (const r of sorted) {
+        if (!r || typeof r !== 'object') continue;
+        const candidate = safeNum(
+          r.ordinarySharesNumber ??
+            r.shareIssued ??
+            r.dilutedAverageShares ??
+            r.basicAverageShares,
+          0,
+        );
+        if (candidate > 0) return candidate;
+      }
+      return 0;
+    })();
+
+    const resolveShareCount = (
+      qObj: typeof quote,
+      ksObj: typeof keyStats,
+      sdObj: typeof summaryDetail,
+      pmObj: Record<string, unknown> | undefined,
+      tsShares: number,
+    ): { shares: number; source: 'direct' | 'timeseries' | 'marketCap' | 'impliedEps' | 'missing' } => {
+      const direct = safeNum(
+        qObj?.sharesOutstanding ??
+          ksObj?.sharesOutstanding ??
+          ksObj?.impliedSharesOutstanding ??
+          pmObj?.sharesOutstanding,
+        0,
+      );
+      if (direct > 0) return { shares: direct, source: 'direct' };
+
+      if (tsShares > 0) return { shares: tsShares, source: 'timeseries' };
+
+      const verifiedMktCap = safeNum(
+        qObj?.marketCap ?? sdObj?.marketCap ?? pmObj?.marketCap,
+        0,
+      );
+      if (verifiedMktCap > 0 && spotPrice > 0) {
+        return { shares: verifiedMktCap / spotPrice, source: 'marketCap' };
+      }
+
+      const netIncCommon = safeNum(ksObj?.netIncomeToCommon, 0) * fxRate;
+      const ttmEps = safeNum(qObj?.epsTrailingTwelveMonths ?? ksObj?.trailingEps, 0) * spotScale;
+      if (netIncCommon > 0 && ttmEps > 0) {
+        return { shares: netIncCommon / ttmEps, source: 'impliedEps' };
+      }
+
+      return { shares: 0, source: 'missing' };
+    };
+
+    let shareResult = resolveShareCount(quote, keyStats, summaryDetail, priceModule, tsShareCount);
+
+    // Transient Yahoo Finance edge glitches occasionally omit share/market-cap fields on one response.
+    // Perform a single targeted retry before declaring shares unavailable — never fabricate spotPrice * 1e8.
+    if (shareResult.source === 'missing') {
+      const [retryQuote, retrySummary] = await Promise.all([
+        yf.quote(rawSymbol).catch(() => null),
+        yf
+          .quoteSummary(rawSymbol, {
+            modules: ['defaultKeyStatistics', 'summaryDetail', 'price'],
+          })
+          .catch(() => null),
+      ]);
+      const retryPriceMod = (retrySummary as { price?: Record<string, unknown> } | null)?.price;
+      const retryResult = resolveShareCount(
+        retryQuote || quote,
+        retrySummary?.defaultKeyStatistics || keyStats,
+        retrySummary?.summaryDetail || summaryDetail,
+        retryPriceMod || priceModule,
+        tsShareCount,
+      );
+      if (retryResult.source !== 'missing') {
+        shareResult = retryResult;
+        if (retryQuote) quote = retryQuote;
+      }
     }
-    const dilutedShares = Math.max(0.01, sharesRaw / divisor);
+
+    const sharesResolved = shareResult.shares > 0;
+    if (!sharesResolved && quoteType !== 'ETF' && quoteType !== 'MUTUALFUND') {
+      return new Response(
+        JSON.stringify({
+          detail: `Upstream provider returned incomplete share count data for '${rawSymbol}'. Please retry.`,
+          code: 'MISSING_SHARES',
+        }),
+        {
+          status: 502,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+          },
+        },
+      );
+    }
+
+    const sharesRaw = sharesResolved ? shareResult.shares : 0;
+    const dilutedShares = sharesResolved ? Math.max(0.01, sharesRaw / divisor) : 0;
 
     const cashRaw = safeNum(finData?.totalCash, 0) * fxRate;
     const debtRaw = safeNum(finData?.totalDebt, 0) * fxRate;
@@ -319,11 +418,6 @@ export async function GET(request: Request): Promise<Response> {
       bookValPerShare = spotPrice * 0.35;
     }
     let currentBookValue = Math.max(1.0, bookValPerShare * dilutedShares);
-
-    // Filter fundamentalsTimeSeries rows that actually contain core statement figures
-    const rawTsRows = (
-      Array.isArray(timeSeries) ? timeSeries : []
-    ) as unknown as Array<Record<string, unknown>>;
 
     const validTsRows = rawTsRows
       .filter((r) => {
@@ -347,12 +441,7 @@ export async function GET(request: Request): Promise<Response> {
     if (!assetProfile?.longBusinessSummary) missingFieldsSet.add('businessSummary');
     if (safeNum(keyStats?.bookValue, 0) <= 0) missingFieldsSet.add('bookValue');
     if (validTsRows.length === 0) missingFieldsSet.add('annualStatements');
-    if (
-      safeNum(
-        quote?.sharesOutstanding ?? keyStats?.sharesOutstanding ?? keyStats?.impliedSharesOutstanding,
-        0,
-      ) <= 0
-    ) {
+    if (shareResult.source === 'impliedEps' || shareResult.source === 'missing') {
       provenanceEstimatedSet.add('shares');
     }
 
@@ -678,10 +767,14 @@ export async function GET(request: Request): Promise<Response> {
       },
     };
 
-    fundamentalsCache.set(rawSymbol, {
-      expiresAt: now + FUNDAMENTALS_TTL_MS,
-      value: fundamentalsPayload,
-    });
+    const canCacheFundamentals =
+      sharesResolved && validTsRows.length > 0 && !fxFailed;
+    if (canCacheFundamentals) {
+      fundamentalsCache.set(rawSymbol, {
+        expiresAt: now + FUNDAMENTALS_TTL_MS,
+        value: fundamentalsPayload,
+      });
+    }
 
     return new Response(
       JSON.stringify({ ...fundamentalsPayload, ...spotPayload }),
@@ -689,7 +782,9 @@ export async function GET(request: Request): Promise<Response> {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 's-maxage=300, stale-while-revalidate=900',
+          'Cache-Control': canCacheFundamentals
+            ? 's-maxage=300, stale-while-revalidate=900'
+            : 'no-store',
         },
       },
     );
