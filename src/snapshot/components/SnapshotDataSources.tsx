@@ -1,5 +1,6 @@
 import { ChevronDown, ExternalLink, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { humanizeFieldKey } from '../../workspace/financialFormat';
 import type { TrustTransparencyInfo } from '../types/snapshot';
 
 interface SnapshotDataSourcesProps {
@@ -110,7 +111,7 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
               <div className="font-medium text-[var(--ink-primary)]">Estimated Fields</div>
               <p className="mt-1 leading-relaxed text-[var(--ink-muted)]">
                 {trust.estimatedFields.length > 0
-                  ? trust.estimatedFields.join(', ')
+                  ? trust.estimatedFields.map(humanizeFieldKey).join(', ')
                   : 'None'}
               </p>
             </div>
@@ -118,7 +119,7 @@ export function SnapshotDataSources({ trust }: SnapshotDataSourcesProps) {
               <div className="font-medium text-[var(--ink-primary)]">Unavailable Fields</div>
               <p className="mt-1 leading-relaxed text-[var(--ink-muted)]">
                 {trust.unavailableFields.length > 0
-                  ? trust.unavailableFields.join(', ')
+                  ? trust.unavailableFields.map(humanizeFieldKey).join(', ')
                   : 'None'}
               </p>
             </div>

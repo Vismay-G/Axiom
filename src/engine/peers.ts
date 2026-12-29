@@ -126,9 +126,33 @@ export function computeValidMedian(
   return { value: median, count: valid.length };
 }
 
-export function computePeerTableStats(peers: PeerMultiple[]): PeerTableStats {
+function inferCurrencyCode(cur?: string): string | null {
+  if (!cur) return null;
+  const clean = cur.trim();
+  if (/^[A-Z]{3}$/i.test(clean)) return clean.toUpperCase();
+  const map: Record<string, string> = {
+    '₹': 'INR',
+    '$': 'USD',
+    '¥': 'JPY',
+    '€': 'EUR',
+    '£': 'GBP',
+  };
+  return map[clean] || null;
+}
+
+export function computePeerTableStats(
+  peers: PeerMultiple[],
+  baseCurrency?: string,
+): PeerTableStats {
+  const baseCode = inferCurrencyCode(baseCurrency);
+  const mcapPeers = baseCode
+    ? peers.filter((p) => {
+        const peerCode = inferCurrencyCode(p.marketCapCurrency || p.currency);
+        return !peerCode || peerCode === baseCode;
+      })
+    : peers;
   return {
-    marketCap: computeValidMedian(peers.map((p) => p.marketCap), true),
+    marketCap: computeValidMedian(mcapPeers.map((p) => p.marketCap), true),
     pe: computeValidMedian(peers.map((p) => p.pe), true),
     evEbitda: computeValidMedian(peers.map((p) => p.evEbitda), true),
     evSales: computeValidMedian(peers.map((p) => p.evSales), true),

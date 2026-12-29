@@ -308,8 +308,8 @@ export function SnapshotEmptyState({
                   setQuery(e.target.value);
                   setError(null);
                 }}
-                aria-label="Search a company, mutual fund or cryptocurrency"
-                placeholder="Search a company, mutual fund or cryptocurrency"
+                aria-label="Search company, mutual fund or crypto"
+                placeholder="Search company, fund or crypto..."
                 className="w-full min-w-0 bg-transparent text-sm text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:outline-none"
               />
               {searching ? (

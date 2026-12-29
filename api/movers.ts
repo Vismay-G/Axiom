@@ -168,7 +168,7 @@ function normalizeQuoteToMover(q: Record<string, unknown> | null | undefined): M
 
   return {
     symbol: sym,
-    name: String(q.shortName || q.longName || sym).slice(0, 32),
+    name: String(q.longName || q.shortName || sym).slice(0, 48),
     workspace: inferWorkspace(sym),
     price,
     currencySymbol: currencySymbolFor(rawCur, sym),

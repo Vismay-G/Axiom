@@ -319,7 +319,10 @@ export function PeerMultiplesCard({
     });
   }, [cleanPeers, sortKey, sortDir]);
 
-  const stats = useMemo(() => computePeerTableStats(cleanPeers), [cleanPeers]);
+  const stats = useMemo(
+    () => computePeerTableStats(cleanPeers, ticker.currency),
+    [cleanPeers, ticker.currency],
+  );
 
   const toggleSort = (key: PeerSortKey) => {
     if (sortKey === key) {

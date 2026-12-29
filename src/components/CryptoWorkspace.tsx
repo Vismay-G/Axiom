@@ -18,6 +18,7 @@ import type {
 } from '../types/valuation';
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
+import { HistoricalPricesTab } from './research/HistoricalPricesTab';
 import { MobileBottomSheet } from './terminal/MobileBottomSheet';
 import {
   TerminalSubNav,
@@ -33,11 +34,12 @@ import {
 } from './terminal/WatchlistPopoverSheet';
 import { ConceptLabel } from './TermPopover';
 
-type CryptoTerminalTab = 'overview' | 'matrix' | 'news';
+type CryptoTerminalTab = 'overview' | 'matrix' | 'prices' | 'news';
 
 const CRYPTO_TERMINAL_TABS: ReadonlyArray<TerminalSubNavItem<CryptoTerminalTab>> = [
   { id: 'overview', label: 'Overview' },
   { id: 'matrix', label: 'Scenario Matrix' },
+  { id: 'prices', label: 'Prices' },
   { id: 'news', label: 'News' },
 ];
 
@@ -63,6 +65,7 @@ interface CryptoWorkspaceProps {
   onOpenAllNews?: () => void;
   searchOpen: boolean;
   onSetSearchOpen: (open: boolean) => void;
+  hideInspectorHeader?: boolean;
 }
 
 function sliderBg(val: number, min: number, max: number): string {
@@ -98,6 +101,7 @@ export function CryptoWorkspace({
   onOpenAllNews,
   searchOpen,
   onSetSearchOpen,
+  hideInspectorHeader = false,
 }: CryptoWorkspaceProps) {
   const [terminalTab, setTerminalTab] = useState<CryptoTerminalTab>('overview');
   const [newsExpandedAssump, setNewsExpandedAssump] = useState(false);
@@ -472,50 +476,89 @@ export function CryptoWorkspace({
 
   return (
     <div className="pb-12">
-      <TerminalValuationHeader
-        title={activeToken.name}
-        subtitle={`${activeToken.symbol} · Network MCap ${formatUsdCompact(activeToken.marketCap)} · FDV/MCap ${valuation.fdvToMcap.toFixed(2)}×`}
-        metrics={headerMetrics}
-        isStarred={isStarred}
-        onToggleStar={onToggleStar}
-        watchlistTitle="Crypto Tokens Watchlist"
-        watchlistItems={watchlistItems}
-        activeWatchlistId={activeToken.symbol}
-        canRemoveWatchlistItem={canRemoveWatchlist}
-        watchlistPinned={watchlistPinned}
-        hasRemovedSeeds={removedSeedSymbols.length > 0}
-        onSelectWatchlistItem={onSelectToken}
-        onRemoveWatchlistItem={(sym) => {
-          const found = tokenBySymbol.get(sym);
-          if (found) onRemoveToken(found);
-        }}
-        onOpenChartFromWatchlist={(sym) => {
-          const found = tokenBySymbol.get(sym);
-          if (found) onOpenPriceChart(found);
-        }}
-        onOpenAddWatchlist={() => onSetSearchOpen(true)}
-        onTogglePinWatchlist={onToggleWatchlistPinned}
-        onRestoreWatchlistDefaults={onRestoreDefaults}
-        onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
-        mobileAssumptionsLabel="Scenario Inputs"
-      />
+      {hideInspectorHeader ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)]/60 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11.5px] tabular-nums">
+            {headerMetrics.map((m) => (
+              <div key={m.label} className="flex items-baseline gap-1.5">
+                <span className="font-sans text-[10.5px] text-[var(--ink-muted)]">{m.label}</span>
+                {m.onClick ? (
+                  <button type="button" onClick={m.onClick} className="font-semibold text-[var(--ink-primary)] hover:underline">
+                    {m.value}
+                  </button>
+                ) : (
+                  <span
+                    className="font-semibold"
+                    style={{
+                      color:
+                        m.tone === 'positive'
+                          ? 'var(--pos-ink)'
+                          : m.tone === 'negative'
+                            ? 'var(--neg-ink)'
+                            : 'var(--ink-primary)',
+                    }}
+                  >
+                    {m.value}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileInputsOpen(true)}
+            className="axiom-btn axiom-btn-secondary h-7 px-2 text-[11px] 2xl:hidden"
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            Scenario Inputs
+          </button>
+        </div>
+      ) : (
+        <TerminalValuationHeader
+          title={activeToken.name}
+          subtitle={`${activeToken.symbol} · Network MCap ${formatUsdCompact(activeToken.marketCap)} · FDV/MCap ${valuation.fdvToMcap.toFixed(2)}×`}
+          metrics={headerMetrics}
+          isStarred={isStarred}
+          onToggleStar={onToggleStar}
+          watchlistTitle="Crypto Tokens Watchlist"
+          watchlistItems={watchlistItems}
+          activeWatchlistId={activeToken.symbol}
+          canRemoveWatchlistItem={canRemoveWatchlist}
+          watchlistPinned={watchlistPinned}
+          hasRemovedSeeds={removedSeedSymbols.length > 0}
+          onSelectWatchlistItem={onSelectToken}
+          onRemoveWatchlistItem={(sym) => {
+            const found = tokenBySymbol.get(sym);
+            if (found) onRemoveToken(found);
+          }}
+          onOpenChartFromWatchlist={(sym) => {
+            const found = tokenBySymbol.get(sym);
+            if (found) onOpenPriceChart(found);
+          }}
+          onOpenAddWatchlist={() => onSetSearchOpen(true)}
+          onTogglePinWatchlist={onToggleWatchlistPinned}
+          onRestoreWatchlistDefaults={onRestoreDefaults}
+          onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
+          mobileAssumptionsLabel="Scenario Inputs"
+        />
+      )}
 
       <TerminalSubNav
         items={CRYPTO_TERMINAL_TABS}
         activeId={terminalTab}
         onSelect={handleTabChange}
         layoutId="crypto-terminal-subnav"
-        onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
+        onOpenMobileAssumptions={hideInspectorHeader ? undefined : () => setMobileInputsOpen(true)}
         assumptionsLabel="Scenario Inputs"
       />
 
-      <div className="axiom-container pt-5 md:pt-6">
+      <div className="axiom-container pt-4 md:pt-5">
         {isLeftCollapsed ? (
-          <div className="mb-4 hidden items-center lg:flex">
+          <div className="mb-3 hidden items-center 2xl:flex">
             <button
               type="button"
               onClick={handleToggleLeftCollapse}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+              className="axiom-btn axiom-btn-secondary h-8"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Show Scenario Inputs</span>
@@ -524,14 +567,12 @@ export function CryptoWorkspace({
         ) : null}
 
         <div
-          className={`grid grid-cols-1 gap-6 ${
-            isLeftCollapsed
-              ? ''
-              : 'lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,360px)_minmax(0,1fr)]'
+          className={`grid grid-cols-1 gap-5 ${
+            isLeftCollapsed ? '' : '2xl:grid-cols-[290px_minmax(0,1fr)]'
           }`}
         >
           {!isLeftCollapsed ? (
-            <aside className="hidden min-w-0 space-y-5 lg:block">
+            <aside className="hidden min-w-0 space-y-4 2xl:block">
               {watchlistPinned ? (
                 <section className="axiom-card rounded-3xl p-4 sm:p-5">
                   <WatchlistListContent
@@ -667,14 +708,14 @@ export function CryptoWorkspace({
                 {/* 2-Column Supply Bridge & Tokenomics Scorecard */}
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                   <section className="axiom-card rounded-3xl p-5 sm:p-6">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <div>
+                    <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                      <div className="min-w-0">
                         <span className="micro-label">Supply &amp; Valuation Bridge</span>
-                        <h2 className="mt-0.5 text-[15px] font-bold text-[var(--ink-primary)]">
+                        <h2 className="mt-0.5 text-[14px] font-semibold text-[var(--ink-primary)]">
                           Current vs. Target Network Valuation
                         </h2>
                       </div>
-                      <span className="shrink-0 whitespace-nowrap font-mono text-xs text-[var(--ink-muted)]">
+                      <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-[var(--ink-muted)]">
                         FDV/MCap {valuation.fdvToMcap.toFixed(2)}×
                       </span>
                     </div>
@@ -800,7 +841,7 @@ export function CryptoWorkspace({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto no-scrollbar">
+                <div className="axiom-table-scroll overflow-x-auto">
                   <table className="w-full border-separate border-spacing-2 font-mono text-xs tabular-nums">
                     <thead>
                       <tr>
@@ -860,6 +901,15 @@ export function CryptoWorkspace({
                   </table>
                 </div>
               </section>
+            ) : null}
+
+            {terminalTab === 'prices' ? (
+              <HistoricalPricesTab
+                symbol={activeToken.symbol}
+                name={activeToken.name}
+                workspace="crypto"
+                currencySymbol={activeToken.currencySymbol}
+              />
             ) : null}
 
             {terminalTab === 'news' ? (

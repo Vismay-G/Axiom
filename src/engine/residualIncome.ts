@@ -106,10 +106,9 @@ export function runResidualIncomeModel(
 
   let terminalExcessReturn = 0;
   if (assumptions.terminalMethod === 'multiple') {
-    // Exit P/B multiple excess over terminal book value
+    // Exit P/B multiple excess over terminal book value: (M - 1) × B_N
     const terminalBook = lastRow.endingBookValue;
-    const terminalPremium = Math.max(0, assumptions.exitMultiple * 0.25) * terminalBook;
-    terminalExcessReturn = terminalPremium;
+    terminalExcessReturn = (assumptions.exitMultiple - 1) * terminalBook;
   } else {
     const spread = Math.max(keDec - tgDec, 0.0025);
     terminalExcessReturn = (lastRow.excessReturn * (1 + tgDec)) / spread;

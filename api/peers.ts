@@ -173,7 +173,7 @@ async function hydratePeerSymbol(
       }),
     ]);
 
-    const name = String(quote?.shortName || quote?.longName || peerSymbol).trim();
+    const name = String(quote?.longName || quote?.shortName || peerSymbol).trim();
     const assetProfile = summary?.assetProfile as Record<string, unknown> | undefined;
     const summaryDetail = summary?.summaryDetail as Record<string, unknown> | undefined;
     const keyStats = summary?.defaultKeyStatistics as Record<string, unknown> | undefined;
@@ -289,7 +289,7 @@ export async function GET(request: Request): Promise<Response> {
         yf.quote(symbol),
         yf.quoteSummary(symbol, { modules: ['assetProfile'] }),
       ]);
-      targetName = String(q?.shortName || q?.longName || symbol);
+      targetName = String(q?.longName || q?.shortName || symbol);
       const prof = sum?.assetProfile as Record<string, unknown> | undefined;
       targetSummary = prof;
       sector = String(prof?.sector || '');

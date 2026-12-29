@@ -92,6 +92,9 @@ interface CalendarWorkspaceProps {
   watchlistSymbols: string[];
   isReplayActive?: boolean;
   replayAsOfDate?: string | null;
+  personalReviewReminders?: ManualCalendarEvent[];
+  externalSubTab?: CalendarSubTab;
+  onSubTabChange?: (tab: CalendarSubTab) => void;
   onOpenTerminal: (symbol: string) => void;
   onOpenNews: (symbol: string) => void;
   onOpenVirtual: (symbol: string) => void;
@@ -103,6 +106,9 @@ export function CalendarWorkspace({
   watchlistSymbols,
   isReplayActive = false,
   replayAsOfDate = null,
+  personalReviewReminders = [],
+  externalSubTab,
+  onSubTabChange,
   onOpenTerminal,
   onOpenNews,
   onOpenVirtual,
@@ -139,7 +145,20 @@ export function CalendarWorkspace({
       saveCalendarPrefs(next);
       return next;
     });
-  }, []);
+    if (patch.subTab && onSubTabChange) {
+      onSubTabChange(patch.subTab);
+    }
+  }, [onSubTabChange]);
+
+  useEffect(() => {
+    if (externalSubTab && externalSubTab !== prefs.subTab) {
+      setPrefs((prev) => {
+        const next = { ...prev, subTab: externalSubTab };
+        saveCalendarPrefs(next);
+        return next;
+      });
+    }
+  }, [externalSubTab, prefs.subTab]);
 
   // Load local real & virtual portfolios (read-only)
   useEffect(() => {
@@ -314,7 +333,10 @@ export function CalendarWorkspace({
 
   const occurrences = useMemo(() => generateRecurringOccurrences(recurring, fromOcc, toOcc), [recurring, fromOcc, toOcc]);
   const recurringEvents = useMemo(() => recurringToCalendarEvents(occurrences, prefs.timezone), [occurrences, prefs.timezone]);
-  const manualExpanded = useMemo(() => expandManualEvents(manualEvents, fromOcc, toOcc), [manualEvents, fromOcc, toOcc]);
+  const manualExpanded = useMemo(
+    () => expandManualEvents([...manualEvents, ...personalReviewReminders], fromOcc, toOcc),
+    [manualEvents, personalReviewReminders, fromOcc, toOcc],
+  );
 
   // Combine, deduplicate, and apply strict Historical Replay isolation
   const { allEvents, replayHiddenCount, replayNote } = useMemo(() => {
@@ -707,9 +729,11 @@ export function CalendarWorkspace({
         />
       ) : prefs.subTab === 'economic' ? (
         <CalendarEconomicTab
-          events={econEvents}
+          events={allEvents}
           timezone={prefs.timezone}
           sourceStatus={econSources}
+          marketScope={prefs.marketScope}
+          onChangeMarketScope={(scope) => updatePrefs({ marketScope: scope })}
           onSelectEvent={setSelectedEvent}
         />
       ) : prefs.subTab === 'recurring' ? (

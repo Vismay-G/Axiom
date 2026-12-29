@@ -449,9 +449,23 @@ export function ReverseDcfPanel({
 
               {/* X-Axis Labels */}
               {chartData.points.map((p, idx) => {
-                const step = chartData.points.length > 15 ? 2 : 1;
+                const spacing =
+                  chartData.points.length > 1
+                    ? (chartData.points[chartData.points.length - 1].x - chartData.points[0].x) /
+                      (chartData.points.length - 1)
+                    : 60;
+                const step = Math.max(1, Math.ceil(40 / Math.max(8, spacing)));
                 const isLast = idx === chartData.points.length - 1;
                 if (idx % step !== 0 && !isLast) return null;
+                if (!isLast && chartData.points[chartData.points.length - 1].x - p.x < 34) {
+                  return null;
+                }
+                const shortLabel =
+                  p.label === 'LTM'
+                    ? 'Now'
+                    : p.label.startsWith('FY20')
+                      ? `'${p.label.slice(4)}`
+                      : p.label;
                 return (
                   <text
                     key={`xlabel-${idx}`}
@@ -461,11 +475,11 @@ export function ReverseDcfPanel({
                     fill={
                       hoverIdx === idx ? 'var(--ink-primary)' : 'var(--ink-muted)'
                     }
-                    fontSize="10.5"
+                    fontSize="10"
                     fontWeight={hoverIdx === idx ? '700' : '500'}
                     fontFamily="JetBrains Mono, monospace"
                   >
-                    {p.label === 'LTM' ? 'Today' : p.label}
+                    {shortLabel}
                   </text>
                 );
               })}

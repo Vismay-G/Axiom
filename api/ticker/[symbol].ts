@@ -119,28 +119,41 @@ function mapExchange(raw: string, symbol: string): string {
   return map[raw.toUpperCase()] || (raw ? raw.toUpperCase().slice(0, 8) : 'GLOBAL');
 }
 
-async function getFxRate(fromCur: string, toCur: string): Promise<number> {
+async function getFxRate(fromCur: string, toCur: string): Promise<{ rate: number; failed: boolean }> {
   const src = fromCur.toUpperCase();
   const dst = toCur.toUpperCase();
-  if (!src || !dst || src === dst) return 1.0;
+  if (!src || !dst || src === dst) return { rate: 1.0, failed: false };
 
   const key = `${src}${dst}`;
   const cached = fxCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
-    return cached.value;
+    return { rate: cached.value, failed: false };
   }
 
-  let rate = 1.0;
   try {
     const q = await yf.quote(`${src}${dst}=X`);
     const px = safeNum(q?.regularMarketPrice, 0);
-    if (px > 0) rate = px;
+    if (px > 0) {
+      fxCache.set(key, { expiresAt: Date.now() + SPOT_TTL_MS, value: px });
+      return { rate: px, failed: false };
+    }
   } catch {
-    // Keep 1.0 fallback
+    // Try inverse pair below
   }
 
-  fxCache.set(key, { expiresAt: Date.now() + SPOT_TTL_MS, value: rate });
-  return rate;
+  try {
+    const inv = await yf.quote(`${dst}${src}=X`);
+    const invPx = safeNum(inv?.regularMarketPrice, 0);
+    if (invPx > 0) {
+      const rate = 1 / invPx;
+      fxCache.set(key, { expiresAt: Date.now() + SPOT_TTL_MS, value: rate });
+      return { rate, failed: false };
+    }
+  } catch {
+    // Do NOT cache failed 1.0 fallback
+  }
+
+  return { rate: 1.0, failed: true };
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -282,7 +295,7 @@ export async function GET(request: Request): Promise<Response> {
 
     const finCurrencyRaw = String(finData?.financialCurrency || currency);
     const finCurrency = finCurrencyRaw === 'GBp' ? 'GBP' : finCurrencyRaw.toUpperCase();
-    const fxRate = await getFxRate(finCurrency, currency);
+    const { rate: fxRate, failed: fxFailed } = await getFxRate(finCurrency, currency);
     const divisor = unitLabel === 'Cr' ? 1e7 : 1e6;
 
     let sharesRaw = safeNum(
@@ -326,12 +339,22 @@ export async function GET(request: Request): Promise<Response> {
       .slice(-5);
 
     const estimatedFieldsSet = new Set<'da' | 'capex' | 'nwcChange'>();
+    const provenanceEstimatedSet = new Set<string>();
     const missingFieldsSet = new Set<string>();
     let latestMinorityRaw = 0;
 
+    if (fxFailed) missingFieldsSet.add('fxConversionFailed');
     if (!assetProfile?.longBusinessSummary) missingFieldsSet.add('businessSummary');
     if (safeNum(keyStats?.bookValue, 0) <= 0) missingFieldsSet.add('bookValue');
     if (validTsRows.length === 0) missingFieldsSet.add('annualStatements');
+    if (
+      safeNum(
+        quote?.sharesOutstanding ?? keyStats?.sharesOutstanding ?? keyStats?.impliedSharesOutstanding,
+        0,
+      ) <= 0
+    ) {
+      provenanceEstimatedSet.add('shares');
+    }
 
     const historical = validTsRows.map((r) => {
       const dateVal = r.date instanceof Date ? r.date : new Date(String(r.date || ''));
@@ -339,18 +362,22 @@ export async function GET(request: Request): Promise<Response> {
         ? 'HIST'
         : String(dateVal.getUTCFullYear());
 
+      const rawRevField = r.totalRevenue ?? r.operatingRevenue;
+      if (rawRevField == null) provenanceEstimatedSet.add('revenue');
       const rev = safeNum(
-        r.totalRevenue ?? r.operatingRevenue,
+        rawRevField,
         safeNum(finData?.totalRevenue, spotPrice * sharesRaw * 0.4),
       );
+      const rawEbitField = r.operatingIncome ?? r.EBIT ?? r.totalOperatingIncomeAsReported;
+      if (rawEbitField == null) provenanceEstimatedSet.add('ebit');
       const ebit = safeNum(
-        r.operatingIncome ?? r.EBIT ?? r.totalOperatingIncomeAsReported,
+        rawEbitField,
         rev * safeNum(finData?.operatingMargins, 0.16),
       );
-      const ni = safeNum(
-        r.netIncome ?? r.netIncomeCommonStockholders ?? r.netIncomeContinuousOperations,
-        ebit * 0.72,
-      );
+      const rawNiField =
+        r.netIncome ?? r.netIncomeCommonStockholders ?? r.netIncomeContinuousOperations;
+      if (rawNiField == null) provenanceEstimatedSet.add('netIncome');
+      const ni = safeNum(rawNiField, ebit * 0.72);
 
       let da = safeNum(
         r.depreciationAndAmortization ?? r.reconciledDepreciation,
@@ -381,7 +408,7 @@ export async function GET(request: Request): Promise<Response> {
       );
 
       const mInt = safeNum(r.minorityInterest, 0);
-      if (mInt > 0) latestMinorityRaw = mInt * fxRate;
+      latestMinorityRaw = mInt > 0 ? mInt * fxRate : 0;
 
       return {
         year: yearLabel,
@@ -433,10 +460,45 @@ export async function GET(request: Request): Promise<Response> {
     const minorityScaled = latestMinorityRaw / divisor;
 
     const mktCapScaled = spotPrice * dilutedShares;
-    const evScaled = Math.max(1.0, mktCapScaled + debtScaled - cashScaled);
+    const evScaled = Math.max(1.0, mktCapScaled + debtScaled + minorityScaled - cashScaled);
 
     const rawPe = safeNum(summaryDetail?.trailingPE ?? quote?.trailingPE, 0);
-    const peRatio = rawPe > 0 ? rawPe : mktCapScaled / Math.max(1.0, ltmNetIncome);
+    const peRatio =
+      rawPe > 0
+        ? rawPe
+        : ltmNetIncome > 0
+          ? mktCapScaled / ltmNetIncome
+          : 0;
+    const rawTrailingEps = safeNum(
+      quote?.epsTrailingTwelveMonths ?? keyStats?.trailingEps,
+      Number.NaN,
+    );
+    const trailingEps =
+      Number.isFinite(rawTrailingEps) && rawTrailingEps !== 0
+        ? Number((rawTrailingEps * spotScale).toFixed(2))
+        : null;
+    const rawForwardPe = safeNum(summaryDetail?.forwardPE ?? quote?.forwardPE, Number.NaN);
+    const forwardPe =
+      Number.isFinite(rawForwardPe) && rawForwardPe > 0 && rawForwardPe < 250
+        ? Number(rawForwardPe.toFixed(1))
+        : null;
+    const rawDivYield = safeNum(
+      summaryDetail?.dividendYield ?? summaryDetail?.trailingAnnualDividendYield,
+      Number.NaN,
+    );
+    const dividendYieldPct =
+      Number.isFinite(rawDivYield) && rawDivYield >= 0 && rawDivYield < 0.35
+        ? Number((rawDivYield * 100).toFixed(2))
+        : null;
+    const capitalEmployed = currentBookValue + debtScaled;
+    const isFinancial =
+      /bank|financial|insurance|credit|lending|nbfc|capital markets|asset management/i.test(
+        `${assetProfile?.sector || ''} ${assetProfile?.industry || ''}`,
+      );
+    const rocePct =
+      !isFinancial && capitalEmployed > 0 && Number.isFinite(ltmEbit)
+        ? Number(((ltmEbit / capitalEmployed) * 100).toFixed(1))
+        : null;
 
     const sameCurrency = finCurrency === currency;
     const evEbitdaRatio = sameCurrency
@@ -524,11 +586,15 @@ export async function GET(request: Request): Promise<Response> {
     const businessSummaryRaw = String(assetProfile?.longBusinessSummary || '').trim();
     const websiteRaw = String(assetProfile?.website || '').trim();
     const retrievedAt = new Date().toISOString();
-    for (const f of estimatedFieldsSet) missingFieldsSet.add(f);
+    for (const f of estimatedFieldsSet) {
+      provenanceEstimatedSet.add(f);
+      missingFieldsSet.add(f);
+    }
+    for (const f of provenanceEstimatedSet) missingFieldsSet.add(f);
 
     const fundamentalsPayload = {
       symbol: rawSymbol,
-      name: String(quote?.shortName || quote?.longName || rawSymbol),
+      name: String(quote?.longName || quote?.shortName || rawSymbol),
       quoteType,
       exchange: mapExchange(String(quote?.exchange || ''), rawSymbol),
       currency,
@@ -551,9 +617,13 @@ export async function GET(request: Request): Promise<Response> {
       marketCap: Number(mktCapScaled.toFixed(2)),
       roePct,
       roaPct,
+      rocePct,
       operatingMarginPct,
       revenueGrowthPct,
       peRatio: Number(safePe.toFixed(1)),
+      trailingEps,
+      forwardPe,
+      dividendYieldPct,
       evEbitdaRatio: Number(safeEvEbitda.toFixed(1)),
       evSalesRatio: Number(safeEvSales.toFixed(1)),
       pbRatio: Number(safePb.toFixed(2)),
@@ -574,7 +644,7 @@ export async function GET(request: Request): Promise<Response> {
         isDelayed: true,
         hasSyntheticPeers: false,
         missingFields: Array.from(missingFieldsSet),
-        estimatedFields: Array.from(estimatedFieldsSet),
+        estimatedFields: Array.from(provenanceEstimatedSet),
         sourceLinks: [
           {
             label: 'Yahoo Finance Quote',

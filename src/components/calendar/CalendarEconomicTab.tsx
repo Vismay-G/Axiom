@@ -1,58 +1,99 @@
 import { ExternalLink, Globe2, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ECONOMIC_GLOSSARY, formatEventTimeInZone, matchEconomicGlossary } from '../../calendar/eventEngine';
-import type { FinancialEvent } from '../../calendar/types';
+import type { CalendarMarketScope, FinancialEvent } from '../../calendar/types';
 import { EmptyStateBox, StatusPill } from './calendarUi';
 
 export function CalendarEconomicTab({
   events,
   timezone,
   sourceStatus,
+  marketScope,
+  onChangeMarketScope,
   onSelectEvent,
 }: {
   events: FinancialEvent[];
   timezone: string;
   sourceStatus: Array<{ source: string; ok: boolean; count: number; error?: string }>;
+  marketScope?: CalendarMarketScope;
+  onChangeMarketScope?: (scope: CalendarMarketScope) => void;
   onSelectEvent: (ev: FinancialEvent) => void;
 }) {
-  const [countryFilter, setCountryFilter] = useState<'all' | 'india' | 'us' | 'global'>('all');
+  const [localCountryFilter, setLocalCountryFilter] = useState<'all' | 'india' | 'us' | 'global'>('all');
   const [showGlossary, setShowGlossary] = useState(false);
 
-  const econEvents = useMemo(
-    () =>
-      events
-        .filter((e) => e.category === 'economic')
-        .filter((e) => countryFilter === 'all' || e.market === countryFilter)
-        .sort((a, b) => (b.eventTimestamp || b.eventDate).localeCompare(a.eventTimestamp || a.eventDate)),
-    [events, countryFilter],
-  );
+  const isControlled = marketScope !== undefined && onChangeMarketScope !== undefined;
+  const isNonRegionalScope =
+    isControlled &&
+    marketScope !== 'all' &&
+    marketScope !== 'india' &&
+    marketScope !== 'us' &&
+    marketScope !== 'global';
+
+  const activeRegion: 'all' | 'india' | 'us' | 'global' = isControlled
+    ? marketScope === 'india' || marketScope === 'us' || marketScope === 'global'
+      ? marketScope
+      : 'all'
+    : localCountryFilter;
+
+  const econEvents = useMemo(() => {
+    if (isNonRegionalScope) return [];
+    return events
+      .filter((e) => e.category === 'economic')
+      .filter((e) => activeRegion === 'all' || e.market === activeRegion)
+      .sort((a, b) => (b.eventTimestamp || b.eventDate).localeCompare(a.eventTimestamp || a.eventDate));
+  }, [events, activeRegion, isNonRegionalScope]);
+
+  const setRegion = (id: 'all' | 'india' | 'us' | 'global') => {
+    if (isControlled) onChangeMarketScope(id);
+    else setLocalCountryFilter(id);
+  };
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-1">
-          {(
-            [
-              ['all', 'All Markets'],
-              ['india', 'India'],
-              ['us', 'United States'],
-              ['global', 'Global'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setCountryFilter(id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                countryFilter === id
-                  ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {isControlled ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)]">
+            <span>
+              Showing:{' '}
+              <strong className="font-semibold text-[var(--ink-primary)]">
+                {isNonRegionalScope
+                  ? 'Select a macro region'
+                  : activeRegion === 'all'
+                    ? `All Regions (${econEvents.length})`
+                    : activeRegion === 'india'
+                      ? `India (${econEvents.length})`
+                      : activeRegion === 'us'
+                        ? `United States (${econEvents.length})`
+                        : `Global (${econEvents.length})`}
+              </strong>
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-1">
+            {(
+              [
+                ['all', 'All Markets'],
+                ['india', 'India'],
+                ['us', 'United States'],
+                ['global', 'Global'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRegion(id)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                  activeRegion === id
+                    ? 'bg-[var(--accent-solid-bg)] text-[var(--accent-solid-ink)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <button
           type="button"
@@ -63,6 +104,33 @@ export function CalendarEconomicTab({
           Indicator Guide
         </button>
       </div>
+
+      {isNonRegionalScope ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-4 py-3 text-xs text-[var(--ink-secondary)]">
+          <span>
+            Macroeconomic central-bank releases are tagged by region rather than individual holdings. Switch to a region filter to inspect releases.
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ['all', 'All Markets'],
+                ['india', 'India'],
+                ['us', 'United States'],
+                ['global', 'Global'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRegion(id)}
+                className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {showGlossary ? (
         <div className="axiom-card grid grid-cols-1 gap-3 rounded-2xl p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -82,9 +150,15 @@ export function CalendarEconomicTab({
         Macro announcements come strictly from verified central bank RSS feeds (Federal Reserve, RBI, ECB) and public news feeds. AXIOM never hardcodes unconfirmed future release dates or classifies macro prints as automatically positive or negative.
       </div>
 
-      {econEvents.length === 0 ? (
+      {isNonRegionalScope ? null : econEvents.length === 0 ? (
         <EmptyStateBox
-          title="No verified macroeconomic releases loaded"
+          title={
+            activeRegion === 'all'
+              ? 'No verified macroeconomic releases loaded'
+              : `No verified macroeconomic releases for ${
+                  activeRegion === 'india' ? 'India' : activeRegion === 'us' ? 'United States' : 'Global'
+                }`
+          }
           detail="Central bank feeds may be temporarily unreachable or outside the active filter. Check Indicator Guide or refresh."
         />
       ) : (

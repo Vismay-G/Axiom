@@ -19,8 +19,15 @@ function buildEquityStats(model: Extract<SnapshotModel, { kind: 'equity' }>): St
   const sym = t.currencySymbol;
   const unit = t.unitLabel;
 
-  const mcap = t.spotPrice * t.dilutedShares;
-  const eps = t.ltmNetIncome / shares;
+  const mcap = t.marketCap && t.marketCap > 0 ? t.marketCap : t.spotPrice * t.dilutedShares;
+  const reportingPeriod = t.provenance?.reportingPeriod || 'FY';
+  const hasTrailingEps = t.trailingEps != null && Number.isFinite(t.trailingEps) && t.trailingEps !== 0;
+  const eps = hasTrailingEps ? t.trailingEps! : t.ltmNetIncome / shares;
+  const epsLabel = hasTrailingEps
+    ? 'EPS (TTM)'
+    : /^\d{4}$/.test(reportingPeriod)
+      ? `EPS (FY${reportingPeriod})`
+      : 'EPS (Annual)';
   const roe =
     t.roePct !== undefined && t.roePct !== null
       ? t.roePct
@@ -42,11 +49,12 @@ function buildEquityStats(model: Extract<SnapshotModel, { kind: 'equity' }>): St
             t.historical[t.historical.length - 2].revenue) *
           100
         : null;
-  const capitalEmployed = t.currentBookValue + t.totalDebt - t.cashAndInvestments;
-  const roce =
-    t.rocePct !== undefined && t.rocePct !== null
+  const capitalEmployed = t.currentBookValue + t.totalDebt;
+  const roce = isBank
+    ? null
+    : t.rocePct !== undefined
       ? t.rocePct
-      : !isBank && capitalEmployed > 0 && t.ltmEbit !== 0
+      : capitalEmployed > 0 && t.ltmEbit !== 0
         ? (t.ltmEbit / capitalEmployed) * 100
         : null;
   const debtToEquity =
@@ -122,16 +130,21 @@ function buildEquityStats(model: Extract<SnapshotModel, { kind: 'equity' }>): St
     {
       id: 'pe',
       label: 'P/E (TTM)',
-      value: t.ltmNetIncome > 0 && t.peRatio > 0 ? `${t.peRatio.toFixed(1)}×` : 'N/A',
+      value:
+        (hasTrailingEps ? t.trailingEps! > 0 : t.ltmNetIncome > 0) && t.peRatio > 0
+          ? `${t.peRatio.toFixed(1)}×`
+          : 'N/A',
       tipTitle: 'Price-to-Earnings (Trailing)',
       tipDef: 'Share price divided by trailing 12-month EPS. Omitted when earnings are negative.',
     },
     {
       id: 'eps',
-      label: 'EPS (TTM)',
+      label: epsLabel,
       value: Number.isFinite(eps) ? `${sym}${eps.toFixed(2)}` : 'N/A',
-      tipTitle: 'Earnings Per Share (TTM)',
-      tipDef: 'Trailing 12-month net income attributable to equity divided by diluted shares.',
+      tipTitle: hasTrailingEps ? 'Earnings Per Share (TTM)' : `Earnings Per Share (${epsLabel})`,
+      tipDef: hasTrailingEps
+        ? 'Trailing 12-month diluted EPS reported by market data feed (matches TTM P/E).'
+        : 'Annual net income attributable to equity divided by diluted shares.',
     },
     {
       id: 'evebitda',
@@ -152,7 +165,7 @@ function buildEquityStats(model: Extract<SnapshotModel, { kind: 'equity' }>): St
       label: 'ROCE',
       value: roce !== null ? `${roce.toFixed(1)}%` : 'N/A',
       tipTitle: 'Return on Capital Employed',
-      tipDef: 'Operating profit (EBIT) divided by Net Capital Employed (Book Equity + Debt − Cash).',
+      tipDef: 'Operating profit (EBIT) divided by Capital Employed (Book Equity + Total Debt).',
     },
     {
       id: 'opmargin',
@@ -262,7 +275,7 @@ export function SnapshotKeyStatistics({ model }: SnapshotKeyStatisticsProps) {
   return (
     <section
       id="snapshot-fundamentals"
-      className="scroll-mt-28 border-t border-[var(--border-divider)] pt-7"
+      className="scroll-mt-14 border-t border-[var(--border-divider)] pt-7"
     >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">

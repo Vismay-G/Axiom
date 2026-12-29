@@ -1,99 +1,115 @@
-# AXIOM — Multi-Asset Valuation, Portfolio & Market Intelligence Terminal
+# AXIOM — Financial Research & Investment Intelligence
 
-> **Live Web App:** [axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) · **Latest Release:** [v3.9.0](https://github.com/Vismay-G/Axiom/releases/tag/v3.9.0) · **Android APK:** [Axiom-v3.0.0.apk (TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
+> **Live Web App:** [axiom-dcf.vercel.app](https://axiom-dcf.vercel.app) · **Latest Release:** [v4.0.0](https://github.com/Vismay-G/Axiom/releases/tag/v4.0.0) · **Android APK:** [Axiom-v3.0.0.apk (TWA)](https://github.com/Vismay-G/Axiom/releases/download/v3.0.0/Axiom-v3.0.0.apk)
 
-![Release v3.9.0](https://img.shields.io/badge/Release-v3.9.0-111113?style=flat-square)
+![Release v4.0.0](https://img.shields.io/badge/Release-v4.0.0-111113?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-111113?style=flat-square&logo=react&logoColor=white)
 ![TypeScript 5](https://img.shields.io/badge/TypeScript-5-111113?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-111113?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Hosted_on-Vercel-111113?style=flat-square&logo=vercel&logoColor=white)
 ![License MIT](https://img.shields.io/badge/License-MIT-111113?style=flat-square)
 
-**AXIOM** is an integrated, local-first financial research, intrinsic valuation, portfolio tracking, mutual fund analytics, market intelligence, and investment calendar platform for **Indian equities (`NSE` / `BSE`)**, **global equities**, **AMFI mutual funds & ETFs**, and **cryptocurrencies**. Available as a responsive web app, installable PWA, and full-screen Android TWA (`app.axiom.terminal`).
+**AXIOM** is a local-first **Financial Research & Investment Intelligence** terminal for **Indian equities (`NSE` / `BSE`)**, **global equities**, **AMFI mutual funds & ETFs**, and **cryptocurrencies**.
+
+**AXIOM v4.0.0** marks a major architectural upgrade (**UI 2.0 & Research Workspace**): transitioning from stacked single-page views to a cohesive, desktop-oriented **multi-panel research terminal** with customizable watchlists, rule-based smart watchlists, a persistent asset inspector, local rich-text research notes, multi-model saved DCF valuations, spreadsheet-style financial tables, and full backward compatibility with all `v3.x` portfolios, watchlists, and preferences.
+
+![AXIOM v4.0.0 Research Terminal](docs/screenshots/terminal-overview.png)
 
 ---
 
-## Core Workspaces & Features
+## What's New in AXIOM v4.0.0 (UI 2.0 & Research Workspace)
 
-### 1. Research Terminal & Snapshot
-- **Snapshot Mode:** Fast 30-second investment briefing with unified asset header, interactive price history chart, rule-based strengths/risks checks, key statistics, provenance status, and asset headlines.
-- **Terminal Mode:** Two-column modeling workspace with **Overview**, **Analysis**, **Forecast**, **Peers**, and **News** views across Indian Stocks, Foreign Stocks, Mutual Funds, and Crypto.
-- **Financial Data & Peers:** Live quotes, 4–5 year financial statement series, FX normalization, banking-specific ratios, and industry-classified peer comparison tables with custom peer hydration.
-- **Cryptocurrency Research:** Spot price, market cap, FDV, circulating/max supply dilution, volume, and ATH drawdown scenarios.
+- **Multi-Panel Terminal Shell:** 52px persistent primary navigation rail, resizable contextual secondary sidebar (`180–320px`), optional collapsible **Asset Inspector** (`240–360px`), and main analytical workspace with keyboard-accessible splitters, double-click width reset, persistent panel preferences, **Focus Mode** (`Esc` to exit), and independent desktop vs. mobile drawer layouts.
+- **Persistent Asset Inspector:** Compact context panel showing full company names, quotes, daily change, market status, quick actions (Copilot, Alert, Note, Watchlist, Snapshot, Virtual Simulation), expandable details, Day / 52-week range bars, honest `P/E (TTM)` / `EPS (TTM)` / `ROCE` / `Div. yield` / `Forward P/E` metrics, valuation summary, personal research profile (status, 1–5 conviction, targets, Calendar-synced review dates), and separated real vs. virtual exposure — adapting automatically for Equities, Mutual Funds, and Crypto.
+- **Unified Custom & Smart Watchlists:** Migrates existing `v3.x` watchlists into named multi-asset lists (create, rename, duplicate, pin, reorder, import/export JSON, drag-and-drop with keyboard/touch alternatives, and context menus) plus **14 dynamic smart watchlist templates** with AND/OR rule groups, strict missing-metric handling (never coerced to zero), explainable match reasons, and a full-screen screener.
+- **Research Notes Workspace:** Local-first notebook with folders, tags, color labels, pins, favorites, trash/restore, 9 reusable templates, custom templates, rich-text formatting with sanitized paste, `$SYMBOL` mentions, frozen dated financial snapshots, revision history with restore, cross-tab conflict detection, a **Research Board** grouped by research status, and Markdown / Plain Text / Print-to-PDF export.
+- **Saved Valuation Models & Activity Timeline:** Save, rename, duplicate, compare, archive, and version multiple named DCF / Residual Income models per instrument with preferred-model flags and immutable snapshots, paired with a deduplicated chronological per-instrument **Activity Timeline**.
+- **Historical Prices & Spreadsheet Financial Tables:** Dedicated **Prices** tab across Equities, Mutual Funds (NAV history), and Crypto (`1M`–`MAX`, daily/weekly/monthly intervals, custom date range, date search, two-date period & annualized return calculator, and simulation shortcut), powered by a shared table with sorting, column resize/visibility, compact/comfortable density, drag/shift cell selection, live summary statistics (`Count`, `Sum`, `Avg`, `Min`, `Max`, `Median`), TSV clipboard copy, CSV/XLSX export, fullscreen mode, and synchronized horizontal scrolling on Forecast schedules.
+- **Global Command Palette & Workspace Customization:** Press `Ctrl+K` (`Cmd+K` on macOS) for fuzzy search across saved/live instruments, watchlists, notes, saved models, and `/commands`, plus a structured **Settings** workspace with **Analyst**, **Investor**, **Market Monitor**, **Researcher**, and **Minimal** layout presets and full local JSON backup/restore.
+- **Zero-Blue Light Mode & Neutral Dark Mode:** Strict monochrome Light Mode default (`#F5F5F5` canvas, pure white panels, matte obsidian controls, emerald/crimson strictly for financial signals) and neutral charcoal Dark Mode (`#101112` canvas, `#18191B` panels), with a single desktop theme toggle in the bottom-left primary navigation rail.
 
-### 2. Valuation & Forecasting
-- **Auto-Routed Models:** Corporate operating companies use **FCFF DCF**; Banks/NBFCs use **Residual Income**; ETFs/funds display non-DCF notices.
-- **Analytical Workbench:**
-  - **Reverse DCF / Reverse Residual Income** solving for market-implied revenue growth or sustained ROE.
-  - **Bear / Base / Bull Scenario Analysis** with editable weights and probability-weighted fair value.
-  - **Configurable Sensitivity Matrix** (`3×3`, `5×5`, `7×7`) with fair-value and upside/downside views.
-  - **Interactive Tornado Chart** ranking key valuation drivers by absolute swing.
-- **Overrides, Sharing & Export:** Contextual forecast-table numeric overrides, shareable model deep links, and formula-driven `.xlsx` workbook exports (`exceljs`).
+---
 
-### 3. Portfolio Management & Analytics
-- **Local-First Multi-Asset Ledger:** IndexedDB storage supporting Indian/global equities, ETFs, AMFI mutual funds, and crypto across isolated broker accounts (`FIFO` lot accounting).
-- **Statement Imports & Reconciliation:** Parse Excel (`.xlsx`, `.xls`), CSV/TSV, verified Zerodha equity headers, mapped broker files (Groww, Upstox, Angel One), CAS PDFs, and AMC monthly portfolio disclosures on-device with duplicate detection and import batch rollback.
-- **Performance, Risk & Attribution:** Period-scoped `TWR` and `XIRR` (holdings-only or cash-ledger modes), benchmark comparisons (`^NSEI`, `^GSPC`, crypto, gold futures, or weighted blends), drawdown curves, rolling returns, historical VaR, correlation matrices, asset/sector allocation, and daily contribution attribution.
-- **Encrypted Backups:** Password-encrypted local backup/restore archives (`More → Backup portfolio`).
+## Core Workspaces
 
-### 4. Investment Sandbox & Virtual Portfolios
-- **Isolated Virtual Ledgers:** Separate IndexedDB store with eight disclosed demo investor profiles kept strictly outside real portfolios and backups.
-- **Historical Simulation & SIP Engine:** Multi-asset backtesting with lump sums, recurring SIPs, annual step-ups, scheduled deposits, partial exits, fee/stamp-duty modeling, and full daily history retrieval.
-- **Paper Trading & Time Travel:** Manual paper orders (limit/stop rules evaluated against eligible later closes) and price-only historical replay clocks isolated from live data.
-
-### 5. Ticker & Market Intelligence
-- **Market Overview & Pulse:** Global indices, BTC/ETH (with CoinGecko market cap & dominance when available), commodities, USD/INR, universe breadth, and deterministic Daily Market Briefs.
-- **News Engine 2.0 & Activity Scoring:** Multi-category classification, story clustering/deduplication, ambiguous-symbol mapping guards with local overrides, contextual rule-based sentiment (`-100` to `+100`), directional-independent Activity Score, sector heatmaps, movers, watchlist/portfolio intelligence, configurable Global Ticker Strip, and local alerts.
-
-### 6. Mutual Fund Intelligence
-- **Discovery & Terminal:** Live AMFI scheme search/screening with Direct/Regular, Growth/IDCW, and structure filters, plus **Overview**, **Performance**, **Holdings**, **Risk**, **SIP Analysis**, **Expenses**, **Management**, **Compare**, **Changes**, and **News** views.
-- **Overlap & Look-Through Exposure:** Pairwise `Σ min(weight A, weight B)` portfolio overlap calculator across 2–10 funds, recursive Fund-of-Funds/ETF look-through exposure inside Portfolio, Direct vs. Regular TER drag analysis, and fund-level historical SIP backtesting.
-
-### 7. Investment Calendar & Income Intelligence *(New in v3.9.0)*
-- **Dedicated Calendar Workspace:** Eight internal tabs — **Overview**, **Calendar**, **Income**, **Corporate Actions**, **Earnings**, **Economic Events**, **Recurring**, and **Forecast** — with global market, portfolio, currency, and timezone filters persisted locally.
-- **Interactive Financial Calendar:** **Month**, **Week**, **Day**, **Agenda**, and **Annual** views with search, category filters, `+N more` overflow, lifecycle-stage display (ex-date, record date, payment date without duplicating transactions), mobile semantic dot indicators, and a contextual event detail drawer linking to Terminal, News, Virtual Portfolios, Reminders, and `.ics` export.
-- **Dividend Calendar & Historical Entitlement:** Replays ledger history per account prior to market-specific ex-date cutoffs (`T+1` India since Jan 2023; `T+1` US since May 28, 2024), preserving eligibility after subsequent sales and never marking overdue payouts as received without a recorded receipt. Distinguishes Trailing Yield, Forward Yield, and split-adjusted Yield on Cost without auto-annualizing special dividends.
-- **Income Analytics & Forecasting:** Strict income classification (excluding deposits, withdrawals, redemptions, and principal repayments), gross/withholding/net separation, `1M–MAX` breakdowns across 9 dimensions, Conservative/Base/Optimistic passive income projections (zero double-counting of confirmed Year 1 payouts), 4-way **DRIP Reinvestment Simulator** (whole-share residual cash + XIRR), and custom **Income Goals**.
-- **Corporate Actions, Earnings & Macro:** Expandable split/bonus/rights/buyback impact previews with duplicate-accounting safeguards, quarterly earnings tables with honest surprise calculations, and verified central bank RSS releases (Federal Reserve, RBI, ECB) plus macro news with origin/local timezone conversion and an Indicator Guide.
-- **Recurring Schedules, Funding Calendar & Exports:** Mutual fund SIP, equity/ETF/crypto DCA, deposit, SWP, and STP tracking with annual step-ups, pause/resume/skip controls, monthly cash shortfall detection, local personal reminders with quiet hours, RFC 5545 `.ics` export, and formula-safe `.csv` export.
+| Workspace | Capabilities |
+| :--- | :--- |
+| **Snapshot** | Beginner-friendly 30-second investment briefing with sticky section navigation (`Overview`, `Fundamentals`, `Insights`, `News`), interactive price chart, aligned `P/E (TTM)` / `EPS (TTM)` metrics, strengths/risks, provenance status, and headlines. |
+| **Research Terminal** | Multi-panel modeling across Indian Stocks, Foreign Stocks, Mutual Funds, and Crypto with **Overview**, **Valuation**, **Financials**, **Forecast**, **Prices**, **Peers**, **News**, **Activity**, **Notes**, and **Events**. |
+| **Valuation & Forecasting** | Auto-routed **FCFF DCF** (corporates), **Residual Income** (Banks/NBFCs), and non-DCF banners (ETFs/Funds), plus **Reverse DCF**, **Bear/Base/Bull Scenarios**, **Sensitivity Matrix** (`3×3` / `5×5` / `7×7`), **Tornado Chart**, saved model comparisons, inline overrides, and formula-driven `.xlsx` export. |
+| **Portfolio & Analytics** | Local IndexedDB multi-asset ledger (`FIFO` per account), Excel/CSV/CAS PDF/AMC disclosure imports with batch rollback, `TWR`, `XIRR`, benchmarks, drawdowns, VaR, correlation matrices, attribution, look-through exposure, and password-encrypted backups. |
+| **Virtual Portfolio & Simulator** | Isolated virtual ledger with eight disclosed demo investor profiles, multi-asset historical backtesting, SIP/step-up/deposit schedules, fee/stamp-duty modeling, manual paper orders, and point-in-time historical replay. |
+| **Ticker (Market Intelligence)** | Global indices, BTC/ETH, commodities, USD/INR, breadth pulse, deterministic Daily Market Briefs, News Engine 2.0 (clustering, contextual sentiment), Activity Score, movers, sector heatmaps, watchlist/portfolio intelligence, ticker strip, and local alerts. |
+| **Mutual Fund Intelligence** | Live AMFI scheme search/screening, full daily NAV histories, holdings disclosure import, ISIN-verified pairwise **Portfolio Overlap** (`Σ min(weight A, weight B)`), recursive look-through exposure, Direct vs. Regular TER drag, and SIP backtesting. |
+| **Calendar & Income** | Interactive Month/Week/Day/Agenda/Annual calendar, historical dividend entitlement replay (`T+1` India/US cutoffs), income analytics, passive income forecasts, 4-way DRIP simulator, income goals, corporate actions, earnings, verified central bank RSS releases (Federal Reserve, RBI, ECB) synchronized with top market filters, recurring SIP funding, `.ics`/`.csv` exports, and personal review reminders. |
+| **Notes** | Personal research notebook integrated with `$SYMBOL` mentions, dated financial snapshots, saved valuation links, revision history, templates, Research Board, and Markdown/TXT/PDF export. |
+| **Settings** | Structured configuration across General, Appearance, Markets, Formatting, Workspace Presets, Keyboard Shortcuts, Data Management (backup/restore), and About. |
 
 ---
 
 ## Application Screenshots
 
-> Captured directly from AXIOM `v3.9.0` at `1440×900` using demo portfolios and public market data (zero private user records).
+> Captured directly from AXIOM `v4.0.0` at `1440×900` (desktop) and `390×844` (mobile) using fictional sample notes, disposable demo portfolios, and public market feeds — zero private user records.
 
-| Snapshot Briefing (Light) | Valuation Terminal (Light) |
+| Research Terminal (Dark Mode) | Valuation & DCF Workspace |
 | :---: | :---: |
-| ![AXIOM Snapshot Briefing](docs/screenshots/terminal-overview.png) | ![AXIOM Valuation Terminal](docs/screenshots/valuation-workspace.png) |
+| ![AXIOM Terminal Dark Mode](docs/screenshots/terminal-dark.png) | ![AXIOM Valuation Workspace](docs/screenshots/valuation-workspace.png) |
+
+| Historical Prices & Selection Stats | Research Notes Workspace |
+| :---: | :---: |
+| ![AXIOM Historical Prices](docs/screenshots/historical-prices.png) | ![AXIOM Research Notes](docs/screenshots/research-notes.png) |
+
+<details>
+<summary><strong>View more workspace screenshots (Portfolio, Simulator, Ticker, Mutual Funds, Calendar & Mobile)</strong></summary>
+
+| Virtual Portfolio / Demos | Virtual Investment Simulator |
+| :---: | :---: |
+| ![AXIOM Portfolio Performance](docs/screenshots/portfolio-performance.png) | ![AXIOM Investment Simulator](docs/screenshots/investment-simulator.png) |
+
+| Ticker Market Intelligence | Mutual Fund Comparison & Intelligence |
+| :---: | :---: |
+| ![AXIOM Ticker Market Intelligence](docs/screenshots/ticker-intelligence.png) | ![AXIOM Mutual Fund Intelligence](docs/screenshots/mutual-fund-overlap.png) |
 
 | Calendar Overview (Light) | Calendar Grid (Dark) |
 | :---: | :---: |
 | ![AXIOM Calendar Overview](docs/screenshots/calendar-overview.png) | ![AXIOM Calendar Dark Mode](docs/screenshots/calendar-dark.png) |
 
-| Income Analytics (Light) | Ticker Market Intelligence |
-| :---: | :---: |
-| ![AXIOM Income Analytics](docs/screenshots/income-analytics.png) | ![AXIOM Ticker Market Intelligence](docs/screenshots/ticker-intelligence.png) |
-
-| Portfolio Performance (Virtual Demo) | Investment Simulator (Virtual Demo) |
-| :---: | :---: |
-| ![AXIOM Portfolio Performance](docs/screenshots/portfolio-performance.png) | ![AXIOM Investment Simulator](docs/screenshots/investment-simulator.png) |
-
-| Mutual Fund Overlap Calculator |
+| Responsive Mobile Terminal (`390×844`) |
 | :---: |
-| ![AXIOM Mutual Fund Overlap](docs/screenshots/mutual-fund-overlap.png) |
+| ![AXIOM Mobile Terminal](docs/screenshots/mobile-terminal.png) |
+
+</details>
 
 ---
 
-## Technology Stack
+## Keyboard Shortcuts
 
-| Category | Verified Packages / Services |
+Shortcuts pause automatically inside text inputs, spreadsheets, and the rich-text note editor.
+
+| Action | Windows / Linux | macOS |
+| :--- | :---: | :---: |
+| Open Global Command Palette | `Ctrl + K` | `Cmd + K` |
+| Quick search | `/` | `/` |
+| Exit Focus Mode / close top dialog | `Escape` | `Escape` |
+| Navigate financial table cells (`Prices` & `Financials`) | `Arrow Keys` | `Arrow Keys` |
+| Extend cell range selection | `Shift + Arrow` / `Shift + Click` | `Shift + Arrow` / `Shift + Click` |
+| Copy selected cells as Excel-compatible TSV | `Ctrl + C` | `Cmd + C` |
+| Edit Forecast cell override (`Forecast` tab) | Click cell | Click cell |
+| Resize focused panel splitter | `Arrow Left` / `Right` | `Arrow Left` / `Right` |
+
+Command palette slash commands: `/note`, `/watchlist`, `/alert`, `/compare`, `/calendar`, `/simulate`, `/export`, `/theme`, `/settings`, `/focus`, `/valuation`.
+
+---
+
+## Technology Stack & Architecture
+
+| Category | Packages / Services |
 | :--- | :--- |
 | **Frontend** | React 19, TypeScript 5, Vite 6, Tailwind CSS v4, Motion (`motion`), `@number-flow/react`, `@floating-ui/react`, `lucide-react` |
-| **Financial Math & Parsing** | `decimal.js`, `exceljs`, `xlsx`, `papaparse`, `pdfjs-dist` |
-| **Client Storage** | IndexedDB (`idb`) for real/virtual portfolios and MF disclosures; `localStorage` for workspace preferences, watchlists, reminders, and alert history |
+| **Financial Math & Parsing** | `decimal.js`, `exceljs`, `xlsx` (dynamically imported), `papaparse`, `pdfjs-dist` |
+| **Client Storage** | IndexedDB (`idb`) for portfolios, MF disclosures, and research workspace stores (`axiom_research_v1`); `localStorage` for watchlists, preferences, reminders, and alerts |
 | **Backend & Hosting** | Vercel Serverless Functions (`api/*.ts`), `yahoo-finance2`, `api.mfapi.in`, public RSS feeds, CoinGecko (public stats where available) |
-| **Testing & Tooling** | Vitest 3, `fake-indexeddb`, `playwright-core`, Prettier 3 |
+| **Testing & QA** | Vitest 3, `fake-indexeddb`, `playwright-core` visual regression (`scripts/visual-regression.mjs`), Prettier 3, reusable QA subagents (`.agents/agents/`) |
 | **Mobile Packaging** | Web App Manifest (`manifest.webmanifest`), Service Worker (`sw.js`), Digital Asset Links, Android TWA (`app.axiom.terminal`) |
 
 ### Serverless API Routes (`api/`)
@@ -101,9 +117,9 @@
 | Endpoint | Purpose |
 | :--- | :--- |
 | `GET /api/search` | Cross-market and workspace-scoped ticker/fund search |
-| `GET /api/ticker/[symbol]` | Quotes, fundamentals, capital structure, and FX-normalized series |
+| `GET /api/ticker/[symbol]` | Quotes, fundamentals, capital structure, TTM EPS/P/E, Forward P/E, Dividend Yield, ROCE, and FX-normalized series |
 | `GET /api/peers` | Competitor discovery, TTM ratios, and custom peer hydration |
-| `GET /api/chart/[symbol]` | Historical OHLCV candles (`1D`–`MAX`) |
+| `GET /api/chart/[symbol]` | Historical OHLCV candles (`1D`–`MAX`) with `GBp → GBP` normalization |
 | `GET /api/prices` | Daily closes, FX pairs, and split metadata for ledger replay |
 | `GET /api/mf` | AMFI catalog search and full daily NAV histories |
 | `GET /api/crypto/[symbol]` | Crypto spot price, market cap, FDV, supply, and ATH metrics |
@@ -130,57 +146,58 @@ npm install
 npm run dev
 ```
 
-Verification commands:
+### Verification & Visual Regression
 
 ```bash
-# Type-check frontend
-npx tsc --noEmit
+# Type-check application
+npx tsc -b --noEmit
 
 # Run all unit, integration, and financial regression tests
 npm test
 
-# Production build
+# Build for production
 npm run build
 
 # Preview production build locally
 npm run preview
+
+# Run automated Playwright visual regression & DOM audit against local Chrome
+# (requires dev server running on http://127.0.0.1:5173/)
+node scripts/visual-regression.mjs
 ```
 
-> **Note:** No separate `lint` script is currently configured in `package.json`; formatting is supported via `npx prettier --check .`.
+### Permanent QA Subagents
+
+Reusable read-only reviewer definitions live under `.agents/agents/` and are documented in [AGENTS.md](AGENTS.md):
+
+- `axiom-ui-auditor` — Audits layout hierarchy, spacing, duplicate controls, zero-blue Light Mode, Dark Mode contrast, truncation, and alignment from rendered screenshots.
+- `axiom-browser-qa` — Audits interactive workflows, responsive viewports (`1920×1080` → `390×844`), keyboard/Escape behavior, console errors, failed requests, and overflow.
+- `axiom-financial-qa` — Traces provider payloads through normalization, valuation engines, and display formatters for unit scaling, FX conversion, ratio basis alignment, and portfolio isolation.
+
+> **Note:** No separate `lint` script is configured in `package.json`; formatting can be checked via `npx prettier --check .`.
 
 ---
 
 ## Environment Variables
 
-AXIOM operates with zero paid LLM or market-data API keys.
+AXIOM runs with zero paid LLM or market-data API keys.
 
 | Variable | Purpose | Required | Availability |
 | :--- | :--- | :--- | :--- |
 | `VERCEL_OIDC_TOKEN` | Managed automatically by Vercel CLI for linked environments | No | Local/Vercel runtime |
-| `AXIOM_DISCLOSURE` | Optional path to a local AMC disclosure file when running `disclosure.test` | No | Local test only |
+| `AXIOM_BASE_URL` | Optional override URL for `scripts/visual-regression.mjs` | No | Local QA only |
+| `AXIOM_SCREENSHOT_DIR` | Optional output folder for Playwright regression captures | No | Local QA only |
+| `AXIOM_DISCLOSURE` | Optional path to a local AMC disclosure file for `disclosure.test` | No | Local test only |
 
 ---
 
-## Data Sources & Methodology
+## Data Sources, Methodology & Privacy
 
-- **Equity Quotes, Statements, Splits, Dividends & Earnings:** `yahoo-finance2` (quotes may be delayed; payment dates, record dates, bonus/rights/buyback terms, and crypto unlocks are shown as unavailable when absent and support manual entry).
-- **Mutual Funds:** Public `api.mfapi.in` / AMFI NAV histories and user-imported local AMC monthly disclosures (`.xlsx`, `.xls`, `.csv`, `.tsv`, text `.pdf`).
-- **News & Economic Events:** Public RSS feeds (`Federal Reserve`, `RBI`, `ECB`, `Economic Times`, `Mint Markets`, `Cointelegraph`, `CoinDesk`, Google News macro queries) and Yahoo search feeds. Official central bank feeds provide verified releases without fabricating unconfirmed future consensus prints.
-- **Core Methodologies:**
-  - **Valuation:** Corporate `FCFF` (`NOPAT + D&A - CapEx - ΔNWC`, discounted at `WACC`) and Bank/NBFC `Residual Income` (`(ROE - Ke) × Beginning Book Value`).
-  - **Portfolio Returns:** Geometric daily `TWR` and Newton/bisection `XIRR` over `days / 365` with decimal `FIFO` lot isolation per account.
-  - **Portfolio Overlap & Look-Through:** Pairwise ISIN-verified `Σ min(weight A, weight B)` overlap and recursive Fund-of-Funds/ETF expansion with cycle protection.
-  - **Dividend Entitlement & Income Forecasts:** Chronological ledger replay prior to ex-date cutoffs; confirmed Year 1 payouts subtracted from run-rate extrapolation to prevent double-counting.
-  - **Activity Scoring:** Direction-independent composite (`Momentum 25%`, `Rel. Volume 20%`, `News 20%`, `Benchmark-Rel 15%`, `Material Event 10%`, `Sector-Rel 10%`) paired with evidence-quality confidence.
-
----
-
-## Privacy & Security
-
-- **Local-First Ledgers:** Real portfolios, virtual portfolios, imported statements, personal reminders, income records, and alert histories stay on your device (`IndexedDB` / `localStorage`). No cloud sync or external account login exists.
-- **Minimal External Requests:** API calls transmit only public identifiers (ticker symbols, AMFI codes, FX pairs, search terms) — never holdings, quantities, balances, broker aliases, or uploaded files.
-- **Client-Side File Parsing:** Excel, CSV, and password-protected CAS PDF parsing occurs strictly inside the browser.
-- **Backups & Persistence:** Clearing browser/site data deletes local portfolios. Use encrypted `.axiom` backups for real ledgers; lost backup passwords cannot be recovered. Exported `.xlsx`, `.csv`, and `.ics` files are unencrypted and omit sensitive account details by default.
+- **Equity Quotes, Statements & Corporate Actions:** `yahoo-finance2` (quotes may be delayed; payment/record dates and bonus/rights/buyback terms are disclosed as unavailable when missing). Market capitalization uses scaled reporting units (`Cr` = `1e7` INR, `M` = `1e6` local) with strict single-pass formatting.
+- **Mutual Funds:** Public `api.mfapi.in` / AMFI NAV histories (4-decimal precision) and user-imported local AMC monthly disclosures.
+- **News & Macro Events:** Public RSS feeds (`Federal Reserve`, `RBI`, `ECB`, `Economic Times`, `Mint Markets`, `Cointelegraph`, `CoinDesk`, Google News macro feeds) and Yahoo search feeds without fabricating unconfirmed future consensus dates.
+- **Valuation Engines:** Corporate `FCFF` (`NOPAT + D&A − CapEx − ΔNWC`, discounted at `WACC`), Bank/NBFC `Residual Income` (`(ROE − Ke) × Opening Book Value`, Exit P/B excess `(M − 1) × B_N`), and transparent Crypto Market Cap / FDV / Supply Dilution scenarios.
+- **Local-First Privacy:** Portfolios, virtual portfolios, watchlists, smart lists, personal research profiles, notes, saved valuation models, reminders, and alert histories stay strictly on your device (`IndexedDB` / `localStorage`). No mandatory account, cloud sync, or external AI transmission exists. API calls transmit only public identifiers (ticker symbols, AMFI codes, FX pairs, search queries).
 
 ---
 
@@ -190,6 +207,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/Vismay
 
 | Version | Highlights |
 | :--- | :--- |
+| **[v4.0.0](https://github.com/Vismay-G/Axiom/releases/tag/v4.0.0)** | **UI 2.0 & Research Workspace** — multi-panel terminal shell, contextual sidebars, persistent Asset Inspector, custom & smart watchlists, Research Notes, saved valuation models, Activity Timeline, Historical Prices spreadsheet tables, Command Palette, Focus Mode, workspace presets, QA subagents, and financial accuracy fixes |
 | **[v3.9.0](https://github.com/Vismay-G/Axiom/releases/tag/v3.9.0)** | Investment Calendar & Income Intelligence (dividends, entitlements, corporate actions, earnings, macro, recurring SIP funding, DRIP, goals, `.ics`/`.csv` export) |
 | **[v3.8.0](https://github.com/Vismay-G/Axiom/releases/tag/v3.8.0)** | Mutual Fund Intelligence & Portfolio Overlap (AMFI screener, holdings disclosures, overlap heatmap, look-through exposure, Direct vs. Regular) |
 | **[v3.7.0](https://github.com/Vismay-G/Axiom/releases/tag/v3.7.0)** | Ticker 2.0 & Market Intelligence (News Engine 2.0, sentiment, trending activity score, movers, sectors, alerts, global ticker strip) |

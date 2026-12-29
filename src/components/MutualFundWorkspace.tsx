@@ -48,6 +48,7 @@ import { MfSipPanel } from './mutualFunds/MfSipPanel';
 import type { MutualFundNavPoint, MutualFundProfile, SipAssumptions } from '../types/valuation';
 import { AssetHeadlinesCard } from './AssetHeadlinesCard';
 import { AssetSearchModal, type AssetSearchMatch } from './AssetSearchModal';
+import { HistoricalPricesTab } from './research/HistoricalPricesTab';
 import { MobileBottomSheet } from './terminal/MobileBottomSheet';
 import {
   TerminalSubNav,
@@ -61,6 +62,7 @@ import {
   WatchlistListContent,
   type WatchlistEntryItem,
 } from './terminal/WatchlistPopoverSheet';
+import { formatNavValue } from '../workspace/financialFormat';
 import { ConceptLabel } from './TermPopover';
 
 type MfTerminalTab =
@@ -74,6 +76,7 @@ type MfTerminalTab =
   | 'management'
   | 'compare'
   | 'changes'
+  | 'prices'
   | 'news';
 
 const MF_TERMINAL_TABS: ReadonlyArray<TerminalSubNavItem<MfTerminalTab>> = [
@@ -87,6 +90,7 @@ const MF_TERMINAL_TABS: ReadonlyArray<TerminalSubNavItem<MfTerminalTab>> = [
   { id: 'management', label: 'Management' },
   { id: 'compare', label: 'Compare' },
   { id: 'changes', label: 'Changes' },
+  { id: 'prices', label: 'Prices' },
   { id: 'news', label: 'News' },
 ];
 
@@ -113,6 +117,7 @@ interface MutualFundWorkspaceProps {
   onLaunchVirtual?: (symbol: string, modeIndex: number) => void;
   searchOpen: boolean;
   onSetSearchOpen: (open: boolean) => void;
+  hideInspectorHeader?: boolean;
 }
 
 function sliderBg(val: number, min: number, max: number): string {
@@ -143,6 +148,7 @@ export function MutualFundWorkspace({
   onLaunchVirtual,
   searchOpen,
   onSetSearchOpen,
+  hideInspectorHeader = false,
 }: MutualFundWorkspaceProps) {
   const [terminalTab, setTerminalTab] = useState<MfTerminalTab>('overview');
   const [compareSubView, setCompareSubView] = useState<'compare' | 'overlap'>('compare');
@@ -535,10 +541,7 @@ export function MutualFundWorkspace({
     () => [
       {
         label: 'Latest NAV',
-        value: `${sym}${activeFund.latestNav.toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}`,
+        value: formatNavValue(activeFund.latestNav, sym, activeFund.source === 'amfi'),
         onClick: () => setNavModalFund(activeFund),
         clickTitle: `Open ${activeFund.name} NAV history`,
       },
@@ -862,50 +865,84 @@ export function MutualFundWorkspace({
 
   return (
     <div className="pb-12">
-      <TerminalValuationHeader
-        title={activeFund.name}
-        subtitle={`${activeFund.amc} · ${activeFund.category} · ${activeFund.plan} Plan · NAV ${activeFund.navDate}`}
-        metrics={headerMetrics}
-        isStarred={isStarred}
-        onToggleStar={onToggleStar}
-        watchlistTitle="Mutual Funds & ETFs Watchlist"
-        watchlistItems={watchlistItems}
-        activeWatchlistId={activeFund.id}
-        canRemoveWatchlistItem={canRemoveWatchlist}
-        watchlistPinned={watchlistPinned}
-        hasRemovedSeeds={removedSeedIds.length > 0}
-        onSelectWatchlistItem={onSelectFund}
-        onRemoveWatchlistItem={(id) => {
-          const found = fundById.get(id);
-          if (found) onRemoveFund(found);
-        }}
-        onOpenChartFromWatchlist={(id) => {
-          const found = fundById.get(id);
-          if (found) setNavModalFund(found);
-        }}
-        onOpenAddWatchlist={() => onSetSearchOpen(true)}
-        onTogglePinWatchlist={onToggleWatchlistPinned}
-        onRestoreWatchlistDefaults={onRestoreDefaults}
-        onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
-        mobileAssumptionsLabel="SIP Inputs"
-      />
+      {hideInspectorHeader ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] bg-[var(--bg-header)]/60 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11.5px] tabular-nums">
+            {headerMetrics.map((m) => (
+              <div key={m.label} className="flex items-baseline gap-1.5">
+                <span className="font-sans text-[10.5px] text-[var(--ink-muted)]">{m.label}</span>
+                {m.onClick ? (
+                  <button type="button" onClick={m.onClick} className="font-semibold text-[var(--ink-primary)] hover:underline">
+                    {m.value}
+                  </button>
+                ) : (
+                  <span
+                    className="font-semibold"
+                    style={{
+                      color: m.tone === 'positive' ? 'var(--pos-ink)' : 'var(--ink-primary)',
+                    }}
+                  >
+                    {m.value}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileInputsOpen(true)}
+            className="axiom-btn axiom-btn-secondary h-7 px-2 text-[11px] 2xl:hidden"
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            SIP Inputs
+          </button>
+        </div>
+      ) : (
+        <TerminalValuationHeader
+          title={activeFund.name}
+          subtitle={`${activeFund.amc} · ${activeFund.category} · ${activeFund.plan} Plan · NAV ${activeFund.navDate}`}
+          metrics={headerMetrics}
+          isStarred={isStarred}
+          onToggleStar={onToggleStar}
+          watchlistTitle="Mutual Funds & ETFs Watchlist"
+          watchlistItems={watchlistItems}
+          activeWatchlistId={activeFund.id}
+          canRemoveWatchlistItem={canRemoveWatchlist}
+          watchlistPinned={watchlistPinned}
+          hasRemovedSeeds={removedSeedIds.length > 0}
+          onSelectWatchlistItem={onSelectFund}
+          onRemoveWatchlistItem={(id) => {
+            const found = fundById.get(id);
+            if (found) onRemoveFund(found);
+          }}
+          onOpenChartFromWatchlist={(id) => {
+            const found = fundById.get(id);
+            if (found) setNavModalFund(found);
+          }}
+          onOpenAddWatchlist={() => onSetSearchOpen(true)}
+          onTogglePinWatchlist={onToggleWatchlistPinned}
+          onRestoreWatchlistDefaults={onRestoreDefaults}
+          onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
+          mobileAssumptionsLabel="SIP Inputs"
+        />
+      )}
 
       <TerminalSubNav
         items={MF_TERMINAL_TABS}
         activeId={terminalTab}
         onSelect={handleTabChange}
         layoutId="mf-terminal-subnav"
-        onOpenMobileAssumptions={() => setMobileInputsOpen(true)}
+        onOpenMobileAssumptions={hideInspectorHeader ? undefined : () => setMobileInputsOpen(true)}
         assumptionsLabel="SIP Inputs"
       />
 
-      <div className="axiom-container pt-5 md:pt-6">
+      <div className="axiom-container pt-4 md:pt-5">
         {isLeftCollapsed ? (
-          <div className="mb-4 hidden items-center lg:flex">
+          <div className="mb-3 hidden items-center 2xl:flex">
             <button
               type="button"
               onClick={handleToggleLeftCollapse}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+              className="axiom-btn axiom-btn-secondary h-8"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Show SIP Inputs</span>
@@ -914,14 +951,12 @@ export function MutualFundWorkspace({
         ) : null}
 
         <div
-          className={`grid grid-cols-1 gap-6 ${
-            isLeftCollapsed
-              ? ''
-              : 'lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,360px)_minmax(0,1fr)]'
+          className={`grid grid-cols-1 gap-5 ${
+            isLeftCollapsed ? '' : '2xl:grid-cols-[290px_minmax(0,1fr)]'
           }`}
         >
           {!isLeftCollapsed ? (
-            <aside className="hidden min-w-0 space-y-5 lg:block">
+            <aside className="hidden min-w-0 space-y-4 2xl:block">
               {watchlistPinned ? (
                 <section className="axiom-card rounded-3xl p-4 sm:p-5">
                   <WatchlistListContent
@@ -1581,6 +1616,16 @@ export function MutualFundWorkspace({
                   </table>
                 </div>
               </section>
+            ) : null}
+
+            {terminalTab === 'prices' ? (
+              <HistoricalPricesTab
+                symbol={activeFund.symbol}
+                name={activeFund.name}
+                workspace="mutual_funds"
+                currencySymbol={activeFund.currencySymbol}
+                fundHistory={fullHistory.length > 0 ? fullHistory : activeFund.history}
+              />
             ) : null}
 
             {terminalTab === 'news' ? (

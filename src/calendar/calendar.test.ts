@@ -7,6 +7,7 @@ import {
   deduplicateFinancialEvents,
   expandLifecycleOccurrences,
   filterEventsPointInTime,
+  matchEconomicGlossary,
   normalizeEconomicDiff,
 } from './eventEngine';
 import { generateEventsCsv, generateIcsCalendar } from './exportEngine';
@@ -361,5 +362,11 @@ describe('AXIOM v3.9.0 Calendar & Income Regression Tests', () => {
       withholdingTaxPct: 0,
     });
     expect(fcK.find((s) => s.label === 'Base')!.year1Net).toBe(1000);
+  });
+
+  it('Test L — Economic glossary uses word boundaries so "report" never matches "repo"', () => {
+    expect(matchEconomicGlossary('Soft inflation report does little to reduce inflation concerns - Reuters')).toBeNull();
+    expect(matchEconomicGlossary('RBI MPC raises repo rate by 50 bps')?.key).toBe('rbi');
+    expect(matchEconomicGlossary('Federal Reserve issues FOMC statement')?.key).toBe('fomc');
   });
 });

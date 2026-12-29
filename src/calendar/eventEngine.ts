@@ -147,15 +147,15 @@ export const ECONOMIC_GLOSSARY: EconomicIndicatorMeta[] = [
 
 export function matchEconomicGlossary(title: string): EconomicIndicatorMeta | null {
   const lower = title.toLowerCase();
-  if (lower.includes('rbi') || lower.includes('repo')) return ECONOMIC_GLOSSARY[0];
-  if (lower.includes('wpi')) return ECONOMIC_GLOSSARY[2];
-  if (lower.includes('india') && lower.includes('cpi')) return ECONOMIC_GLOSSARY[1];
-  if (lower.includes('india') && lower.includes('gdp')) return ECONOMIC_GLOSSARY[3];
-  if (lower.includes('budget')) return ECONOMIC_GLOSSARY[4];
   if (lower.includes('fomc') || lower.includes('federal reserve') || /\bfed\b/.test(lower)) return ECONOMIC_GLOSSARY[5];
-  if (lower.includes('pce') || lower.includes('cpi')) return ECONOMIC_GLOSSARY[6];
-  if (lower.includes('payroll') || lower.includes('nfp')) return ECONOMIC_GLOSSARY[7];
-  if (lower.includes('ecb')) return ECONOMIC_GLOSSARY[8];
+  if (/\brbi\b/.test(lower) || /\brepo\b/.test(lower)) return ECONOMIC_GLOSSARY[0];
+  if (/\bwpi\b/.test(lower)) return ECONOMIC_GLOSSARY[2];
+  if (lower.includes('india') && /\bcpi\b/.test(lower)) return ECONOMIC_GLOSSARY[1];
+  if (lower.includes('india') && /\bgdp\b/.test(lower)) return ECONOMIC_GLOSSARY[3];
+  if (lower.includes('budget')) return ECONOMIC_GLOSSARY[4];
+  if (/\bpce\b/.test(lower) || /\bcpi\b/.test(lower)) return ECONOMIC_GLOSSARY[6];
+  if (lower.includes('payroll') || /\bnfp\b/.test(lower)) return ECONOMIC_GLOSSARY[7];
+  if (/\becb\b/.test(lower)) return ECONOMIC_GLOSSARY[8];
   if (lower.includes('bank of england') || /\bboe\b/.test(lower)) return ECONOMIC_GLOSSARY[9];
   if (lower.includes('bank of japan') || /\bboj\b/.test(lower)) return ECONOMIC_GLOSSARY[10];
   return null;
