@@ -104,6 +104,12 @@ export async function GET(request: Request): Promise<Response> {
       interval,
     });
 
+    const meta = (res?.meta || {}) as Record<string, unknown>;
+    const rawCurrency = String(meta.currency || 'USD');
+    const isPence = rawCurrency === 'GBp';
+    const scale = isPence ? 0.01 : 1;
+    const currency = isPence ? 'GBP' : rawCurrency;
+
     const rawQuotes = Array.isArray(res?.quotes) ? res.quotes : [];
     let quotes = rawQuotes
       .filter(
@@ -115,13 +121,13 @@ export async function GET(request: Request): Promise<Response> {
           q.close > 0,
       )
       .map((q) => {
-        const close = Number(q.close);
+        const close = Number(q.close) * scale;
         const open =
-          typeof q.open === 'number' && Number.isFinite(q.open) ? Number(q.open) : close;
+          typeof q.open === 'number' && Number.isFinite(q.open) ? Number(q.open) * scale : close;
         const high =
-          typeof q.high === 'number' && Number.isFinite(q.high) ? Number(q.high) : close;
+          typeof q.high === 'number' && Number.isFinite(q.high) ? Number(q.high) * scale : close;
         const low =
-          typeof q.low === 'number' && Number.isFinite(q.low) ? Number(q.low) : close;
+          typeof q.low === 'number' && Number.isFinite(q.low) ? Number(q.low) * scale : close;
         const volume =
           typeof q.volume === 'number' && Number.isFinite(q.volume) ? Number(q.volume) : 0;
         return {
@@ -146,18 +152,16 @@ export async function GET(request: Request): Promise<Response> {
       quotes = quotes.slice(-140);
     }
 
-    const meta = (res?.meta || {}) as Record<string, unknown>;
-    const currency = String(meta.currency || 'USD');
     const lastClose = quotes.length > 0 ? quotes[quotes.length - 1].close : 0;
     const regularMarketPrice =
       typeof meta.regularMarketPrice === 'number' && Number.isFinite(meta.regularMarketPrice)
-        ? meta.regularMarketPrice
+        ? meta.regularMarketPrice * scale
         : lastClose;
     const previousClose =
       typeof meta.chartPreviousClose === 'number' && Number.isFinite(meta.chartPreviousClose)
-        ? meta.chartPreviousClose
+        ? meta.chartPreviousClose * scale
         : typeof meta.previousClose === 'number' && Number.isFinite(meta.previousClose)
-          ? meta.previousClose
+          ? meta.previousClose * scale
           : quotes[0]?.close ?? regularMarketPrice;
 
     const highs = quotes.map((q) => q.high);
@@ -173,25 +177,25 @@ export async function GET(request: Request): Promise<Response> {
           previousClose,
           dayHigh:
             typeof meta.regularMarketDayHigh === 'number'
-              ? meta.regularMarketDayHigh
+              ? meta.regularMarketDayHigh * scale
               : highs.length
                 ? Math.max(...highs)
                 : regularMarketPrice,
           dayLow:
             typeof meta.regularMarketDayLow === 'number'
-              ? meta.regularMarketDayLow
+              ? meta.regularMarketDayLow * scale
               : lows.length
                 ? Math.min(...lows)
                 : regularMarketPrice,
           fiftyTwoWeekHigh:
             typeof meta.fiftyTwoWeekHigh === 'number'
-              ? meta.fiftyTwoWeekHigh
+              ? meta.fiftyTwoWeekHigh * scale
               : highs.length
                 ? Math.max(...highs)
                 : regularMarketPrice,
           fiftyTwoWeekLow:
             typeof meta.fiftyTwoWeekLow === 'number'
-              ? meta.fiftyTwoWeekLow
+              ? meta.fiftyTwoWeekLow * scale
               : lows.length
                 ? Math.min(...lows)
                 : regularMarketPrice,

@@ -1,6 +1,6 @@
 import { Maximize2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { evaluateTicker } from '../../engine/valuation';
 import { useBackClose } from '../../hooks/useBackClose';
 import type {
@@ -47,6 +47,34 @@ export function EquityForecastTab({
   onResetOverrides,
 }: EquityForecastTabProps) {
   const [expanded, setExpanded] = useState(false);
+  const inlineMainScrollRef = useRef<HTMLDivElement>(null);
+  const inlineRatiosScrollRef = useRef<HTMLDivElement>(null);
+  const modalMainScrollRef = useRef<HTMLDivElement>(null);
+  const modalRatiosScrollRef = useRef<HTMLDivElement>(null);
+  const syncingScrollRef = useRef(false);
+
+  const syncScrollPair = useCallback(
+    (source: 'inline' | 'modal', from: 'main' | 'ratios', scrollLeft: number) => {
+      if (syncingScrollRef.current) return;
+      syncingScrollRef.current = true;
+      const target =
+        source === 'inline'
+          ? from === 'main'
+            ? inlineRatiosScrollRef.current
+            : inlineMainScrollRef.current
+          : from === 'main'
+            ? modalRatiosScrollRef.current
+            : modalMainScrollRef.current;
+      if (target && Math.abs(target.scrollLeft - scrollLeft) > 0.5) {
+        target.scrollLeft = scrollLeft;
+      }
+      requestAnimationFrame(() => {
+        syncingScrollRef.current = false;
+      });
+    },
+    [],
+  );
+
   const isBank = methodology === 'residual_income';
   const isEtf =
     (ticker.quoteType || '').toUpperCase() === 'ETF' ||
@@ -129,29 +157,33 @@ export function EquityForecastTab({
     </div>
   );
 
-  const supportingRatios =
+  const renderSupportingRatios = (mode: 'inline' | 'modal') =>
     !isEtf && rows.length > 0 ? (
-      <section className="space-y-3 pt-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-divider)] pb-3">
-          <h3 className="text-base font-semibold text-[var(--ink-primary)]">
+      <section className="space-y-2 pt-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-divider)] pb-2">
+          <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
             {isBank
               ? 'Return on equity & capital retention'
               : 'Margins & cash conversion ratios'}
           </h3>
-          <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-            % of {isBank ? 'opening book' : 'revenue'} / explicit PV
+          <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">
+            % of {isBank ? 'opening book' : 'revenue'} / explicit PV · synchronized scroll
           </span>
         </div>
 
-        <div className="w-full overflow-x-auto axiom-table-frame">
-          <table className="w-max min-w-full border-collapse text-right font-mono text-[13px] tabular-nums">
+        <div
+          ref={mode === 'inline' ? inlineRatiosScrollRef : modalRatiosScrollRef}
+          onScroll={(e) => syncScrollPair(mode, 'ratios', e.currentTarget.scrollLeft)}
+          className="axiom-table-scroll w-full overflow-x-auto axiom-table-frame"
+        >
+          <table className="w-max min-w-full border-collapse text-right font-mono text-[12px] tabular-nums">
             <thead>
               <tr className="border-b border-[var(--border-divider)] text-[11px] font-medium text-[var(--ink-muted)]">
-                <th className="sticky left-0 z-10 min-w-[196px] bg-[var(--bg-canvas)] py-2.5 pr-4 text-left font-sans text-xs font-medium uppercase tracking-wider">
+                <th className="sticky left-0 z-10 min-w-[184px] whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[11px] font-semibold uppercase tracking-wider">
                   Ratio
                 </th>
                 {rows.map((r) => (
-                  <th key={r.yearIndex} className="min-w-[84px] px-3 py-2.5 font-medium">
+                  <th key={r.yearIndex} className="min-w-[74px] px-2 py-1.5 font-medium">
                     {r.label.replace('Year ', 'Y')}
                   </th>
                 ))}
@@ -160,8 +192,8 @@ export function EquityForecastTab({
             <tbody>
               {isBank ? (
                 <>
-                  <tr className="border-b border-[var(--border-hairline)]/60">
-                    <td className="sticky left-0 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium text-[var(--ink-secondary)]">
+                  <tr className="border-b border-[var(--border-hairline)]/60 hover:bg-[var(--bg-hover)]/45">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12px] font-medium text-[var(--ink-secondary)]">
                       Implied ROE (%)
                     </td>
                     {rows.map((r) => {
@@ -170,14 +202,14 @@ export function EquityForecastTab({
                           ? (r.netIncome / r.beginningBookValue) * 100
                           : 0;
                       return (
-                        <td key={r.yearIndex} className="px-3 py-3 text-[var(--ink-primary)]">
+                        <td key={r.yearIndex} className="px-2 py-1.5 text-[var(--ink-primary)]">
                           {roe.toFixed(1)}%
                         </td>
                       );
                     })}
                   </tr>
-                  <tr className="border-b border-[var(--border-hairline)]/60">
-                    <td className="sticky left-0 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium text-[var(--ink-secondary)]">
+                  <tr className="border-b border-[var(--border-hairline)]/60 hover:bg-[var(--bg-hover)]/45">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12px] font-medium text-[var(--ink-secondary)]">
                       Excess spread / Book (%)
                     </td>
                     {rows.map((r) => {
@@ -188,7 +220,7 @@ export function EquityForecastTab({
                       return (
                         <td
                           key={r.yearIndex}
-                          className="px-3 py-3 font-medium"
+                          className="px-2 py-1.5 font-medium"
                           style={{
                             color: spread >= 0 ? 'var(--pos-ink)' : 'var(--neg-ink)',
                           }}
@@ -198,15 +230,15 @@ export function EquityForecastTab({
                       );
                     })}
                   </tr>
-                  <tr>
-                    <td className="sticky left-0 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium text-[var(--ink-secondary)]">
+                  <tr className="hover:bg-[var(--bg-hover)]/45">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12px] font-medium text-[var(--ink-secondary)]">
                       Book retention (%)
                     </td>
                     {rows.map((r) => {
                       const retained = r.endingBookValue - r.beginningBookValue;
                       const retRatio = r.netIncome > 0 ? (retained / r.netIncome) * 100 : 0;
                       return (
-                        <td key={r.yearIndex} className="px-3 py-3 text-[var(--ink-muted)]">
+                        <td key={r.yearIndex} className="px-2 py-1.5 text-[var(--ink-muted)]">
                           {retRatio.toFixed(1)}%
                         </td>
                       );
@@ -215,34 +247,34 @@ export function EquityForecastTab({
                 </>
               ) : (
                 <>
-                  <tr className="border-b border-[var(--border-hairline)]/60">
-                    <td className="sticky left-0 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium text-[var(--ink-secondary)]">
+                  <tr className="border-b border-[var(--border-hairline)]/60 hover:bg-[var(--bg-hover)]/45">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12px] font-medium text-[var(--ink-secondary)]">
                       EBIT margin (%)
                     </td>
                     {rows.map((r) => {
                       const m = r.revenue > 0 ? (r.ebit / r.revenue) * 100 : 0;
                       return (
-                        <td key={r.yearIndex} className="px-3 py-3 text-[var(--ink-primary)]">
+                        <td key={r.yearIndex} className="px-2 py-1.5 text-[var(--ink-primary)]">
                           {m.toFixed(1)}%
                         </td>
                       );
                     })}
                   </tr>
-                  <tr className="border-b border-[var(--border-hairline)]/60">
-                    <td className="sticky left-0 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium text-[var(--ink-secondary)]">
+                  <tr className="border-b border-[var(--border-hairline)]/60 hover:bg-[var(--bg-hover)]/45">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12px] font-medium text-[var(--ink-secondary)]">
                       CapEx / Revenue (%)
                     </td>
                     {rows.map((r) => {
                       const capPct = r.revenue > 0 ? (r.capex / r.revenue) * 100 : 0;
                       return (
-                        <td key={r.yearIndex} className="px-3 py-3 text-[var(--ink-muted)]">
+                        <td key={r.yearIndex} className="px-2 py-1.5 text-[var(--ink-muted)]">
                           {capPct.toFixed(1)}%
                         </td>
                       );
                     })}
                   </tr>
-                  <tr className="border-b border-[var(--border-hairline)]/60">
-                    <td className="sticky left-0 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium text-[var(--ink-secondary)]">
+                  <tr className="border-b border-[var(--border-hairline)]/60 hover:bg-[var(--bg-hover)]/45">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12px] font-medium text-[var(--ink-secondary)]">
                       FCFF margin (%)
                     </td>
                     {rows.map((r) => {
@@ -250,7 +282,7 @@ export function EquityForecastTab({
                       return (
                         <td
                           key={r.yearIndex}
-                          className="px-3 py-3 font-medium"
+                          className="px-2 py-1.5 font-medium"
                           style={{
                             color: fm >= 0 ? 'var(--pos-ink)' : 'var(--neg-ink)',
                           }}
@@ -260,8 +292,8 @@ export function EquityForecastTab({
                       );
                     })}
                   </tr>
-                  <tr>
-                    <td className="sticky left-0 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium text-[var(--ink-secondary)]">
+                  <tr className="hover:bg-[var(--bg-hover)]/45">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12px] font-medium text-[var(--ink-secondary)]">
                       Cumulative PV (% Explicit)
                     </td>
                     {rows.map((r) => {
@@ -270,7 +302,7 @@ export function EquityForecastTab({
                           ? (r.cumulativePv / totalPvExplicit) * 100
                           : 0;
                       return (
-                        <td key={r.yearIndex} className="px-3 py-3 text-[var(--ink-secondary)]">
+                        <td key={r.yearIndex} className="px-2 py-1.5 text-[var(--ink-secondary)]">
                           {share.toFixed(1)}%
                         </td>
                       );
@@ -285,7 +317,7 @@ export function EquityForecastTab({
     ) : null;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {headerAndControls(false)}
 
       <ScheduleTableCard
@@ -299,9 +331,11 @@ export function EquityForecastTab({
         onReplaceOverrides={onReplaceOverrides}
         onResetOverrides={onResetOverrides}
         borderless
+        scrollRef={inlineMainScrollRef}
+        onTableScroll={(left) => syncScrollPair('inline', 'main', left)}
       />
 
-      {supportingRatios}
+      {renderSupportingRatios('inline')}
 
       {/* Expanded Full-Width Forecast Modal */}
       <AnimatePresence>
@@ -323,9 +357,9 @@ export function EquityForecastTab({
               exit={{ opacity: 0, scale: 0.98, y: 6 }}
               transition={{ duration: 0.18 }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] shadow-2xl sm:h-[90vh] sm:w-[94vw] sm:max-w-[1620px] sm:rounded-3xl sm:border sm:border-[var(--border-strong)]"
+              className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-panel)] shadow-2xl sm:h-[90vh] sm:w-[94vw] sm:max-w-[1620px] sm:rounded-[10px] sm:border sm:border-[var(--border-strong)]"
             >
-              <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
+              <div className="axiom-thin-scroll min-h-0 flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
                 {headerAndControls(true)}
                 <ScheduleTableCard
                   ticker={ticker}
@@ -338,8 +372,10 @@ export function EquityForecastTab({
                   onReplaceOverrides={onReplaceOverrides}
                   onResetOverrides={onResetOverrides}
                   borderless
+                  scrollRef={modalMainScrollRef}
+                  onTableScroll={(left) => syncScrollPair('modal', 'main', left)}
                 />
-                {supportingRatios}
+                {renderSupportingRatios('modal')}
               </div>
             </motion.div>
           </motion.div>

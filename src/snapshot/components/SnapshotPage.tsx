@@ -153,7 +153,7 @@ export function SnapshotPage({
           setActiveSection(id);
         }
       },
-      { rootMargin: '-120px 0px -55% 0px', threshold: 0.05 },
+      { rootMargin: '-56px 0px -55% 0px', threshold: 0.05 },
     );
 
     els.forEach((el) => observer.observe(el));
@@ -451,8 +451,7 @@ export function SnapshotPage({
 
       {/* Lightweight Sticky Section Navigation */}
       <div
-        style={{ top: 'var(--axiom-header-h, 56px)' }}
-        className="sticky z-20 border-b border-[var(--border-divider)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm"
+        className="sticky top-0 z-20 border-b border-[var(--border-divider)] bg-[var(--bg-panel)]"
       >
         <div className="axiom-container flex items-center justify-between gap-3">
           <nav
@@ -500,7 +499,7 @@ export function SnapshotPage({
         {/* Primary 65/35 Workspace (Overview Anchor) */}
         <div
           id="snapshot-overview"
-          className="scroll-mt-28 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:gap-0 lg:divide-x lg:divide-[var(--border-divider)]"
+          className="scroll-mt-14 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:gap-0 lg:divide-x lg:divide-[var(--border-divider)]"
         >
           {/* Left 65%: Prominent Interactive Price Chart */}
           <div className="min-w-0 lg:pr-8">
@@ -569,7 +568,7 @@ export function SnapshotPage({
         {/* Balanced Two-Column Insights + Optional Collapsible Glossary (Insights Anchor) */}
         <section
           id="snapshot-insights"
-          className="scroll-mt-28 space-y-6 border-t border-[var(--border-divider)] pt-7"
+          className="scroll-mt-14 space-y-6 border-t border-[var(--border-divider)] pt-7"
         >
           <h2 className="text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
             Strengths &amp; risks

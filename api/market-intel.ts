@@ -455,7 +455,7 @@ async function buildOverviewPayload(extraSymbols: string[]): Promise<Record<stri
     const ageHours = marketTime ? (Date.now() - Date.parse(marketTime)) / 3_600_000 : 0;
 
     // Normalize readable crypto display symbol (strip CoinGecko numeric suffixes Yahoo appends)
-    const displayName = String(q.shortName || q.longName || sym).replace(/\s+USD$/i, '').slice(0, 48);
+    const displayName = String(q.longName || q.shortName || sym).replace(/\s+USD$/i, '').slice(0, 64);
 
     quotes.push({
       symbol: sym,
@@ -605,7 +605,7 @@ async function buildEventsPayload(symbols: string[]): Promise<Record<string, unk
       const info = await yf.quoteSummary(sym, { modules: ['calendarEvents', 'price'] });
       const cal = info?.calendarEvents;
       const events: Array<Record<string, unknown>> = [];
-      const shortName = info?.price?.shortName || info?.price?.longName || sym;
+      const shortName = info?.price?.longName || info?.price?.shortName || sym;
       const isIndia = sym.endsWith('.NS') || sym.endsWith('.BO');
       const tz = isIndia ? 'Asia/Kolkata' : 'America/New_York';
       const market = isIndia ? 'india' : 'us';

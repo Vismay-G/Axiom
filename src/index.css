@@ -1,119 +1,152 @@
 @import "tailwindcss";
 
 button[aria-pressed='true'] > .watchlist-star {
-  fill: #fbbf24;
-  stroke: #b77906;
+  fill: #d97706;
+  stroke: #b45309;
 }
 
 :root[data-theme='dark'] button[aria-pressed='true'] > .watchlist-star {
-  fill: #fcd34d;
-  stroke: #fcd34d;
+  fill: #fbbf24;
+  stroke: #fbbf24;
 }
 
 @layer base {
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Discord-Inspired Neutral Charcoal Dark Mode Palette (Zero Blue) */
-    --bg-canvas: #141416;
-    --bg-header: #18181b;
-    --bg-panel: #1d1d21;
-    --bg-surface: #25252a;
-    --bg-surface-2: #2a2a30;
-    --bg-hover: #2c2c32;
-    --border-divider: #27272a;
-    --border-hairline: #2a2a30;
-    --border-strong: #323238;
+    /* AXIOM UI 2.0 Dark Theme (Neutral Charcoal, Zero Blue) */
+    --bg-canvas: #101112;
+    --bg-rail: #121315;
+    --bg-sidebar: #17181a;
+    --bg-header: #18191b;
+    --bg-panel: #18191b;
+    --bg-elevated: #1d1e21;
+    --bg-surface: #1d1e21;
+    --bg-surface-2: #242528;
+    --bg-hover: #242528;
+    --bg-selected: #28292d;
+    --border-divider: #2a2b2e;
+    --border-hairline: #2a2b2e;
+    --border-strong: #3a3c42;
 
-    --ink-primary: #f4f4f5;
+    --ink-primary: #f2f2f3;
     --ink-secondary: #a1a1aa;
-    --ink-muted: #a1a1aa;
+    --ink-muted: #90929a;
 
-    --accent-solid-bg: #ffffff;
-    --accent-solid-ink: #111113;
-    --grid-line: #2a2a30;
+    --accent-solid-bg: #f2f2f3;
+    --accent-solid-ink: #101112;
+    --grid-line: #26272b;
 
-    --pos-color: #22c55e;
-    --pos-ink: #86efac;
-    --pos-bg: rgba(34, 197, 94, 0.14);
-    --pos-border: rgba(34, 197, 94, 0.35);
+    --pos-color: #4ade80;
+    --pos-ink: #4ade80;
+    --pos-bg: rgba(74, 222, 128, 0.12);
+    --pos-border: rgba(74, 222, 128, 0.28);
 
-    --neg-color: #ef4444;
-    --neg-ink: #fca5a5;
-    --neg-bg: rgba(239, 68, 68, 0.14);
-    --neg-border: rgba(239, 68, 68, 0.35);
+    --neg-color: #f87171;
+    --neg-ink: #f87171;
+    --neg-bg: rgba(248, 113, 113, 0.12);
+    --neg-border: rgba(248, 113, 113, 0.28);
 
-    --chart-fcff: #10b981;
-    --chart-fcff-area: rgba(16, 185, 129, 0.18);
+    --warn-color: #fbbf24;
+    --warn-ink: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.12);
+    --warn-border: rgba(251, 191, 36, 0.28);
+
+    --chart-fcff: #4ade80;
+    --chart-fcff-area: rgba(74, 222, 128, 0.14);
     --chart-pv: #a1a1aa;
     --chart-cumpv: #71717a;
 
+    --radius-panel: 10px;
+    --radius-card: 8px;
+    --radius-control: 6px;
+    --radius-chip: 5px;
+
     --card-shadow: none;
-    --scrollbar-track: #141416;
-    --scrollbar-thumb: #323238;
-    --slider-track: #25252a;
-    --slider-fill: #ffffff;
-    --slider-thumb-bg: #ffffff;
-    --slider-thumb-border: #141416;
-    --slider-halo: rgba(255, 255, 255, 0.22);
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: #323338;
+    --slider-track: #2a2b2e;
+    --slider-fill: #f2f2f3;
+    --slider-thumb-bg: #f2f2f3;
+    --slider-thumb-border: #121315;
+    --slider-halo: rgba(242, 242, 243, 0.18);
   }
 
   :root,
   :root[data-theme='light'] {
     color-scheme: light;
-    --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Crisp Elevated Light Mode (Zero Blue) */
-    --bg-canvas: #f2f4f7;
+    /* AXIOM UI 2.0 Light Theme (Strict Zero Blue) */
+    --bg-canvas: #f5f5f5;
+    --bg-rail: #f7f7f7;
+    --bg-sidebar: #fafafa;
     --bg-header: #ffffff;
     --bg-panel: #ffffff;
-    --bg-surface: #f8fafc;
-    --bg-surface-2: #f1f5f9;
-    --bg-hover: #f1f5f9;
-    --border-divider: #e4e7ec;
-    --border-hairline: #e4e7ec;
-    --border-strong: #cbd5e1;
+    --bg-elevated: #ffffff;
+    --bg-surface: #f7f7f8;
+    --bg-surface-2: #f0f0f2;
+    --bg-hover: #f2f2f2;
+    --bg-selected: #eaeaea;
+    --border-divider: #e4e4e7;
+    --border-hairline: #e4e4e7;
+    --border-strong: #d4d4d8;
 
-    --ink-primary: #0f172a;
-    --ink-secondary: #334155;
-    --ink-muted: #475569;
+    --ink-primary: #171717;
+    --ink-secondary: #52525b;
+    --ink-muted: #616161;
 
     /* Matte Obsidian Controls */
-    --accent-solid-bg: #111113;
+    --accent-solid-bg: #171717;
     --accent-solid-ink: #ffffff;
-    --grid-line: #e2e8f0;
+    --grid-line: #ececef;
 
-    --pos-color: #059669;
-    --pos-ink: #065f46;
-    --pos-bg: rgba(16, 185, 129, 0.13);
-    --pos-border: rgba(5, 150, 105, 0.34);
+    --pos-color: #15803d;
+    --pos-ink: #15803d;
+    --pos-bg: rgba(21, 128, 61, 0.10);
+    --pos-border: rgba(21, 128, 61, 0.28);
 
     --neg-color: #dc2626;
-    --neg-ink: #991b1b;
-    --neg-bg: rgba(239, 68, 68, 0.12);
-    --neg-border: rgba(220, 38, 38, 0.32);
+    --neg-ink: #dc2626;
+    --neg-bg: rgba(220, 38, 38, 0.09);
+    --neg-border: rgba(220, 38, 38, 0.26);
 
-    --chart-fcff: #059669;
-    --chart-fcff-area: rgba(5, 150, 105, 0.16);
+    --warn-color: #b45309;
+    --warn-ink: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.10);
+    --warn-border: rgba(180, 83, 9, 0.26);
+
+    --chart-fcff: #15803d;
+    --chart-fcff-area: rgba(21, 128, 61, 0.12);
     --chart-pv: #52525b;
-    --chart-cumpv: #94a3b8;
+    --chart-cumpv: #a1a1aa;
 
-    --card-shadow: 0 2px 12px rgba(15, 23, 42, 0.045);
-    --scrollbar-track: #f2f4f7;
-    --scrollbar-thumb: #cbd5e1;
-    --slider-track: #e2e8f0;
-    --slider-fill: #111113;
+    --radius-panel: 10px;
+    --radius-card: 8px;
+    --radius-control: 6px;
+    --radius-chip: 5px;
+
+    --card-shadow: 0 1px 2px rgba(23, 23, 23, 0.03);
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: #d4d4d8;
+    --slider-track: #e4e4e7;
+    --slider-fill: #171717;
     --slider-thumb-bg: #ffffff;
-    --slider-thumb-border: #111113;
-    --slider-halo: rgba(17, 17, 19, 0.16);
+    --slider-thumb-border: #171717;
+    --slider-halo: rgba(23, 23, 23, 0.14);
   }
 
   * {
     box-sizing: border-box;
     border-color: var(--border-hairline);
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--ink-primary);
   }
 
   html {
@@ -128,8 +161,11 @@ button[aria-pressed='true'] > .watchlist-star {
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
     font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
     overflow-x: clip;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   button,
@@ -169,7 +205,7 @@ button[aria-pressed='true'] > .watchlist-star {
   z-index: 9999;
 }
 
-/* Lag-free 150ms mobile theme crossfade (suppresses heavy per-card transitions) */
+/* Lag-free 150ms mobile theme crossfade */
 html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
@@ -202,9 +238,11 @@ html.theme-switching-fade body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Flat, crisp AXIOM UI 2.0 surfaces */
 .axiom-card {
   background-color: var(--bg-panel);
   border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
   box-shadow: var(--card-shadow);
   min-width: 0;
 }
@@ -212,7 +250,22 @@ html.theme-switching-fade body {
 .axiom-subcard {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
   min-width: 0;
+}
+
+/* Tighten legacy rounded-3xl / rounded-2xl utility bloat inside Terminal & workspaces */
+/* Header sits outside <main> in UI 2.0, so sticky bars inside <main> must pin at 0px */
+.axiom-shell-v2 main {
+  --axiom-header-h: 0px;
+}
+
+.axiom-shell-v2 .rounded-3xl {
+  border-radius: 10px;
+}
+
+.axiom-shell-v2 .rounded-2xl {
+  border-radius: 8px;
 }
 
 @layer components {
@@ -220,16 +273,87 @@ html.theme-switching-fade body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 2rem;
-    border-radius: 0.625rem;
-    font-size: 0.75rem;
+    gap: 0.375rem;
+    height: 1.875rem;
+    padding-inline: 0.625rem;
+    border-radius: var(--radius-control);
+    font-size: 12px;
+    font-weight: 500;
     line-height: 1;
-    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease;
+    white-space: nowrap;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
   }
 
   .axiom-btn:focus-visible {
     outline: 2px solid var(--ink-primary);
-    outline-offset: 2px;
+    outline-offset: 1px;
+  }
+
+  .axiom-btn-primary {
+    background-color: var(--accent-solid-bg);
+    color: var(--accent-solid-ink);
+    border: 1px solid transparent;
+    font-weight: 600;
+  }
+
+  .axiom-btn-primary:hover {
+    opacity: 0.9;
+  }
+
+  .axiom-btn-secondary {
+    background-color: var(--bg-panel);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-strong);
+  }
+
+  .axiom-btn-secondary:hover {
+    background-color: var(--bg-hover);
+  }
+
+  .axiom-btn-ghost {
+    background-color: transparent;
+    color: var(--ink-secondary);
+    border: 1px solid transparent;
+  }
+
+  .axiom-btn-ghost:hover {
+    background-color: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .axiom-btn-danger {
+    background-color: var(--neg-bg);
+    color: var(--neg-ink);
+    border: 1px solid var(--neg-border);
+  }
+
+  .axiom-btn-danger:hover {
+    opacity: 0.9;
+  }
+
+  .axiom-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-control);
+    color: var(--ink-secondary);
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  :root[data-theme='dark'] .axiom-icon-btn {
+    color: #c4c4cc;
+  }
+
+  .axiom-icon-btn:hover {
+    background-color: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .axiom-icon-btn:focus-visible {
+    outline: 2px solid var(--ink-primary);
+    outline-offset: 1px;
   }
 }
 
@@ -271,8 +395,29 @@ html.theme-switching-fade body {
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
+}
+
+.axiom-thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.axiom-table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.axiom-table-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.axiom-table-scroll::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-track {
@@ -288,11 +433,11 @@ html.theme-switching-fade body {
   background: var(--ink-muted);
 }
 
-/* Bubbly theme-aware tactile range slider */
+/* Crisp tactile range slider */
 input[type='range'].aether-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 4px;
   border-radius: 9999px;
   outline: none;
   cursor: pointer;
@@ -301,52 +446,53 @@ input[type='range'].aether-slider {
 input[type='range'].aether-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   border-radius: 9999px;
   background: var(--slider-thumb-bg);
-  border: 2.5px solid var(--slider-thumb-border);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  border: 2px solid var(--slider-thumb-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
   cursor: grab;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
 input[type='range'].aether-slider:hover::-webkit-slider-thumb {
   transform: scale(1.1);
-  box-shadow: 0 0 0 4px var(--slider-halo);
+  box-shadow: 0 0 0 3px var(--slider-halo);
 }
 
 input[type='range'].aether-slider:active::-webkit-slider-thumb,
 input[type='range'].aether-slider:focus-visible::-webkit-slider-thumb {
   cursor: grabbing;
-  transform: scale(1.18);
-  box-shadow: 0 0 0 6px var(--slider-halo);
+  transform: scale(1.15);
+  box-shadow: 0 0 0 5px var(--slider-halo);
 }
 
 input[type='range'].aether-slider::-moz-range-thumb {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   border-radius: 9999px;
   background: var(--slider-thumb-bg);
-  border: 2.5px solid var(--slider-thumb-border);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  border: 2px solid var(--slider-thumb-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
   cursor: grab;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
 }
 
-input[type='range'].aether-slider:active::-moz-range-thumb,
-input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
-  cursor: grabbing;
-  transform: scale(1.18);
-  box-shadow: 0 0 0 6px var(--slider-halo);
-}
-
-/* Micro-label typography utility (~15% scale-up to 11.5px) */
+/* Section / metadata label — restrained sentence/small-caps style */
 .micro-label {
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.25;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.section-heading-caps {
+  font-size: 10.5px;
+  line-height: 1.2;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   color: var(--ink-muted);
   font-weight: 600;
 }
@@ -361,17 +507,17 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
 
 /* Standalone PWA / Android TWA Safe-Area Padding */
 .axiom-header-safe {
-  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
-  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
-  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-top: max(0.375rem, env(safe-area-inset-top, 0px));
+  padding-left: max(0.625rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.625rem, env(safe-area-inset-right, 0px));
 }
 
 @media (min-width: 768px) {
   .axiom-header-safe {
-    min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+    min-height: calc(2.75rem + env(safe-area-inset-top, 0px));
     padding-top: env(safe-area-inset-top, 0px);
-    padding-left: max(1rem, env(safe-area-inset-left, 0px));
-    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
   }
 }
 
@@ -379,53 +525,98 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* Shared Responsive Workspace Container: aligned outer boundaries across Snapshot & Terminal */
+/* Shared Responsive Workspace Container — tighter padding inside multi-panel terminal */
 .axiom-container {
   width: 100%;
-  max-width: 2240px;
+  max-width: 2400px;
   margin-left: auto;
   margin-right: auto;
-  padding-left: max(0.875rem, env(safe-area-inset-left, 0px));
-  padding-right: max(0.875rem, env(safe-area-inset-right, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
 @media (min-width: 768px) {
+  .axiom-container {
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (min-width: 1280px) {
   .axiom-container {
     padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
     padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
   }
 }
 
-@media (min-width: 1280px) {
-  .axiom-container {
-    padding-left: max(1.75rem, env(safe-area-inset-left, 0px));
-    padding-right: max(1.75rem, env(safe-area-inset-right, 0px));
-  }
-}
-
-@media (min-width: 1920px) {
-  .axiom-container {
-    padding-left: max(3.5rem, env(safe-area-inset-left, 0px));
-    padding-right: max(3.5rem, env(safe-area-inset-right, 0px));
-  }
-}
-
 .axiom-table-frame {
   border: 1px solid var(--border-hairline);
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--bg-panel);
   scrollbar-width: thin;
 }
 .axiom-table-frame > table tr > :first-child {
-  padding-left: 14px;
+  padding-left: 12px;
   background-color: var(--bg-panel);
 }
-.axiom-table-frame > table tr > :last-child { padding-right: 14px; }
+.axiom-table-frame > table tr > :last-child { padding-right: 12px; }
 .axiom-table-frame > table thead tr > :first-child,
 .axiom-table-frame > table thead tr > * { background-color: var(--bg-surface); }
 .axiom-table-frame > table tbody tr:hover > :first-child { background-color: var(--bg-hover); }
 
-/* Consistent, vertically centered native selects across Calendar & modals (Light + Dark) */
+/* Financial spreadsheet cell selection */
+.axiom-cell-selected {
+  background-color: var(--bg-selected) !important;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.axiom-cell-active {
+  box-shadow: inset 0 0 0 1.5px var(--ink-primary) !important;
+}
+
+/* Rich-text note editor typography */
+.axiom-note-editor {
+  outline: none;
+  min-height: 360px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-primary);
+}
+.axiom-note-editor h1 { font-size: 1.45rem; font-weight: 700; margin: 0.9rem 0 0.45rem; letter-spacing: -0.02em; }
+.axiom-note-editor h2 { font-size: 1.15rem; font-weight: 700; margin: 0.85rem 0 0.35rem; letter-spacing: -0.015em; }
+.axiom-note-editor h3 { font-size: 0.975rem; font-weight: 600; margin: 0.75rem 0 0.25rem; }
+.axiom-note-editor p { margin: 0.4rem 0; }
+.axiom-note-editor ul { list-style: disc; padding-left: 1.4rem; margin: 0.4rem 0; }
+.axiom-note-editor ol { list-style: decimal; padding-left: 1.4rem; margin: 0.4rem 0; }
+.axiom-note-editor blockquote { border-left: 2px solid var(--border-strong); padding-left: 0.85rem; margin: 0.6rem 0; color: var(--ink-secondary); }
+.axiom-note-editor hr { border: none; border-top: 1px solid var(--border-divider); margin: 1rem 0; }
+.axiom-note-editor a { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 2px; }
+.axiom-note-editor table { width: 100%; border-collapse: collapse; margin: 0.65rem 0; font-size: 12.5px; }
+.axiom-note-editor th, .axiom-note-editor td { border: 1px solid var(--border-divider); padding: 6px 8px; text-align: left; }
+.axiom-note-editor th { background: var(--bg-surface); font-weight: 600; }
+.axiom-note-editor .axiom-mention-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--bg-selected);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.axiom-note-editor .axiom-snapshot-card {
+  display: block;
+  margin: 0.6rem 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-divider);
+  background: var(--bg-surface);
+  font-size: 12px;
+}
+
+/* Consistent, vertically centered native selects across Calendar & modals */
 .axiom-calendar select {
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -437,14 +628,13 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
   padding-right: 1.75rem;
   line-height: 2rem;
   vertical-align: middle;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.55rem center;
   background-size: 12px 12px;
   cursor: pointer;
 }
 
-/* Suppress stray native ::picker-icon triangle inside Chromium customizable select */
 .axiom-calendar select::picker-icon,
 .pf select::picker-icon {
   display: none !important;
@@ -469,8 +659,20 @@ input[type='range'].aether-slider:focus-visible::-moz-range-thumb {
   color: var(--ink-primary);
 }
 
-/* Fix slight vertical mismatch on Calendar modal date/text inputs */
 .axiom-calendar input[type='date'],
 .axiom-calendar input[type='time'] {
   line-height: normal;
+}
+
+/* Print / PDF export for Notes */
+@media print {
+  .no-print,
+  aside,
+  header,
+  nav {
+    display: none !important;
+  }
+  .axiom-note-editor {
+    min-height: 0;
+  }
 }

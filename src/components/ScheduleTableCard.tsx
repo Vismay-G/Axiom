@@ -36,6 +36,8 @@ interface ScheduleTableCardProps {
   borderless?: boolean;
   externalReviewOpen?: boolean;
   onExternalReviewOpenChange?: (open: boolean) => void;
+  scrollRef?: React.RefObject<HTMLDivElement | null>;
+  onTableScroll?: (scrollLeft: number) => void;
 }
 
 interface LineSpec {
@@ -64,6 +66,8 @@ export function ScheduleTableCard({
   borderless = false,
   externalReviewOpen,
   onExternalReviewOpenChange,
+  scrollRef,
+  onTableScroll,
 }: ScheduleTableCardProps) {
   const isBank = methodology === 'residual_income';
   const estSet = useMemo(() => new Set(ticker.estimatedFields || []), [ticker.estimatedFields]);
@@ -479,17 +483,21 @@ export function ScheduleTableCard({
       ) : null}
 
       {/* Flat Borderless Financial Statement Table */}
-      <div className="w-full max-w-full overflow-x-auto axiom-table-frame">
-        <table className="w-max min-w-full border-collapse text-right font-mono text-[13.5px] tabular-nums">
+      <div
+        ref={scrollRef}
+        onScroll={(e) => onTableScroll?.(e.currentTarget.scrollLeft)}
+        className="axiom-table-scroll w-full max-w-full overflow-x-auto axiom-table-frame"
+      >
+        <table className="w-max min-w-full border-collapse text-right font-mono text-[12.5px] tabular-nums">
           <thead>
-            <tr className="border-b border-[var(--border-divider)] text-[12px] font-medium text-[var(--ink-muted)]">
-              <th className="sticky left-0 z-10 min-w-[196px] bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-xs font-medium uppercase tracking-wider">
+            <tr className="border-b border-[var(--border-divider)] text-[11px] font-medium text-[var(--ink-muted)]">
+              <th className="sticky left-0 z-10 min-w-[184px] whitespace-nowrap bg-[var(--bg-panel)] py-2 pr-3 text-left font-sans text-[11px] font-semibold uppercase tracking-wider">
                 Line item
               </th>
               {rows.map((r) => (
                 <th
                   key={r.label}
-                  className="min-w-[84px] px-3 py-3 font-mono text-xs font-medium text-[var(--ink-muted)]"
+                  className="min-w-[74px] px-2 py-2 font-mono text-[11px] font-medium text-[var(--ink-muted)]"
                 >
                   {r.label.replace('Year ', 'Y')}
                 </th>
@@ -502,14 +510,14 @@ export function ScheduleTableCard({
               return (
                 <tr
                   key={line.label}
-                  className={`transition-colors ${
+                  className={`transition-colors hover:bg-[var(--bg-hover)]/45 ${
                     line.dividerBefore
                       ? 'border-t border-[var(--border-strong)]/70'
                       : 'border-t border-[var(--border-hairline)]/60'
                   }`}
                 >
                   <td
-                    className={`sticky left-0 z-10 bg-[var(--bg-canvas)] py-3 pr-4 text-left font-sans text-[13.5px] ${
+                    className={`sticky left-0 z-10 whitespace-nowrap bg-[var(--bg-panel)] py-1.5 pr-3 text-left font-sans text-[12.5px] ${
                       line.isEmphasis
                         ? 'font-semibold text-[var(--ink-primary)]'
                         : 'font-normal text-[var(--ink-secondary)]'
@@ -567,7 +575,7 @@ export function ScheduleTableCard({
                               }
                             : undefined
                         }
-                        className="px-1.5 py-2"
+                        className="px-1 py-0.5"
                       >
                         <button
                           type="button"
@@ -590,7 +598,7 @@ export function ScheduleTableCard({
                               });
                             }
                           }}
-                          className={`group/cell relative inline-flex w-full min-h-[34px] items-center justify-end gap-1 rounded-lg px-2 py-1 text-right transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink-primary)] ${
+                          className={`group/cell relative inline-flex w-full min-h-[28px] items-center justify-end gap-1 rounded-[5px] px-1.5 py-0.5 text-right transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink-primary)] ${
                             field
                               ? isSelected
                                 ? 'bg-[var(--bg-hover)] text-[var(--ink-primary)]'

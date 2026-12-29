@@ -77,7 +77,7 @@ export async function GET(request: Request): Promise<Response> {
       .map((item) => {
         const symbol = String(item.symbol || '').trim().toUpperCase();
         const quoteType = String(item.quoteType || 'EQUITY').toUpperCase();
-        const name = String(item.shortname || item.longname || symbol);
+        const name = String(item.longname || item.shortname || symbol);
         const exchange = mapExchange(String(item.exchange || ''), symbol);
         return { symbol, name, exchange, quoteType };
       })

@@ -175,6 +175,10 @@ interface TickerWorkspaceProps {
   indianWatchlist: string[];
   globalWatchlist: string[];
   cryptoWatchlist: string[];
+  externalSubTab?: TickerSubTab;
+  externalMarket?: MarketFilterId;
+  onSubTabChange?: (tab: TickerSubTab) => void;
+  onMarketChange?: (market: MarketFilterId) => void;
   onNavigateToAsset: (symbol: string, returnToTicker?: boolean) => void;
   onToggleWatchlistSymbol: (symbol: string) => void;
   onOpenVirtual: (intent: 0 | 1 | 2, symbol: string, spotPrice?: number) => void;
@@ -188,6 +192,10 @@ export function TickerWorkspace({
   indianWatchlist,
   globalWatchlist,
   cryptoWatchlist,
+  externalSubTab,
+  externalMarket,
+  onSubTabChange,
+  onMarketChange,
   onNavigateToAsset,
   onToggleWatchlistSymbol,
   onOpenVirtual,
@@ -204,12 +212,34 @@ export function TickerWorkspace({
         if (patch.strip) onStripConfigChange(next.strip);
         return next;
       });
+      if (patch.subTab && onSubTabChange) onSubTabChange(patch.subTab);
+      if (patch.market && onMarketChange) onMarketChange(patch.market);
       if (patch.market === 'india') setBriefTab('india');
       else if (patch.market === 'crypto') setBriefTab('crypto');
       else if (patch.market === 'us' || patch.market === 'global') setBriefTab('global');
     },
-    [onStripConfigChange],
+    [onMarketChange, onStripConfigChange, onSubTabChange],
   );
+
+  useEffect(() => {
+    if (externalSubTab && externalSubTab !== prefs.subTab) {
+      setPrefs((prev) => {
+        const next = { ...prev, subTab: externalSubTab };
+        saveTickerPrefs(next);
+        return next;
+      });
+    }
+  }, [externalSubTab, prefs.subTab]);
+
+  useEffect(() => {
+    if (externalMarket && externalMarket !== prefs.market) {
+      setPrefs((prev) => {
+        const next = { ...prev, market: externalMarket };
+        saveTickerPrefs(next);
+        return next;
+      });
+    }
+  }, [externalMarket, prefs.market]);
 
   // Market & News data states
   const [intel, setIntel] = useState<MarketIntelPayload | null>(null);

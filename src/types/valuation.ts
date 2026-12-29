@@ -1,8 +1,19 @@
-export type AppTab = 'dcf' | 'portfolio' | 'news' | 'calendar';
+export type AppTab = 'dcf' | 'portfolio' | 'news' | 'calendar' | 'notes' | 'settings';
 export type ExperienceMode = 'snapshot' | 'terminal';
 export type AssetWorkspace = 'indian_stocks' | 'global_stocks' | 'mutual_funds' | 'crypto';
 export type ThemeMode = 'dark' | 'light';
-export type TerminalTab = 'overview' | 'analysis' | 'forecast' | 'peers' | 'news';
+export type TerminalTab =
+  | 'overview'
+  | 'valuation'
+  | 'analysis'
+  | 'financials'
+  | 'forecast'
+  | 'peers'
+  | 'prices'
+  | 'news'
+  | 'events'
+  | 'activity'
+  | 'notes';
 
 export type DataFreshnessState =
   | 'available'
@@ -138,6 +149,9 @@ export interface TickerProfile {
   operatingMarginPct?: number | null;
   revenueGrowthPct?: number | null;
   peRatio: number;
+  trailingEps?: number | null;
+  forwardPe?: number | null;
+  dividendYieldPct?: number | null;
   evEbitdaRatio: number;
   evSalesRatio: number;
   pbRatio: number;

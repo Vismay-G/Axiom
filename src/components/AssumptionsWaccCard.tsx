@@ -203,7 +203,7 @@ export function AssumptionsWaccCard({
       </div>
 
       {/* Gliding Terminal Value Method Switcher */}
-      <div className="mb-3.5 flex items-stretch justify-between rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
+      <div className="mb-3.5 flex items-stretch justify-between gap-0.5 rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
         {(
           [
             {
@@ -220,7 +220,7 @@ export function AssumptionsWaccCard({
                 'Exit P/B'
               ) : (
                 <TermLabel term="Exit EV/EBITDA" hoverOnly>
-                  Terminal Multiple (EV/EBITDA)
+                  Exit EV/EBITDA
                 </TermLabel>
               ),
             },
@@ -232,9 +232,9 @@ export function AssumptionsWaccCard({
               key={opt.id}
               type="button"
               onClick={() => onChangeAssumptions({ terminalMethod: opt.id })}
-              className={`relative flex flex-1 items-center justify-center rounded-full px-2.5 py-1.5 text-center text-[11.5px] leading-tight transition-opacity ${
+              className={`relative flex flex-1 items-center justify-center whitespace-nowrap rounded-[5px] px-2 py-1.5 text-center text-[11px] leading-none transition-opacity ${
                 active
-                  ? 'font-bold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-95'
+                  ? 'font-semibold text-[var(--accent-solid-ink)] hover:text-[var(--accent-solid-ink)] hover:opacity-95'
                   : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
               }`}
             >
@@ -242,7 +242,7 @@ export function AssumptionsWaccCard({
                 <motion.span
                   layoutId="terminal-method-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-full bg-[var(--accent-solid-bg)]"
+                  className="absolute inset-0 rounded-[5px] bg-[var(--accent-solid-bg)]"
                 />
               ) : null}
               <span className="relative z-10 flex items-center justify-center">
