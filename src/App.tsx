@@ -2052,17 +2052,17 @@ export function App() {
                     type="button"
                     onClick={() => setMobileNavOpen(true)}
                     aria-label="Open navigation menu"
-                    className="axiom-icon-btn h-[32px] w-[32px] shrink-0 min-[390px]:h-[36px] min-[390px]:w-[36px] sm:hidden"
+                    className="axiom-icon-btn h-[36px] w-[36px] shrink-0 sm:hidden"
                   >
-                    <Menu className="h-[20px] w-[20px] min-[390px]:h-[21px] min-[390px]:w-[21px]" />
+                    <Menu className="h-[21px] w-[21px]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setMobileSidebarDrawerOpen(true)}
                     aria-label="Open watchlists and sidebar"
-                    className="axiom-icon-btn h-[32px] w-[32px] shrink-0 min-[390px]:h-[36px] min-[390px]:w-[36px] md:h-[28px] md:w-[28px] lg:hidden"
+                    className="axiom-icon-btn h-[36px] w-[36px] shrink-0 md:h-[28px] md:w-[28px] lg:hidden"
                   >
-                    <PanelLeft className="h-[18px] w-[18px] min-[390px]:h-[19px] min-[390px]:w-[19px] md:h-[16px] md:w-[16px]" />
+                    <PanelLeft className="h-[19px] w-[19px] md:h-[16px] md:w-[16px]" />
                   </button>
 
                   {!showDesktopSecondary && !focusMode ? (
@@ -2108,37 +2108,41 @@ export function App() {
                     </div>
                   ) : null}
 
-                  {/* Asset Class Switcher (Single-label permanent rule!) */}
+                  {/* Asset Class Switcher (Single-label permanent rule! Desktop inline; mobile renders full-width row below header) */}
                   {activeTab === 'dcf' ? (
-                    <div
-                      role="tablist"
-                      aria-label="Select Asset Class"
-                      className="grid grid-cols-4 items-center gap-0.5 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:inline-flex md:items-center md:gap-0.5"
-                    >
-                      {ASSET_WORKSPACES.map((ws) => {
-                        const active = activeWorkspace === ws.id;
-                        return (
-                          <button
-                            key={ws.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => {
-                              setActiveWorkspace(ws.id);
-                              if (experienceMode === 'snapshot') setSnapshotHasSelection(true);
-                            }}
-                            className={`flex h-[32px] items-center justify-center rounded-[4px] px-1 text-[11px] font-medium whitespace-nowrap transition-colors md:h-[26px] md:px-2.5 md:text-[11px] ${
-                              active
-                                ? 'bg-[var(--accent-solid-bg)] font-semibold text-[var(--accent-solid-ink)]'
-                                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                            }`}
-                          >
-                            <span className="md:hidden">{ws.mobileLabel}</span>
-                            <span className="hidden md:inline">{ws.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <>
+                      <span className="truncate pl-1 font-mono text-[13px] font-bold tracking-[0.12em] text-[var(--ink-primary)] md:hidden">
+                        AXIOM
+                      </span>
+                      <div
+                        role="tablist"
+                        aria-label="Select Asset Class"
+                        className="hidden items-center gap-0.5 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:inline-flex"
+                      >
+                        {ASSET_WORKSPACES.map((ws) => {
+                          const active = activeWorkspace === ws.id;
+                          return (
+                            <button
+                              key={ws.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => {
+                                setActiveWorkspace(ws.id);
+                                if (experienceMode === 'snapshot') setSnapshotHasSelection(true);
+                              }}
+                              className={`flex h-[26px] items-center justify-center rounded-[4px] px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                                active
+                                  ? 'bg-[var(--accent-solid-bg)] font-semibold text-[var(--accent-solid-ink)]'
+                                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {ws.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
                   ) : (
                     <span className="truncate px-1 text-[13px] font-semibold text-[var(--ink-primary)]">
                       {activeTab === 'portfolio'
@@ -2189,9 +2193,9 @@ export function App() {
                     onClick={() => setGlobalSearchOpen(true)}
                     aria-label="Search or run command"
                     title={`Search or command palette (${formatShortcut('K')})`}
-                    className={`axiom-icon-btn h-[32px] w-[32px] shrink-0 min-[390px]:h-[36px] min-[390px]:w-[36px] md:h-[28px] md:w-[28px] ${showDesktopSecondary ? 'lg:hidden' : ''}`}
+                    className={`axiom-icon-btn h-[36px] w-[36px] shrink-0 md:h-[28px] md:w-[28px] ${showDesktopSecondary ? 'lg:hidden' : ''}`}
                   >
-                    <Search className="h-[18px] w-[18px] min-[390px]:h-[19px] min-[390px]:w-[19px] md:h-[16px] md:w-[16px]" />
+                    <Search className="h-[19px] w-[19px] md:h-[16px] md:w-[16px]" />
                   </button>
 
                   {showTerminalShell ? (
@@ -2200,9 +2204,9 @@ export function App() {
                         type="button"
                         onClick={() => setMobileInspectorDrawerOpen(true)}
                         aria-label="Open asset details inspector"
-                        className="axiom-icon-btn hidden h-[32px] w-[32px] shrink-0 min-[390px]:inline-flex min-[390px]:h-[36px] min-[390px]:w-[36px] md:h-[28px] md:w-[28px] xl:hidden"
+                        className="axiom-icon-btn inline-flex h-[36px] w-[36px] shrink-0 md:h-[28px] md:w-[28px] xl:hidden"
                       >
-                        <PanelRight className="h-[18px] w-[18px] min-[390px]:h-[19px] min-[390px]:w-[19px] md:h-[16px] md:w-[16px]" />
+                        <PanelRight className="h-[19px] w-[19px] md:h-[16px] md:w-[16px]" />
                       </button>
                       <button
                         type="button"
@@ -2254,24 +2258,12 @@ export function App() {
                       onClick={() => setMobileMoreOpen((p) => !p)}
                       aria-label="More options"
                       aria-expanded={mobileMoreOpen}
-                      className="axiom-icon-btn h-[32px] w-[32px] shrink-0 min-[390px]:h-[36px] min-[390px]:w-[36px] md:h-[28px] md:w-[28px]"
+                      className="axiom-icon-btn h-[36px] w-[36px] shrink-0 md:h-[28px] md:w-[28px]"
                     >
-                      <MoreHorizontal className="h-[20px] w-[20px] min-[390px]:h-[21px] min-[390px]:w-[21px] md:h-[16px] md:w-[16px]" />
+                      <MoreHorizontal className="h-[21px] w-[21px] md:h-[16px] md:w-[16px]" />
                     </button>
                     {mobileMoreOpen ? (
                       <div className="fixed right-2 top-[54px] z-50 w-44 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-panel)] p-1 text-[12px] shadow-xl md:top-[48px]">
-                        {showTerminalShell ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMobileInspectorDrawerOpen(true);
-                              setMobileMoreOpen(false);
-                            }}
-                            className="flex w-full rounded-[5px] px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] min-[390px]:hidden"
-                          >
-                            Asset details inspector
-                          </button>
-                        ) : null}
                         {activeTab === 'dcf' ? (
                           <button
                             type="button"
@@ -2302,6 +2294,43 @@ export function App() {
                   </div>
                 </div>
               </header>
+
+              {/* Mobile-only Full-Width Asset Class Row (Single-label permanent rule!) */}
+              {activeTab === 'dcf' ? (
+                <nav
+                  aria-label="Asset Class Workspaces"
+                  className="no-print shrink-0 border-b border-[var(--border-divider)] bg-[var(--bg-header)] px-3 py-2 md:hidden"
+                >
+                  <div
+                    role="tablist"
+                    aria-label="Select Asset Class"
+                    className="grid w-full grid-cols-4 items-center gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
+                  >
+                    {ASSET_WORKSPACES.map((ws) => {
+                      const active = activeWorkspace === ws.id;
+                      return (
+                        <button
+                          key={ws.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => {
+                            setActiveWorkspace(ws.id);
+                            if (experienceMode === 'snapshot') setSnapshotHasSelection(true);
+                          }}
+                          className={`flex h-[34px] items-center justify-center rounded-[5px] px-2 text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-primary)] ${
+                            active
+                              ? 'bg-[var(--accent-solid-bg)] font-semibold text-[var(--accent-solid-ink)]'
+                              : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {ws.mobileLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </nav>
+              ) : null}
 
               {/* Optional Live Ticker Strip */}
               <GlobalTickerStrip
